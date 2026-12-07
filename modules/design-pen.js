@@ -210,7 +210,7 @@ function dzQsHide(S) { S.qs = null; const b = $('#dz-qs', S.el); if (b) b.hidden
 function dzQsBar(S) {
   const st = $('#dz-stage', S.el); if (!st || !S.qs) return; let b = $('#dz-qs', st);
   if (!b) { b = document.createElement('div'); b.id = 'dz-qs'; b.className = 'dz-qs';
-    b.innerHTML = `<b id="dz-qs-what"></b><span class="dz-qs-l">As drawn</span><input type="range" id="dz-qs-r" min="0" max="100" value="50" data-tip="Left follows what you drew; right makes it plainer. The middle is the snap."><span class="dz-qs-l">Plainer</span>
+    b.innerHTML = `<b id="dz-qs-what"></b><span class="dz-qs-l">As drawn</span><input type="range" id="dz-qs-r" min="0" max="100" value="50"><span class="dz-qs-l">Plainer</span>
       <button type="button" class="dz-tb" data-qs="no" data-tip="Back to the shape it snapped to">Reset</button><button type="button" class="dz-tb on" data-qs="ok" data-tip="Keep the shape as it is now">Accept</button>`;
     st.appendChild(b);
     b.addEventListener('input', (e) => { if (e.target.id === 'dz-qs-r' && S.qs) dzQsApply(S, +e.target.value / 100); });

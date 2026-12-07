@@ -1,7 +1,6 @@
 'use strict';
 /* Design Studio, Phase 4b part 2: tab, socket or slot at a click (joint tool), kerf test sheet, waffle grid,
    split a part along a line with a key, and merging overlapping straight lines. */
-const dzJoint = (S) => ({ type: 'tab', w: 10, t: 3, ...(S.doc.board?.joint || {}) });
 function dzClipOp(subj, clip, op) {
   const C = ClipperLib, c = new C.Clipper(), out = new C.Paths(), F = C.PolyFillType.pftNonZero;
   c.AddPaths(C.Clipper.SimplifyPolygons(subj, C.PolyFillType.pftEvenOdd), C.PolyType.ptSubject, true); c.AddPaths(clip, C.PolyType.ptClip, true);
@@ -13,22 +12,136 @@ const dzRectPts = (c, u, n, w, a, b) => [[c[0] - u[0] * w / 2 + n[0] * a, c[1] -
 const dzEvenOdd = (pt, polys) => polys.reduce((k, p) => k ^ dzPip(pt, p.pts), false);
 const dzAddPath = (S, subs, c, name) => { const o = { id: dzId(), t: 'path', c, ...(name ? { name } : {}) }; dzSetSubs(o, subs); S.doc.objs.push(o); return o; };
 
-/* Joint tool: a tab welded onto, or a socket cut into, the nearest edge; or a slot through the panel where you tap. */
+/* ---------- Joint tool (FormaThing's): a row of fingers along a whole straight edge, or one tab, socket or slot ----------
+   Row: the edge is divided into an odd number of fingers (so two mating edges, which run opposite ways round
+   their parts, always interlock), nudged to divide it exactly. Tab first or Gap first sets what the edge starts
+   with. Fit pulls tabs back (and opens sockets and slots) by half the clearance at each face; Flush lets an end
+   tab that would stop a sliver short of the corner run right to it, and slivers too small to cut are tidied away.
+   With Pair on, the next edge clicked becomes the mate: tabs get tabs the other way round (a corner), sockets and
+   slots get tabs the same way round, all with the same number of fingers.
+   Single: one tab, socket or slot of exactly Width, centred where you click.
+   Joint nodes are marked (n[7] = 1), so a new joint is never laid over one already cut, and every joint is
+   checked for room first: the hover preview turns red, and a click says why. */
+const dzJoint = (S) => { S.doc.board ||= {}; return S.doc.board.joint = { tool: 'row', mode: 'tabs', w: 10, t: 3, fit: 0.1, inset: 3, phase: 1, flush: true, pair: false, ...(S.doc.board.joint || {}) }; };
+const DZ_JT_MIN = 6, DZ_JT_GAP = 1;   /* mm: the shortest edge that takes a joint; the wood kept between two joints */
+const dzJtStraight = (a, b) => a[4] === a[0] && a[5] === a[1] && b[2] === b[0] && b[3] === b[1];
+/* The straight edge of a closed shape nearest p (within 10 screen px), with which way is out. */
+function dzJtEdge(S, p) {
+  const k = dzPx(S); let best = null;
+  for (const o of S.doc.objs) { if (o.lock || ['text', 'image', 'svg', 'line'].includes(o.t)) continue; const subs = dzToSubs(o); if (!subs) continue;
+    subs.forEach((s, si) => { if (!s.z) return; const n = s.p.length;
+      for (let i = 0; i < n; i++) { const a = s.p[i], b = s.p[(i + 1) % n]; if (!dzJtStraight(a, b)) continue;
+        const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 0.5) continue;
+        const t = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.y - a[1]) * dy) / (L * L))), d = Math.hypot(p.x - a[0] - dx * t, p.y - a[1] - dy * t);
+        if (d < 10 * k && (!best || d < best.d)) best = { o, subs, si, i, t: t * L, L, d, A: a, B: b, u: [dx / L, dy / L], used: [!!a[7], !!b[7]] }; } }); }
+  if (!best) return null;
+  const polys = dzFlatten(best.subs).filter(q => q.z), m = [best.A[0] + best.u[0] * best.L / 2, best.A[1] + best.u[1] * best.L / 2], st = Math.min(0.5, best.L / 4);
+  best.n = [-best.u[1], best.u[0]]; if (dzEvenOdd([m[0] + best.n[0] * st, m[1] + best.n[1] * st], polys)) best.n = [-best.n[0], -best.n[1]];
+  best.polys = polys; return best;
+}
+/* What a joint on edge h would be: { mode, segs: [[t0, t1]], pts (tab or socket outline along the edge),
+   holes (slots), count, fw, err }. over: { count, mode, phase } for the mate of a pair. */
+function dzJtPlan(S, h, over) {
+  const J = dzJoint(S), mode = over?.mode || J.mode, w = Math.max(0.5, +J.w || 10), dep = Math.max(0.2, +J.t || 3), fit = Math.max(0, +J.fit || 0), L = h.L;
+  const P = (t, d) => [h.A[0] + h.u[0] * t + h.n[0] * d, h.A[1] + h.u[1] * t + h.n[1] * d], out = { mode, segs: [], holes: [], L };
+  const name = { tabs: 'tab', sockets: 'socket', slots: 'slot' }[mode];
+  if (L < DZ_JT_MIN) return { ...out, err: 'That edge is too short for a joint.' };
+  const slotRect = (t0, t1) => { const ins = Math.max(0, +J.inset || 0), d0 = ins - fit / 2, d1 = ins + dep + fit / 2;
+    const r = [P(t0, -d0), P(t1, -d0), P(t1, -d1), P(t0, -d1)], W = 0.5;
+    const probe = [P(t0 - W, -d0 + W), P(t1 + W, -d0 + W), P(t1 + W, -d1 - W), P(t0 - W, -d1 - W), P((t0 + t1) / 2, -d0 + W), P((t0 + t1) / 2, -d1 - W)];
+    return { r, ok: d0 > 0 && probe.every(q => dzEvenOdd(q, h.polys)) }; };
+  if (J.tool === 'single' && !over) {
+    const wide = mode === 'tabs' ? w - fit : w + fit; if (wide <= 0.2) return { ...out, err: `That ${name} is too narrow for that fit.` };
+    let t0 = h.t - wide / 2, t1 = h.t + wide / 2;
+    if (mode !== 'slots') { const lo = h.used[0] ? DZ_JT_GAP : 0, hi = L - (h.used[1] ? DZ_JT_GAP : 0);
+      if (hi - lo < wide) return { ...out, err: h.used[0] || h.used[1] ? `No room for a ${r2(w)} mm ${name} here without running into the joint next to it.` : `That edge is shorter than the ${name}.` };
+      if (t0 < lo) { t1 += lo - t0; t0 = lo; } if (t1 > hi) { t0 -= t1 - hi; t1 = hi; } }
+    else { const s = slotRect(t0, t1); if (!s.ok) return { ...out, err: 'That slot would break out of the part or into another hole. Move it, or set Inset.' }; out.holes.push(s.r); }
+    out.segs.push([t0, t1]); out.count = 1; out.fw = t1 - t0;
+  } else {
+    if (h.used[0] || h.used[1]) return { ...out, err: 'That edge already has a joint on it.' };
+    let count = over?.count || Math.max(1, Math.round(L / w)); if (count % 2 === 0) count = Math.max(1, count - 1);
+    const fw = L / count, phase = over ? over.phase : J.phase; if (fw - fit <= 0.2) return { ...out, err: 'Those fingers are too narrow for that fit.' };
+    const slack = mode === 'tabs' ? -fit / 2 : fit / 2, SLIV = J.flush !== false ? Math.max(0.2, fit * 1.01) : 0.05; let bad = 0;
+    for (let k = 0; k < count; k++) { if (((k % 2) === 0) !== !!phase) continue;
+      if (mode === 'slots') { const s = slotRect(k * fw - fit / 2, (k + 1) * fw + fit / 2); if (!s.ok) bad++; out.holes.push(s.r); out.segs.push([k * fw, (k + 1) * fw]); continue; }
+      let t0 = Math.max(0, k * fw - slack), t1 = Math.min(L, (k + 1) * fw + slack);
+      if (J.flush !== false) { if (t0 > 0 && t0 < SLIV) t0 = 0; if (t1 < L && L - t1 < SLIV) t1 = L; }
+      if (t1 - t0 > SLIV) out.segs.push([t0, t1]); }
+    if (bad) return { ...out, count, fw, err: `${bad === out.holes.length ? 'The slots' : bad + ' of the ' + out.holes.length + ' slots'} would break out of the part. Set Inset, or try Gap first.` };
+    if (!out.segs.length) return { ...out, count, fw, err: count === 1 ? 'That edge only has room for one finger, and Gap first leaves it out. Use Tab first or a narrower finger.' : 'That edge produced no fingers.' };
+    out.count = count; out.fw = fw;
+  }
+  if (mode !== 'slots') { const sg = mode === 'tabs' ? dep : -dep; out.pts = out.segs.flatMap(([t0, t1]) => [P(t0, 0), P(t0, sg), P(t1, sg), P(t1, 0)]); }
+  return out;
+}
+/* Cuts plan into the edge: tab and socket nodes go in after node i (marked as joint nodes); slots are holes. */
+function dzJtCut(S, h, plan) {
+  let o = h.o; if (o.t !== 'path') o = dzToPath(S, [o])[0]; if (!o) return false;
+  const s = o.subs[h.si];
+  if (plan.mode === 'slots') { const area = (q) => q.reduce((a, p, j) => { const w = q[(j + 1) % q.length]; return a + p[0] * w[1] - w[0] * p[1]; }, 0), outer = area(s.p.map(n => [n[0], n[1]]));
+    for (const r of plan.holes) { const q = Math.sign(area(r)) === Math.sign(outer) ? r.slice().reverse() : r; o.subs.push({ z: true, p: q.map(([x, y]) => { const n = N(r2(x), r2(y)); n[7] = 1; return n; }) }); } }
+  else { let body = plan.pts.map(([x, y]) => { const n = N(r2(x), r2(y)); n[7] = 1; return n; }); const A = s.p[h.i], B = s.p[(h.i + 1) % s.p.length], same = (n, q) => Math.hypot(n[0] - q[0], n[1] - q[1]) < 1e-6;
+    if (body.length && same(body.at(-1), B)) body = body.slice(0, -1); if (body.length && same(body[0], A)) body = body.slice(1);
+    s.p.splice(h.i + 1, 0, ...body); dzJtTidy(s, dzJoint(S).flush !== false ? Math.max(0.2, (+dzJoint(S).fit || 0) * 1.01) : 0.01, false); }
+  dzSetSubs(o, o.subs); return o;
+}
+/* FormaThing's tidy: segments too short to cut fold away, spikes out and straight back go, and (merge) nodes in the
+   middle of a straight run go. Returns how many nodes went. */
+function dzJtTidy(s, tol, merge) {
+  let removed = 0, changed = true, guard = 0; const plain = (n) => n[2] === n[0] && n[3] === n[1] && n[4] === n[0] && n[5] === n[1];
+  while (changed && guard++ < 500) { changed = false; const ns = s.p, n = ns.length; if (n <= 3) break;
+    for (let j = 0; j < n; j++) { if (!s.z && (j === 0 || j === n - 1)) continue; const a = ns[(j - 1 + n) % n], b = ns[j], c = ns[(j + 1) % n]; if (!plain(b)) continue;
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < tol && plain(a)) { if (b[7]) a[7] = 1; ns.splice(j, 1); removed++; changed = true; break; }
+      const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1], lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy); if (lu < 1e-9 || lv < 1e-9) continue;
+      const cos = (ux * vx + uy * vy) / (lu * lv), cr = Math.abs(ux * vy - uy * vx) / (lu * lv);
+      if (cos < -0.999 && cr < 0.02) { ns.splice(j, 1); removed++; changed = true; break; }
+      if (merge && cos > 0.9999 && cr < 1e-4 && plain(a) && plain(c) && !b[7]) { ns.splice(j, 1); removed++; changed = true; break; } } }
+  return removed;
+}
 function dzJointAt(S, p) {
-  if (typeof ClipperLib === 'undefined') return toast('The shape tools didn\'t load. Reload the app.');
-  const J = dzJoint(S), w = Math.max(0.5, J.w), t = Math.max(0.1, J.t);
-  if (J.type === 'slot' || J.type === 'slotv') { const u = J.type === 'slot' ? [1, 0] : [0, 1], n = [-u[1], u[0]];
-    dzPush(S); const o = dzAddPath(S, [{ z: true, p: dzRectPts([p.x, p.y], u, n, w, -t / 2, t / 2).map(([x, y]) => N(r2(x), r2(y))) }], S.colour, 'Slot'); S.sel = [o.id]; return dzChanged(S); }
-  let best = null, bd = Math.max(3, 14 * dzPx(S));
-  for (const o of S.doc.objs) { if (o.lock) continue; const polys = dzClosed(o);
-    for (const pl of polys) for (let i = 0; i < pl.pts.length; i++) { const a = pl.pts[i], b = pl.pts[(i + 1) % pl.pts.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (!L2) continue;
-      const k = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.y - a[1]) * dy) / L2)), q = [a[0] + dx * k, a[1] + dy * k], d = Math.hypot(p.x - q[0], p.y - q[1]);
-      if (d < bd) { bd = d; const L = Math.sqrt(L2); best = { o, polys, q, u: [dx / L, dy / L] }; } } }
-  if (!best) return toast('Tap on the edge of a closed shape, where the tab or socket goes.', 3000);
-  const { o, polys, q, u } = best; let n = [-u[1], u[0]]; if (dzEvenOdd([q[0] + n[0] * 0.05, q[1] + n[1] * 0.05], polys)) n = [-n[0], -n[1]];   /* n points out of the part */
-  const pts = J.type === 'tab' ? dzRectPts(q, u, n, w, -0.3, t) : dzRectPts(q, u, n, w, -t, 0.3);
-  const res = dzClipOp(dzToC(polys), dzCP(pts), J.type === 'tab' ? 'union' : 'diff'), subs = dzFromC(res); if (!subs.length) return;
-  dzPush(S); const r = { id: o.id, t: 'path', c: o.c, g: o.g }; dzSetSubs(r, subs); S.doc.objs[S.doc.objs.indexOf(o)] = r; S.sel = [r.id]; dzChanged(S);
+  const J = dzJoint(S), h = dzJtEdge(S, p);
+  if (!h) { S.jhover = null; dzJtDraw(S); return toast(S.doc.objs.length ? 'Click on a straight edge of a closed shape.' : 'Draw a shape first.', 2200); }
+  const pr = S.jpair, mate = pr && J.tool === 'row' ? { count: pr.count, mode: pr.mode === 'tabs' ? 'tabs' : 'tabs', phase: pr.mode === 'tabs' ? !pr.phase : pr.phase } : null;
+  if (pr && pr.id === h.o.id && pr.si === h.si && pr.at && Math.hypot(pr.at[0] - h.A[0], pr.at[1] - h.A[1]) < 0.01) return toast('Pick the other edge, the one this joins.', 2000);
+  const plan = dzJtPlan(S, h, mate); if (plan.err) return toast(plan.err, 3200);
+  dzPush(S); const o = dzJtCut(S, h, plan); if (!o) { S.undo.pop(); return; }
+  S.sel = [o.id]; S.jhover = null; const nm = { tabs: 'tab', sockets: 'socket', slots: 'slot' }[plan.mode], n = plan.segs.length;
+  let msg = J.tool === 'single' && !mate ? `${nm[0].toUpperCase() + nm.slice(1)} of ${r2(plan.fw)} mm.` : `${n} ${nm}${n === 1 ? '' : 's'}: ${plan.count} fingers of ${r2(plan.fw)} mm.`;
+  if (mate) { S.jpair = null; if (Math.abs(pr.L - h.L) > 0.5) msg += ` The edges differ by ${r2(Math.abs(pr.L - h.L))} mm, so the fingers won't line up exactly.`; else msg += ' The pair will fit together.'; }
+  else if (J.tool === 'row' && J.pair) { S.jpair = { id: o.id, si: h.si, at: [h.A[0], h.A[1]], count: plan.count, mode: plan.mode, phase: J.phase, L: h.L }; msg += ' Now click the edge it joins.'; }
+  dzChanged(S); toast(msg, 3200);
+}
+function dzJointHover(S, p) { const h = dzJtEdge(S, p), J = dzJoint(S); if (!h) { if (S.jhover) { S.jhover = null; dzJtDraw(S); } return; }
+  const pr = S.jpair; S.jhover = { h, plan: dzJtPlan(S, h, pr && J.tool === 'row' ? { count: pr.count, mode: 'tabs', phase: pr.mode === 'tabs' ? !pr.phase : pr.phase } : null) }; dzJtDraw(S); }
+/* The hover preview: the edge, and the joint it would get (red when there's no room). */
+function dzJtDraw(S) {
+  const g = $('#dz-pen', S.el); if (!g) return; const H = S.jhover; if (!H || S.tool !== 'joint') { g.innerHTML = ''; return; }
+  const { h, plan } = H, col = plan.err ? '#e5484d' : 'var(--accent)', k = dzPx(S);
+  let out = `<line x1="${h.A[0]}" y1="${h.A[1]}" x2="${h.B[0]}" y2="${h.B[1]}" stroke="${col}" stroke-width="3" vector-effect="non-scaling-stroke" opacity=".55"/>`;
+  if (plan.pts) out += `<polyline points="${[h.A, ...plan.pts, h.B].map(q => q[0] + ',' + q[1]).join(' ')}" fill="none" stroke="${col}" stroke-dasharray="3 2" vector-effect="non-scaling-stroke" stroke-width="1.4"/>`;
+  for (const r of plan.holes) out += `<polygon points="${r.map(q => q[0] + ',' + q[1]).join(' ')}" fill="none" stroke="${col}" stroke-dasharray="3 2" vector-effect="non-scaling-stroke" stroke-width="1.4"/>`;
+  g.innerHTML = out;
+}
+/* Tidy the selected paths (the button): slivers, spikes and nodes in the middle of straight runs. */
+function dzJtTidyAll(S) {
+  const L = dzObjs(S).filter(o => o.t === 'path'); if (!L.length) return toast('Select the parts to tidy.');
+  dzPush(S); let n = 0; const tol = Math.max(0.2, (+dzJoint(S).fit || 0) * 1.01);
+  for (const o of L) { for (const s of o.subs) n += dzJtTidy(s, tol, true); dzSetSubs(o, o.subs); }
+  if (!n) { S.undo.pop(); return toast('Nothing to tidy.'); } dzChanged(S); toast(`Tidied: ${n} node${n === 1 ? '' : 's'} gone.`, 1800);
+}
+/* The context bar. */
+function dzJointBar(S) {
+  const J = dzJoint(S), b = (a, l, on, tip) => `<button type="button" class="dz-tb ${on ? 'on' : ''}" data-a="${a}" data-tip="${tip}">${l}</button>`, sep = '<span class="dz-div"></span>';
+  const num = (id, l, v, tip) => `<label class="dz-num" data-tip="${tip}"><span>${l}</span><input inputmode="decimal" id="${id}" value="${v}"></label>`;
+  const H = S.jhover, stat = S.jpair ? `<b class="dz-hint" style="color:var(--accent)">Now click the edge it joins.</b>${b('jt-unpair', 'Cancel pair', false, 'Leave the first edge on its own')}`
+    : H?.plan && !H.plan.err && J.tool === 'row' ? `<span class="dz-hint">${r2(H.h.L)} mm edge: ${H.plan.count} fingers of ${r2(H.plan.fw)} mm</span>` : `<span class="dz-hint">${J.tool === 'row' ? 'Click a straight edge for a row of fingers.' : 'Click a straight edge where the ' + { tabs: 'tab', sockets: 'socket', slots: 'slot' }[J.mode] + ' goes.'}</span>`;
+  return `<span class="dz-lbl">Joint</span>${b('jt-row', 'Row', J.tool === 'row', 'Fingers along a whole straight edge, evenly spaced to fit it')}${b('jt-single', 'Single', J.tool === 'single', 'One tab, socket or slot wherever you click')}${sep}
+    ${b('jt-tabs', 'Tabs', J.mode === 'tabs', 'Fingers standing out: for a corner, or to go into sockets')}${b('jt-sockets', 'Sockets', J.mode === 'sockets', 'Cut in, for the tabs of a part in the same plane')}${b('jt-slots', 'Slots', J.mode === 'slots', 'Holes set in from the edge, for a part standing up through this one')}${sep}
+    ${num('jt-t', 'Depth', J.t, 'How far a tab stands out: the thickness of the part it meets, in mm')}${num('jt-w', J.tool === 'row' ? 'Finger' : 'Width', J.w, J.tool === 'row' ? 'Roughly how wide each finger is, in mm; nudged to divide the edge exactly' : 'How wide it is, in mm, exactly')}${num('jt-fit', 'Fit', J.fit, 'Clearance at each face, in mm. 0 is a press fit; 0.1 to 0.2 goes together by hand')}
+    ${J.mode === 'slots' ? num('jt-inset', 'Inset', J.inset, 'How far in from the edge the slots start, in mm') : ''}
+    ${J.tool === 'row' ? sep + b('jt-phase', J.phase ? 'Tab first' : 'Gap first', false, 'Whether the edge starts with a tab or a gap. A pair flips it for you') + b('jt-flush', 'Flush', J.flush !== false, 'Flush ends: an end tab that would stop a sliver short of the corner runs right to it, and slivers too small to cut go') + b('jt-pair', 'Pair', J.pair, 'Pair: after a row, the next edge you click gets the mating row (on), or do each edge on its own (off)') : ''}
+    ${b('jt-tidy', 'Tidy', false, 'Clean up the selected parts: slivers, spikes, and nodes in the middle of straight lines')}${sep}${stat}`;
 }
 
 /* Kerf test: a comb with slots from the material thickness down by each kerf figure, numbered, and a test tab to try in each. */

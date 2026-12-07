@@ -1,6 +1,14 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 16, when: '2026-12-07', added: [
+    'Joint tool: Row cuts a row of fingers along a whole straight edge, evenly spaced to fit it exactly. Single puts one tab, socket or slot where you click.',
+    'Joint tool: Tabs, Sockets or Slots, with Depth, Finger width, Fit and Inset (for slots) in the bar above. Tab first or Gap first sets how an edge starts.',
+    'Joint tool: with Pair on, the next edge you click gets the mating row with the same number of fingers, so the two parts fit together. Turn Pair off to do each edge on its own.',
+    'Joint tool: Flush makes an end finger that stops just short of the corner run right to it, and Tidy cleans up slivers and spikes.',
+    'Joint tool: it checks for room first. Hover an edge to see the joint (red if it will not fit, and why), and joints cannot go on top of other joints.',
+    'Hold to snap: the slider no longer has a tooltip covering the shape.',
+  ], test: 'Draw two rectangles, Joint tool, Row, Tabs, Pair on: click the bottom edge of one, then the top edge of the other.' },
   { build: 15, when: '2026-12-07', added: [
     'Pencil hold to snap: once it snaps, keep holding and drag away from the middle to make the shape bigger, or toward it to make it smaller, then let go.',
     'After a snap a bar sits under the shape with a slider. Left follows what you drew more closely, right makes it plainer (an ellipse toward a circle, a box toward a square, a triangle toward an even one).',

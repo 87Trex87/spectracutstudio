@@ -118,7 +118,7 @@ function dzNodeAct(S, a) {
   if (a === 'n-all') { S.nsel = new Set(o.subs.flatMap((s, si) => s.p.map((_, ni) => dzNK(si, ni)))); dzHandles(S); return dzPanel(S); }
   if (a === 'n-simp') { S.simpTol = Math.min(2, (S.simpTol || 0.06) * 1.8); const before = o.subs.reduce((k, x) => k + x.p.length, 0); dzPush(S); dzSetSubs(o, dzSimplifySubs(o.subs, S.simpTol));
     const after = o.subs.reduce((k, x) => k + x.p.length, 0); if (after >= before) { S.undo.pop(); return toast('As simple as it gets at this size.'); } S.nsel = new Set(); dzChanged(S); return toast(`${before} nodes to ${after}. Tap again for simpler.`); }
-  if (a === 'n-rev') { const subs = new Set(P.map(q => q[0])); dzPush(S); o.subs.forEach((x, si) => { if (subs.size && !subs.has(si)) return; x.p = x.p.reverse().map(q => [q[0], q[1], q[4], q[5], q[2], q[3], q[6]]); }); S.nsel = new Set(); done(); return toast('Reversed.', 1500); }
+  if (a === 'n-rev') { const subs = new Set(P.map(q => q[0])); dzPush(S); o.subs.forEach((x, si) => { if (subs.size && !subs.has(si)) return; x.p = x.p.reverse().map(q => { const r = [q[0], q[1], q[4], q[5], q[2], q[3], q[6]]; if (q[7]) r[7] = 1; return r; }); }); S.nsel = new Set(); done(); return toast('Reversed.', 1500); }
   if (a === 'n-close' && !P.length) { const s = o.subs.find(x => !x.z); if (!s) return toast('It is already closed.'); dzPush(S); s.z = true; return done(); }
   if (!P.length) return toast('Pick a node first: tap it, or drag a box round several.');
   if (a === 'n-join') return dzNodeJoin(S, o, P);
