@@ -10,10 +10,13 @@ const DZ_TOOLS = [['select', 'Select and move', '<path d="M5 3l14 8-6 2-3 6z"/>'
   ['ellipse', 'Circle or ellipse', '<circle cx="12" cy="12" r="8"/>'], ['line', 'Line', '<path d="M5 19L19 5"/>'],
   ['poly', 'Polygon', '<path d="M12 3l8 6-3 10H7L4 9z"/>'], ['star', 'Star', '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>'],
   ['text', 'Text', '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'], ['pen', 'Pen: click for corners, drag for curves (P)', '<path d="M12 19l7-7-3-3-7 7-2 5z"/><path d="M14 7l3 3"/>'],
-  ['node', 'Node: move anchors and handles (A)', '<path d="M4 18C8 6 16 18 20 6"/><rect x="2.5" y="16.5" width="3" height="3"/><rect x="18.5" y="4.5" width="3" height="3"/>']];
+  ['node', 'Node: move anchors and handles (A)', '<path d="M4 18C8 6 16 18 20 6"/><rect x="2.5" y="16.5" width="3" height="3"/><rect x="18.5" y="4.5" width="3" height="3"/>'],
+  ['pencil', 'Pencil: draw freehand; hold still at the end to snap to a shape (N)', '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M3 21c3-2 5 0 8-2"/>'],
+  ['corner', 'Corners: round, chamfer or notch picked corners (C)', '<path d="M4 20V10a6 6 0 0 1 6-6h10"/><circle cx="4" cy="20" r="1.5"/>'],
+  ['measure', 'Measure a distance (M)', '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>']];
 const DZ_FONTS = ['Inter', 'Arial', 'Georgia', 'Times New Roman', 'Courier New', 'Impact', 'Comic Sans MS', 'Brush Script MT'];
 const DZ_HAIR = 0.1;   /* mm: export stroke width */
-const dzDoc = (r) => { try { const d = JSON.parse(r?.doc || '{}'); return { objs: Array.isArray(d.objs) ? d.objs : [] }; } catch { return { objs: [] }; } };
+const dzDoc = (r) => { try { const d = JSON.parse(r?.doc || '{}'); return { objs: Array.isArray(d.objs) ? d.objs : [], ...(d.board ? { board: d.board } : {}) }; } catch { return { objs: [] }; } };
 const dzRefs = (r) => [...new Set([r.thumb_ref, ...dzDoc(r).objs.filter(o => o.t === 'image').map(o => o.ref)].filter(Boolean))];
 const dzId = () => Math.random().toString(36).slice(2, 9);
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -87,6 +90,8 @@ function dzBuild(S) {
       ${DZ_TOOLS.map(([k, tip, ic]) => `<button class="tb-btn dz-tool ${k === S.tool ? 'on' : ''}" data-tool="${k}" data-tip="${tip}"><svg viewBox="0 0 24 24">${ic}</svg></button>`).join('')}
       <button class="tb-btn" data-a="image" data-tip="Picture (engraves)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg></button>
       <button class="tb-btn" data-a="svg" data-tip="Import an SVG file">SVG</button>
+      <button class="tb-btn" data-a="board" data-tip="Grid, snapping and symmetry"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 10h16M4 15h16M10 4v16M15 4v16"/></svg></button>
+      <button class="tb-btn" data-a="keys" data-tip="On-screen Shift, Ctrl and Alt for a pen or a phone"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 11h1M11 11h2M16 11h1M8 14h8"/></svg></button>
       <span class="dz-sp"></span>
       <button class="tb-btn" data-a="undo" data-tip="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
       <button class="tb-btn" data-a="redo" data-tip="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>

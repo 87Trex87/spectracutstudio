@@ -1,6 +1,14 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 9, when: '2026-12-07', added: [
+    'Pencil (N): draw freehand and it becomes an editable outline. Hold still at the end to snap it to a line, box, circle, triangle or polygon.',
+    'Corners (C): pick corners on a path and round, chamfer or notch them to a size you type.',
+    'Measure (M): drag across the sheet for a distance, then scale the selection so that distance becomes the length you type.',
+    'Grid and snapping: square or isometric grid, grid step, turn step, and snapping to other shapes. Symmetry copies pen and pencil strokes mirrored or radially. Hold Alt to draw freely.',
+    'Touch keys: on-screen Shift, Ctrl and Alt for a stylus or phone.',
+    'Lock shapes so they cannot be picked or moved, and space three or more out evenly across or down.'
+  ], test: 'Open Grid and snapping, pick Radial with 6 copies, then draw with the Pencil near the middle of the sheet.' },
   { build: 8, when: '2026-12-07', added: [
     'Design Studio: the Pen tool draws an outline a click at a time; drag while clicking for curves, tap the first point to close.',
     'Node tool: drag anchors and curve handles, and add, delete, straighten, curve, smooth or break nodes. To path turns shapes and SVG imports into editable outlines.',

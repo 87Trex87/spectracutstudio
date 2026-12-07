@@ -9,17 +9,17 @@ not this one.
 - [x] Paths as a real object kind (lines and Béziers, open and closed, several sub-paths, even-odd holes)
 - [x] Pen tool: an outline a click at a time, drag for curves (P)
 - [x] Node tool: move anchors and handles, add, delete, break, join, line or curve a run, smooth or corner (A)
-- [ ] Pencil: freehand, fitted back to an editable outline; holding still snaps to a line, box, circle, triangle or polygon (N)
+- [x] Pencil: freehand, fitted back to an editable outline; holding still snaps to a line, box, circle, triangle or polygon (N)
 - [x] Convert shapes and SVG imports to editable paths
-- [x] Select several (box select, Shift), group and ungroup (Ctrl+G) (lock still to do)
-- [x] Align, flip and mirror (space out still to do) (Shift+H / Shift+V)
+- [x] Select several (box select, Shift), group and ungroup (Ctrl+G) (lock)
+- [x] Align, flip and mirror (space out) (Shift+H / Shift+V)
 - [x] Weld, subtract, intersect, exclude (divide and flatten still to do) (Clipper, already in lib/)
 - [x] Contour: grow or shrink an outline, keep or replace the original (O)
-- [ ] Corner tool: round, chamfer or notch picked corners (C)
-- [ ] Symmetry while drawing: mirror X, both ways, radial
-- [ ] Grid (square or isometric), grid step, rotation step, snap to other shapes
-- [ ] Measure: the distance between two nodes; scale a picture so a line measures what you type
-- [ ] Touch keys: on-screen Shift, Ctrl and Alt for a pen or phone
+- [x] Corner tool: round, chamfer or notch picked corners (C)
+- [x] Symmetry while drawing: mirror X, both ways, radial
+- [x] Grid (square or isometric), grid step, rotation step, snap to other shapes
+- [x] Measure: the distance between two nodes; scale a picture so a line measures what you type
+- [x] Touch keys: on-screen Shift, Ctrl and Alt for a pen or phone
 
 ## 4b - Laser part tools
 - [ ] Joint tool: finger joints along a straight edge, or one tab, socket or slot at a click (J)
