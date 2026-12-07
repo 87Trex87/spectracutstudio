@@ -4,7 +4,7 @@
    Small JSON files (settings, sections) carry { app, kind, v, ws: { uid, name }, at }. Imports accept every older v. */
 
 const BACKUP_MAGIC = 'SPECTRAWS1';
-const MERGE_META_COLS = new Set(['id', 'created_at', 'updated_at', 'sort']);
+const MERGE_META_COLS = new Set(['id', 'uid', 'created_at', 'updated_at', 'sort']);
 
 const Backup = {
   /* The open workspace by default; any other workspace's file can be built without opening it. */

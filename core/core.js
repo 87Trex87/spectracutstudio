@@ -300,7 +300,8 @@ const Router = {
     if (typeof Tour !== 'undefined' && !Tour.on) Tour.close?.();
     $('#view-title').textContent = this.title(view, arg);
     document.body.dataset.view = key; this.mark();
-    const el = $('#view');
+    /* A fresh #view each time, so listeners a page's mount added never pile up across visits. */
+    const old = $('#view'), el = old.cloneNode(false); old.replaceWith(el);
     try { el.innerHTML = await view.render(arg); await view.mount?.(arg, el); }
     catch (e) { console.error(e); el.innerHTML = `<div class="card"><h2>Something went wrong</h2><p class="muted">${esc(e.message)}</p></div>`; }
     el.scrollTop = 0;

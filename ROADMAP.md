@@ -11,11 +11,11 @@ phase of their own.
 - Start screen with workspaces and modes (Laser shop / Design only). Settings > Modules switches.
 - Done when: create, switch, back up, restore and merge a workspace; switches hide and show routes.
 
-## Phase 2 - Shop modules
-- `clients` (Customers), `products` (materials + items), `till`, `bookings` (Jobs, machine as resource),
-  `portfolio` (Gallery), `stats`, `quotes`. Built generic per `MODULES.md`, shaped by the profile.
-- Done when: a job booked for a customer rings up on the till, gives a receipt, shows in day end and stats; each
-  module works switched off and back on with its data intact.
+## Phase 2 - Basic shop records
+- `clients` (Customers), `products` (Materials), `portfolio` (Gallery), on shared core pieces: profile field
+  renderer, list page, folders/favourites, the one saved-work picker, `uid` on every table.
+- Built basic first, one module at a time; the user then describes how each should work before it's finished.
+- Done when: each works switched off and back on with its data intact, merges, exports and imports.
 
 ## Phase 3 - Design Studio vector base
 - The `design` module: layers, pages, shapes, text, images, export PNG/PDF/SVG (InkForge pattern).
@@ -35,6 +35,11 @@ phase of their own.
 - FORMA SUITE pieces map onto modules: calendar -> bookings, phonebook -> clients, products -> products, quotes
   -> quotes, register/sales history/day end -> till, users/shifts -> team, notes -> rules. Nothing kept twice.
 - Import from old FORMA databases (read-only, one way) if the user wants it.
+
+## After Phase 5 - Shop modules
+- `till`, `bookings` (Jobs), `stats`, `quotes`, then reminders, `loyalty`, `vouchers`. A job booked for a customer
+  rings up on the till, gives a receipt, shows in day end and stats.
+- Sculpt in the 3D view is left out until asked for.
 
 ## Later
 - Lift `core/` and `modules/` into SpectraPlatform once they've settled; add `sync.ps1`; InkForge moves onto it

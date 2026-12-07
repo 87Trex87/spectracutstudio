@@ -1,7 +1,7 @@
 /* Offline cache for the app shell. Bump VERSION whenever shipped files change. */
 const VERSION = 'scs-v1';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
-  'core/core.js', 'core/ui.js', 'core/backup.js', 'core/tour.js', 'core/start.js', 'core/core.css',
+  'core/core.js', 'core/ui.js', 'core/backup.js', 'core/tour.js', 'core/start.js', 'core/records.js', 'core/core.css',
   'modules/bookings.js', 'modules/clients.js', 'modules/design.js', 'modules/forms.js', 'modules/loyalty.js', 'modules/portfolio.js', 'modules/products.js', 'modules/quotes.js', 'modules/recipes.js', 'modules/reel.js', 'modules/stats.js', 'modules/team.js', 'modules/till.js', 'modules/vouchers.js',
   'app/profile.js', 'app/news.js', 'app/app.js', 'app/app.css',
   'lib/sqlite3.js', 'lib/sqlite3.wasm', 'lib/db-worker.js', 'lib/clipper.js'];

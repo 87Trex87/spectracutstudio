@@ -1,0 +1,196 @@
+'use strict';
+/* Spectra records: shared pieces every module's records use.
+   Fields  - the profile's extra fields per module, kept in a record's `extra` JSON column.
+   Rec     - insert / update / delete helpers (uid, timestamps, Undo, media release).
+   Lib     - folders and favourites for any list of saved work (kept by uid in settings lib_<kind>).
+   ListPage - one list page: search, folders, favourites, sort, + New, tap to open, row menu.
+   Pick    - the one picker for choosing saved work (folders + search), from any registered kind.
+   importRecords - section-file import with a preview of what's new, changed or already here. */
+
+/* ---------- Profile fields ---------- */
+const Fields = {
+  list: (module) => P.fields?.[module] || [],
+  parse: (json) => { try { return JSON.parse(json || '{}') || {}; } catch { return {}; } },
+  /* One input for a field. f = { id, label, type, unit, options | from (kinds key), hint } */
+  input(f, v) {
+    const id = `fx-${f.id}`, val = esc(v ?? '');
+    switch (f.type) {
+      case 'long': return `<textarea class="in" rows="3" id="${id}" data-fx="${f.id}">${val}</textarea>`;
+      case 'number': case 'money': return `<div class="unit-in"><input class="in" inputmode="decimal" id="${id}" data-fx="${f.id}" value="${val}"><span>${esc(f.type === 'money' ? (Settings.get('currency') || P.units.money || '') : (f.unit || ''))}</span></div>`;
+      case 'date': return `<input class="in" type="date" id="${id}" data-fx="${f.id}" value="${val}">`;
+      case 'check': return `<input type="checkbox" id="${id}" data-fx="${f.id}" ${v ? 'checked' : ''}>`;
+      case 'pick': { const opts = f.options || P.kinds?.[f.from] || [];
+        return `<select class="in" id="${id}" data-fx="${f.id}"><option value=""></option>${opts.map(o => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`; }
+      default: return `<input class="in" id="${id}" data-fx="${f.id}" value="${val}">`;
+    }
+  },
+  render(module, extra) { const L = this.list(module); if (!L.length) return ''; const x = typeof extra === 'string' ? this.parse(extra) : (extra || {});
+    return L.map(f => f.type === 'check' ? toggle(`fx-${f.id}`, f.label, !!x[f.id], f.hint).replace(`id="fx-${f.id}"`, `id="fx-${f.id}" data-fx="${f.id}"`) : field(f.label, this.input(f, x[f.id]), f.hint)).join(''); },
+  read(root, module, old) { const x = typeof old === 'string' ? this.parse(old) : { ...(old || {}) };
+    for (const f of this.list(module)) { const el = $(`[data-fx="${f.id}"]`, root); if (!el) continue;
+      let v = f.type === 'check' ? el.checked : el.value.trim(); if ((f.type === 'number' || f.type === 'money') && v !== '') v = Number(v);
+      if (v === '' || v === false) delete x[f.id]; else x[f.id] = v; }
+    return JSON.stringify(x); },
+  /* Short text of a record's extra fields, for list rows and cards: "Thickness 3 mm · Colour Clear" */
+  summary(module, extra) { const x = this.parse(extra); return this.list(module).filter(f => x[f.id] != null && x[f.id] !== '' && f.type !== 'long')
+    .map(f => `${f.label} ${f.type === 'check' ? '✓' : x[f.id]}${f.unit ? ' ' + f.unit : ''}`).join(' · '); }
+};
+
+/* ---------- Records ---------- */
+const Rec = {
+  /* Inserts a row with a new uid and timestamps; returns its id. */
+  async insert(table, o) { const row = { uid: newUid(), ...o }; const k = Object.keys(row);
+    return (await DB.all(`INSERT INTO "${table}" (${k.map(c => `"${c}"`).join(', ')}) VALUES (${k.map(() => '?').join(', ')}) RETURNING id`, k.map(c => row[c])))[0].id; },
+  async update(table, id, o) { const k = Object.keys(o); if (!k.length) return;
+    await DB.run(`UPDATE "${table}" SET ${k.map(c => `"${c}" = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`, [...k.map(c => o[c]), id]); },
+  get: (table, id) => DB.one(`SELECT * FROM "${table}" WHERE id = ?`, [id]),
+  /* Deletes with Undo. parts: extra [table, where, params] rows that go with it (deleted by cascade); refs: media names. */
+  async remove(table, id, { label, parts = [], refs = [], redraw } = {}) {
+    const snap = await Undel.snap([[table, 'id = ?', [id]], ...parts]);
+    await DB.run(`DELETE FROM "${table}" WHERE id = ?`, [id]);
+    Undel.offer(`${label || 'Deleted'}.`, snap, refs, redraw);
+  }
+};
+/* Image files from the device are shrunk to a JPEG so phone photos stay small; returns the media name. */
+async function savePhoto(file, max = 1600) {
+  if (!/^image\//.test(file.type) || /svg/.test(file.type)) return Media.save(file, (file.name.split('.').pop() || 'bin').toLowerCase().slice(0, 5));
+  const bmp = await createImageBitmap(file), s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return Media.save(await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86)), 'jpg');
+}
+/* Fills every <img data-ref="name"> inside root from media. */
+async function fillThumbs(root) { for (const im of $$('img[data-ref]', root)) { const u = await Media.url(im.dataset.ref); if (u) im.src = u; else im.remove(); } }
+
+/* ---------- Folders and favourites (per kind, by uid) ---------- */
+Settings.groups.push({ id: 'lib', label: 'Folders and favourites', keys: [/^lib_/] });
+const Lib = {
+  get(kind) { const o = Fields.parse(Settings.get('lib_' + kind)); return { folders: o.folders || [], in: o.in || {}, fav: o.fav || {} }; },
+  async put(kind, o) { await Settings.set('lib_' + kind, JSON.stringify(o)); },
+  async addFolder(kind) { const n = (await askText('Folder name', ''))?.trim(); if (!n) return null; const L = this.get(kind), f = { id: newUid().slice(0, 8), name: n }; L.folders.push(f); await this.put(kind, L); return f.id; },
+  async renameFolder(kind, id) { const L = this.get(kind), f = L.folders.find(x => x.id === id); if (!f) return; const n = (await askText('Folder name', f.name))?.trim(); if (!n) return; f.name = n; await this.put(kind, L); },
+  async removeFolder(kind, id) { const L = this.get(kind), f = L.folders.find(x => x.id === id); if (!f) return false;
+    if (!await ask(`Remove the folder "${f.name}"?\n\nWhat's in it stays; it just leaves the folder.`)) return false;
+    L.folders = L.folders.filter(x => x.id !== id); for (const u in L.in) if (L.in[u] === id) delete L.in[u]; await this.put(kind, L); return true; },
+  async toggleFav(kind, uid) { const L = this.get(kind); if (L.fav[uid]) delete L.fav[uid]; else L.fav[uid] = 1; await this.put(kind, L); return !!L.fav[uid]; },
+  async move(kind, uid, folder) { const L = this.get(kind); if (folder) L.in[uid] = folder; else delete L.in[uid]; await this.put(kind, L); },
+  /* Folder pick menu: resolves a folder id, '' for none, or null when cancelled. */
+  async pickFolder(kind, cur) { const L = this.get(kind);
+    const d = dialog(`<h2>Move to folder</h2><div class="col">${[['', 'No folder'], ...L.folders.map(f => [f.id, f.name])].map(([id, n]) => `<button class="btn ${id === (cur || '') ? 'primary' : ''}" data-f="${id}">${esc(n)}</button>`).join('')}
+      <button class="btn" data-f="+">+ New folder</button><button class="btn" data-x>Cancel</button></div>`);
+    d.el.addEventListener('click', async (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x !== undefined) return d.close(null);
+      if (b.dataset.f === '+') { const id = await this.addFolder(kind); if (id) d.close(id); return; } d.close(b.dataset.f); });
+    const v = await d.done; return v === false || v == null ? null : v; }
+};
+
+/* ---------- List page ----------
+   cfg = { kind, table, label, newRoute, open(row) -> route, row(row) -> { title, sub, ref },
+           search: [columns], sorts: [[id, label, ORDER BY]], where?, menu?: [[id, label, fn(row)]], remove(row, redraw), exportOne?(row) } */
+const ListState = {};   /* per kind: { q, folder, sort } kept while the app is open */
+function listPage(cfg) {
+  const st = ListState[cfg.kind] ||= { q: '', folder: '', sort: cfg.sorts?.[0]?.[0] || '' };
+  return {
+    render: () => `<div class="page"><div class="list-bar">
+        <input class="in list-q" type="search" placeholder="Search" value="${esc(st.q)}" aria-label="Search">
+        ${cfg.sorts?.length > 1 ? seg('list-sort', cfg.sorts.map(s => [s[0], s[1]]), st.sort) : ''}
+        ${cfg.newRoute ? `<button class="btn primary list-new">${ICON.plus}<span>New</span></button>` : ''}</div>
+      <div class="chips" id="list-chips"></div><div class="list" id="list-items"></div></div>`,
+    async mount(_, el) {
+      const draw = async () => {
+        const L = Lib.get(cfg.kind);
+        $('#list-chips', el).innerHTML = [['', 'All'], ['*', '★ Favourites'], ...L.folders.map(f => [f.id, f.name])].map(([id, n]) => `<button class="chip ${st.folder === id ? 'on' : ''}" data-folder="${id}">${esc(n)}</button>`).join('') +
+          `<button class="chip add" data-folder="+" data-tip="New folder">+ Folder</button>`;
+        const order = cfg.sorts?.find(s => s[0] === st.sort)?.[2] || 'id DESC';
+        let rows = await DB.all(`SELECT * FROM "${cfg.table}" ${cfg.where ? 'WHERE ' + cfg.where : ''} ORDER BY ${order}`);
+        const q = st.q.trim().toLowerCase();
+        if (q) rows = rows.filter(r => cfg.search.some(c => String(r[c] ?? '').toLowerCase().includes(q)) || Fields.summary(cfg.kind, r.extra).toLowerCase().includes(q));
+        if (st.folder === '*') rows = rows.filter(r => L.fav[r.uid]); else if (st.folder) rows = rows.filter(r => L.in[r.uid] === st.folder);
+        const box = $('#list-items', el);
+        box.innerHTML = rows.length ? rows.map(r => { const v = cfg.row(r);
+          return `<div class="li" data-id="${r.id}"><button class="li-open">${v.ref ? `<img data-ref="${esc(v.ref)}" alt="">` : `<span class="li-ph">${esc((v.title || '?').trim().slice(0, 1).toUpperCase())}</span>`}
+            <span class="li-t"><b>${esc(v.title || 'Untitled')}</b>${v.sub ? `<small class="muted">${esc(v.sub)}</small>` : ''}</span></button>
+            <button class="tb-btn li-fav ${L.fav[r.uid] ? 'on' : ''}" data-tip="Favourite">${L.fav[r.uid] ? '★' : '☆'}</button>
+            <button class="tb-btn li-more" data-tip="Folder, export, delete">${ICON.dots}</button></div>`; }).join('')
+          : `<p class="muted center list-empty">${q || st.folder ? 'Nothing matches.' : esc(cfg.empty || 'Nothing here yet.')}</p>`;
+        fillThumbs(box);
+        box._rows = new Map(rows.map(r => [String(r.id), r]));
+      };
+      const rowOf = (e) => $('#list-items', el)._rows.get(e.target.closest('.li')?.dataset.id);
+      $('.list-q', el).oninput = (e) => { st.q = e.target.value; clearTimeout(draw._t); draw._t = setTimeout(draw, 150); };
+      el.addEventListener('seg', (e) => { st.sort = e.detail; draw(); });
+      $('.list-new', el)?.addEventListener('click', () => Router.go(cfg.newRoute));
+      el.addEventListener('click', async (e) => {
+        const chip = e.target.closest('[data-folder]');
+        if (chip) { const f = chip.dataset.folder;
+          if (f === '+') { const id = await Lib.addFolder(cfg.kind); if (id) st.folder = id; }
+          else if (f && f !== '*' && st.folder === f) { const d = dialog(`<h2>${esc(chip.textContent)}</h2><div class="col"><button class="btn" data-a="ren">Rename</button><button class="btn danger-o" data-a="del">Remove folder</button><button class="btn" data-a="x">Close</button></div>`);
+            d.el.addEventListener('click', async (ev) => { const a = ev.target.closest('[data-a]')?.dataset.a; if (!a) return; d.close();
+              if (a === 'ren') await Lib.renameFolder(cfg.kind, f); if (a === 'del' && await Lib.removeFolder(cfg.kind, f)) st.folder = ''; draw(); }); return; }
+          else st.folder = f;
+          return draw(); }
+        const r = rowOf(e); if (!r) return;
+        if (e.target.closest('.li-open')) return Router.go(cfg.open(r));
+        if (e.target.closest('.li-fav')) { await Lib.toggleFav(cfg.kind, r.uid); return draw(); }
+        if (e.target.closest('.li-more')) {
+          const acts = [['folder', 'Move to folder…'], ...(cfg.menu || []).map(m => [m[0], m[1]]), ...(cfg.exportOne ? [['exp', 'Export this one']] : []), ['del', 'Delete']];
+          const d = dialog(`<h2>${esc(cfg.row(r).title || 'Untitled')}</h2><div class="col">${acts.map(([id, l]) => `<button class="btn ${id === 'del' ? 'danger-o' : ''}" data-a="${id}">${esc(l)}</button>`).join('')}<button class="btn" data-a="x">Close</button></div>`);
+          d.el.addEventListener('click', async (ev) => { const a = ev.target.closest('[data-a]')?.dataset.a; if (!a) return; d.close();
+            if (a === 'folder') { const f = await Lib.pickFolder(cfg.kind, Lib.get(cfg.kind).in[r.uid]); if (f !== null) { await Lib.move(cfg.kind, r.uid, f); draw(); } }
+            if (a === 'exp') cfg.exportOne(r);
+            if (a === 'del') cfg.remove(r, draw);
+            const m = cfg.menu?.find(x => x[0] === a); if (m) await m[2](r, draw); });
+        }
+      });
+      await draw();
+    }
+  };
+}
+
+/* ---------- The one picker for saved work ----------
+   Kinds register { kind, label, table, row(row), search, where?, sort } (usually the same cfg as their list page).
+   Pick.open(kind) resolves the chosen row, or null. */
+const Pick = {
+  kinds: {},
+  add(cfg) { this.kinds[cfg.kind] = cfg; },
+  async open(kind, title) {
+    const cfg = this.kinds[kind]; if (!cfg) return null;
+    const L = Lib.get(kind), all = await DB.all(`SELECT * FROM "${cfg.table}" ${cfg.where ? 'WHERE ' + cfg.where : ''} ORDER BY ${cfg.sorts?.[0]?.[2] || 'id DESC'}`);
+    let folder = '', q = '';
+    const d = dialog(`<h2>${esc(title || 'Choose ' + cfg.label.toLowerCase())}</h2><input class="in" type="search" placeholder="Search" id="pk-q">
+      <div class="chips" id="pk-chips"></div><div class="list pick-list" id="pk-list"></div><div class="row end"><button class="btn" data-x>Cancel</button></div>`, { wide: true });
+    const draw = () => {
+      $('#pk-chips', d.el).innerHTML = [['', 'All'], ['*', '★ Favourites'], ...L.folders.map(f => [f.id, f.name])].map(([id, n]) => `<button class="chip ${folder === id ? 'on' : ''}" data-folder="${id}">${esc(n)}</button>`).join('');
+      let rows = all; const s = q.trim().toLowerCase();
+      if (s) rows = rows.filter(r => cfg.search.some(c => String(r[c] ?? '').toLowerCase().includes(s)));
+      if (folder === '*') rows = rows.filter(r => L.fav[r.uid]); else if (folder) rows = rows.filter(r => L.in[r.uid] === folder);
+      $('#pk-list', d.el).innerHTML = rows.map(r => { const v = cfg.row(r); return `<div class="li"><button class="li-open" data-id="${r.id}">${v.ref ? `<img data-ref="${esc(v.ref)}" alt="">` : `<span class="li-ph">${esc((v.title || '?').slice(0, 1).toUpperCase())}</span>`}<span class="li-t"><b>${esc(v.title || 'Untitled')}</b>${v.sub ? `<small class="muted">${esc(v.sub)}</small>` : ''}</span></button></div>`; }).join('') || '<p class="muted center">Nothing matches.</p>';
+      fillThumbs($('#pk-list', d.el));
+    };
+    $('#pk-q', d.el).oninput = (e) => { q = e.target.value; draw(); };
+    d.el.addEventListener('click', (e) => { const c = e.target.closest('[data-folder]'); if (c) { folder = c.dataset.folder; return draw(); }
+      const b = e.target.closest('[data-id]'); if (b) return d.close(all.find(r => String(r.id) === b.dataset.id)); if (e.target.closest('[data-x]')) d.close(null); });
+    draw(); setTimeout(() => $('#pk-q', d.el).focus(), 30);
+    return (await d.done) || null;
+  }
+};
+
+/* ---------- Section import with a preview ----------
+   rows: records from a file (with uid). match(row) -> the local row that is the same record (by uid, or a module's own
+   rule such as phone or email), or null. Shows new / changed / already here, imports what's ticked: new rows are added,
+   changed ones are updated. Returns { added, updated }. */
+async function importRecords({ table, rows, match, label, title, cols }) {
+  const items = [];
+  for (const r of rows) {
+    const here = await match(r), same = here && cols.every(c => String(here[c] ?? '') === String(r[c] ?? ''));
+    items.push({ r, here, status: !here ? 'new' : same ? 'same' : 'changed' });
+  }
+  const todo = items.filter(i => i.status !== 'same');
+  if (!todo.length) { await ask(`Nothing new\n\nAll ${rows.length} are already here.`); return { added: 0, updated: 0 }; }
+  const picked = await tickList(title || 'Import', todo.map((it, i) => ({ id: String(i), label: label(it.r), note: it.status === 'new' ? 'New' : 'Changed: replaces the one here' })), 'Import');
+  if (!picked) return { added: 0, updated: 0 };
+  let added = 0, updated = 0;
+  for (const i of picked.map(Number)) { const it = todo[i], o = {}; for (const c of cols) o[c] = it.r[c] ?? null;
+    if (it.here) { await Rec.update(table, it.here.id, o); updated++; } else { await Rec.insert(table, { ...o, uid: it.r.uid || newUid() }); added++; } }
+  toast(`${added} added, ${updated} updated.`);
+  return { added, updated };
+}

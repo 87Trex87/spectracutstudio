@@ -44,7 +44,8 @@ const Tour = {
     else hole.classList.add('none');
     const last = this.i === this.list.length - 1;
     const card = document.createElement('div'); card.className = 'card tour-card';
-    card.innerHTML = `<small class="muted">${this.i + 1} / ${this.list.length}</small>${s.title ? `<h3>${esc(s.title)}</h3>` : ''}<p>${esc(s.text)}</p>
+    const title = typeof s.title === 'function' ? s.title() : s.title;
+    card.innerHTML = `<small class="muted">${this.i + 1} / ${this.list.length}</small>${title ? `<h3>${esc(title)}</h3>` : ''}<p>${esc(s.text)}</p>
       <div class="row end"><button class="btn" data-t="x">Close</button>${this.i ? '<button class="btn" data-t="b">Back</button>' : ''}<button class="btn primary" data-t="n">${last ? 'Done' : 'Next'}</button></div>`;
     o.append(hole, card); document.body.appendChild(o); this.el = o;
     const r = hole.getBoundingClientRect(), ch = card.offsetHeight;
