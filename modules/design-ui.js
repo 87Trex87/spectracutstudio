@@ -35,7 +35,7 @@ const DZ_IC = {
 };
 const dzI = (k) => `<svg viewBox="0 0 24 24">${DZ_IC[k] || k}</svg>`;
 const dzB = (a, ic, tip, cls = '') => `<button type="button" class="dz-ib ${cls}" data-a="${a}" data-tip="${esc(tip)}" aria-label="${esc(tip)}">${dzI(ic)}</button>`;
-const DZ_PARTS = [['p-kerf', 'Kerf', 'Grow outlines by half the kerf'], ['p-repeat', 'Repeat', 'Copies in a row or grid'], ['p-nest', 'Pack', 'Pack the parts close together on the sheet'],
+const DZ_PARTS = [['p-repeat', 'Repeat', 'Copies in a row or grid'], ['p-nest', 'Pack', 'Pack the parts close together on the sheet'],
   ['p-flex', 'Flex cut', 'Living hinge cuts over the selected box'], ['p-fingers', 'Finger joint', 'Finger joint along a straight line'], ['p-split', 'Split', 'Cut the shape in two along the line selected with it'],
   ['p-labels', 'Labels', 'Number the parts in reading order'], ['p-clean', 'Clean', 'Remove tiny segments, stacked copies and overlapping lines'], ['p-check', 'Check', 'Find pieces that drop out and places too thin']];
 
@@ -46,6 +46,7 @@ function dzBuild(S) {
       <span class="dz-st" id="dz-st">Saved</span><span class="dz-sp"></span>
       ${dzB('undo', 'undo', 'Undo (Ctrl+Z)')}${dzB('redo', 'redo', 'Redo (Ctrl+Y)')}<span class="dz-div"></span>
       ${dzB('board', 'grid', 'Grid, snapping and symmetry')}${dzB('fit', 'fit', 'Fit the sheet on screen (0)')}${dzB('image', 'image', 'Add a picture (engraves)')}${dzB('svg', 'svg', 'Import an SVG file')}
+      <a class="dz-tb dz-appslink" href="#design-apps" data-tip="Box maker, cabinet maker and other apps that make parts">${dzI('grid')}<span>Apps</span></a>
       <button type="button" class="dz-export" data-a="export" data-tip="Save it as SVG for LightBurn, or PNG">${dzI('export')}<span>Export</span></button></div>
     <div class="dz-ctx" id="dz-ctx"></div>
     <div class="dz-main ${S.fold ? 'folded' : ''}" id="dz-main">

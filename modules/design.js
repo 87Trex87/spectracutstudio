@@ -60,7 +60,9 @@ Modules.define({
   mergeNote: 'Designs and their pictures',
   views: {
     design: { nav: true, navOrder: 40, title: () => Modules.label(Modules.get('design')), get icon() { return Modules.get('design').icon; }, ...listPage(DZ_LIST) },
-    'design-edit': { parent: 'design', title: () => 'Design', render: () => '<div class="dz" id="dz"></div>', mount: (id, el) => dzOpen(id, el) }
+    'design-edit': { parent: 'design', title: () => 'Design', render: () => '<div class="dz" id="dz"></div>', mount: (id, el) => dzOpen(id, el) },
+    'design-apps': { parent: 'design', title: () => 'Apps', render: () => dzAppsPage() },
+    'design-app': { parent: 'design-apps', title: () => 'App', render: () => '<div id="dz-appbox"></div>', mount: (id, el) => { $('#dz-appbox', el).innerHTML = dzAppPage(id); dzAppMount(el); } }
   },
   home: [{ route: 'design', group: 'Work' }],
   exportKind: Xchg.section('designs'),
@@ -102,7 +104,7 @@ function dzColours(S) {
 function dzFit(S) { const st = $('#dz-stage', S.el), W = S.rec.sheet_w, H = S.rec.sheet_h, pad = Math.max(W, H) * 0.06;
   const ar = (st.clientWidth || 300) / (st.clientHeight || 300), w = W + pad * 2, h = H + pad * 2;
   S.view = ar > w / h ? { w: h * ar, h, x: -pad - (h * ar - w) / 2, y: -pad } : { w, h: w / ar, x: -pad, y: -pad - (w / ar - h) / 2 }; dzVB(S); }
-function dzVB(S) { const v = S.view; $('#dz-svg', S.el).setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`); dzHandles(S); const pc = $('#dz-pct', S.el); if (pc) pc.textContent = Math.round(100 / dzPx(S) / (96 / 25.4)) + '%'; }
+function dzVB(S) { const v = S.view; $('#dz-svg', S.el).setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`); dzHandles(S); dzKerfTagsDraw(S); const pc = $('#dz-pct', S.el); if (pc) pc.textContent = Math.round(100 / dzPx(S) / (96 / 25.4)) + '%'; }
 function dzZoom(S, k, cx, cy) { S.moved = true; const v = S.view, nw = Math.min(Math.max(v.w * k, 2), 20000), nk = nw / v.w;
   v.x = cx - (cx - v.x) * nk; v.y = cy - (cy - v.y) * nk; v.w = nw; v.h *= nk; dzVB(S); }
 function dzPt(S, e) { const svg = $('#dz-svg', S.el), p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return { x: q.x, y: q.y }; }
@@ -127,9 +129,9 @@ async function dzThumb(S) {
 /* ---------- Export ---------- */
 async function dzDataUrls(S) { S._data = new Map();
   for (const o of S.doc.objs) if (o.t === 'image' && o.ref && !S._data.has(o.ref)) { try { const f = await Media.file(o.ref); S._data.set(o.ref, await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); })); } catch {} } }
-async function dzSvgOut(S) { await dzDataUrls(S); const W = S.rec.sheet_w, H = S.rec.sheet_h;
+async function dzSvgOut(S, objs = S.doc.objs) { await dzDataUrls(S); const W = S.rec.sheet_w, H = S.rec.sheet_h;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}">\n` +
-    S.doc.objs.map(o => `<g transform="${dzTf(o)}">${dzShape(S, o, true)}</g>`).join('\n') + '\n</svg>'; }
+    objs.map(o => `<g transform="${dzTf(o)}">${dzShape(S, o, true)}</g>`).join('\n') + '\n</svg>'; }
 async function dzRaster(S, maxPx, bg = '#ffffff') {
   const W = S.rec.sheet_w, H = S.rec.sheet_h, k = Math.min(maxPx / Math.max(W, H), 300 / 25.4), cw = Math.max(1, Math.round(W * k)), ch = Math.max(1, Math.round(H * k));
   const src = (await dzSvgOut(S)).replace(` width="${W}mm" height="${H}mm"`, ` width="${cw}" height="${ch}"`).replace(new RegExp(`stroke-width="${DZ_HAIR}"`, 'g'), `stroke-width="${Math.max(DZ_HAIR, 1.2 / k)}"`);
@@ -139,11 +141,22 @@ async function dzRaster(S, maxPx, bg = '#ffffff') {
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
 async function dzExport(S) {
+  const K = dzKerfOpt(S), n = S.doc.objs.filter(o => dzKerfable(S, o)).length, baked = S.doc.objs.filter(o => o.kerf).length, sel = dzObjs(S).filter(o => dzKerfable(S, o)).length;
   const d = dialog(`<h2>Export</h2><p class="muted tiny">SVG keeps true millimetre sizes and the LightBurn colours, ready to open in LightBurn. Cuts use a ${DZ_HAIR} mm hairline.</p>
-    <div class="col"><button class="btn primary" data-a="svg">SVG for the laser</button><button class="btn" data-a="png">PNG picture (300 dpi)</button><button class="btn" data-a="x">Cancel</button></div>`);
+    <div class="dz-kerfbox"><label class="chk"><input type="checkbox" id="ex-kon" ${K.on ? 'checked' : ''}> Apply kerf to the SVG</label>
+      <div class="unit-in"><input class="in" inputmode="decimal" id="ex-kmm" value="${K.mm}"><span>mm</span></div>
+      <p class="muted tiny">Your design stays as drawn. The exported copy grows ${n} cut outline${n === 1 ? '' : 's'} by half the kerf and shrinks holes by half, so parts come out the size you drew. Engraves, text and pictures are left alone.${baked ? ` ${baked} shape${baked === 1 ? ' has' : 's have'} kerf baked in already and ${baked === 1 ? 'is' : 'are'} skipped.` : ''}</p>
+      ${sel ? `<button class="btn small" data-a="bake" data-tip="Put the kerf into the drawing itself, tagged so it is never applied twice">Bake into the ${sel} selected shape${sel === 1 ? '' : 's'} instead</button>` : ''}</div>
+    <div class="col"><button class="btn primary" data-a="svg">SVG for the laser</button><button class="btn" data-a="png">PNG picture (300 dpi, no kerf)</button><button class="btn" data-a="x">Cancel</button></div>`);
   d.el.addEventListener('click', (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) d.close(a === 'x' ? null : a); });
+  const kon = $('#ex-kon', d.el), kmm = $('#ex-kmm', d.el);
   const k = await d.done; if (!k) return; const fn = (S.rec.name || 'design').replace(/[^\w -]+/g, '').trim() || 'design';
-  if (k === 'svg') download(new Blob([await dzSvgOut(S)], { type: 'image/svg+xml' }), fn + '.svg');
+  const mm = Math.max(0, matNum(kmm.value) ?? K.mm), on = kon.checked; localStorage.setItem('scs_dz_kerf', mm);
+  if (on !== K.on || mm !== K.mm) { S.doc.board = { ...(S.doc.board || {}), kerf: { on, mm } }; dzSave(S); }
+  if (k === 'bake') return mm ? dzKerfBake(S, mm) : toast('Type a kerf first.');
+  if (k === 'svg') { if (on && mm && typeof ClipperLib === 'undefined') return toast('The shape tools didn\'t load. Reload the app.');
+    download(new Blob([await dzSvgOut(S, on ? dzKerfObjs(S, mm) : S.doc.objs)], { type: 'image/svg+xml' }), fn + '.svg');
+    if (on && mm && n) toast(`Exported with ${r2(mm)} mm kerf on ${n} outline${n === 1 ? '' : 's'}.`, 2600); }
   else { toast('Making the picture…', 1500); const b = await dzRaster(S, 8000, null); if (b) download(b, fn + '.png'); else toast('Could not make the picture.'); }
 }
 

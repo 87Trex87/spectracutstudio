@@ -376,3 +376,16 @@ body[data-view="design-edit"] #topbar { display: none; }
   .dz-unfold { top: auto; bottom: 8px; right: 8px; transform: rotate(-90deg); border-right: 1px solid var(--line2); border-radius: 3px; }
   .dz-hud { display: none; } .dz-name { width: 14ch; } .dz-st { display: none; }
 }
+
+/* Design Studio: kerf tag, export kerf box, apps (build 20) */
+.dz-ktag { fill: var(--accent); font-family: var(--mono); font-weight: 600; paint-order: stroke; stroke: var(--bg); pointer-events: none; }
+.dz-kerfbox { display: grid; gap: 6px; margin: 10px 0 14px; padding: 10px; border: 1px solid var(--line2); border-radius: 3px; }
+.dz-appslink { text-decoration: none; margin-right: 6px; }
+.dz-apps { padding: 16px; } .dz-appgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
+.dz-app { display: grid; gap: 6px; padding: 16px; border: 1px solid var(--line2); border-radius: 4px; background: var(--bg2); color: var(--ink2); text-decoration: none; }
+.dz-app:hover { border-color: var(--accent); color: var(--ink); } .dz-app svg { width: 34px; height: 34px; fill: none; stroke: var(--accent); stroke-width: 1.4; }
+.dz-app b { color: var(--ink); font-size: 15px; } .dz-app span { font-size: 12.5px; line-height: 1.4; } .dz-app em { font: 600 10px var(--cond); letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); font-style: normal; }
+.dz-appx { display: grid; grid-template-columns: auto 1fr 280px; height: calc(100vh - 120px); min-height: 360px; }
+.dz-appstage { position: relative; overflow: hidden; touch-action: none; } .dz-appstage svg { width: 100%; height: 100%; cursor: grab; }
+.dz-apppanel { padding: 14px; display: grid; align-content: start; gap: 8px; }
+@media (max-width: 760px) { .dz-appx { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; } }

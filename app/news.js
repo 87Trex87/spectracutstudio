@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 20, when: '2026-12-08', added: [
+    'Kerf now lives in one place: Export. Draw without kerf, then Export adds it to a copy of every cut outline (holes shrink by half). Your drawing never changes.',
+    'Kerf: Export can bake it into selected shapes instead. Those shapes show a K tag with the amount, and Export never adds kerf to them twice. Kerf has left the Laser menu.',
+    'New Apps button in the Design Studio top bar: a launcher for apps that make parts in their own screen. Box maker and the cupboard, drawer and cabinet maker come next.'
+  ], test: 'Draw a ring, Export with 0.2 mm kerf and check the SVG is 0.2 mm bigger. Then bake kerf into it and look for the K tag. Tap Apps and open Box maker.' },
   { build: 19, when: '2026-12-08', added: [
     'New Shapes button on the left: one menu holds rectangle, ellipse, polygon and star, plus every shape from FORMAthing: rounded, triangle, diamond, trapezoid, L-shape, capsule, cross, arrow, double and square stars, pie, ring, segment, crescent, spiral, teardrop, heart, cloud and speech balloon.',
     'Shapes: gears and motion parts with real involute teeth: spur gear, ring gear, rack, crown gear, flat rack, ratchet and pawl.',

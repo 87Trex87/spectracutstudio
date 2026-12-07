@@ -105,7 +105,7 @@ function dzDraw(S) {
   const W = S.rec.sheet_w, H = S.rec.sheet_h, svg = $('#dz-svg', S.el);
   svg.innerHTML = `<defs>${dzGridDefs(S)}</defs>
     <rect class="dz-sheet" width="${W}" height="${H}"/><rect width="${W}" height="${H}" fill="url(#dz-grid)"/><g id="dz-sym">${dzSymGuide(S)}</g>
-    <g id="dz-objs">${S.doc.objs.map(o => dzOG(S, o)).join('')}</g><g id="dz-pen"></g><g id="dz-h"></g>`;
+    <g id="dz-objs">${S.doc.objs.map(o => dzOG(S, o)).join('')}</g><g id="dz-ktags">${dzKerfTags(S)}</g><g id="dz-pen"></g><g id="dz-h"></g>`;
   dzHandles(S); if (S.meas) dzMeasureDraw(S);
 }
 function dzRedrawObj(S, o) { const g = $(`.dz-o[data-id="${o.id}"]`, S.el); if (g) g.outerHTML = dzOG(S, o); }
