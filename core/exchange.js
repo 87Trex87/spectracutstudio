@@ -10,7 +10,8 @@
      left out of stats and totals).
    A module's table needs the columns src_uid, src_ws, tag, tag_color, ghost. Register with
    Xchg.add({ kind, module, table, ext, v, label(), fields: [cols exchanged], labels: { col: 'Label' }, name(row),
-              keys(row) -> [match keys], photo: 'photo_ref' }) */
+              keys(row) -> [match keys], photo: 'photo_ref', exportOpts?: [{ id, label, fields, on }] (fields left out when off;
+              an import then keeps what's here for them) }) */
 const TAG_COLS = ['#ff7a1a', '#1fb5a8', '#4f8cff', '#b45cff', '#e5484d', '#46a758', '#e8b100', '#8a8f98'];
 const xNorm = (v) => v == null ? '' : String(v).trim();
 
@@ -33,15 +34,19 @@ const Xchg = {
         <div class="col">${shown && vis.length < own.length ? `<button class="btn primary" data-a="shown">The ${vis.length} shown</button>` : ''}
         <button class="btn ${shown && vis.length < own.length ? '' : 'primary'}" data-a="all">All ${own.length} of yours</button></div>
         ${X.photo ? toggle('xp-photos', 'Include photos', true, 'Photos make the file bigger.') : ''}
+        ${(X.exportOpts || []).map(o => toggle('xp-' + o.id, o.label, o.on !== false, o.hint)).join('')}
         <div class="row end"><button class="btn" data-a="x">Cancel</button></div>`);
-      d.el.addEventListener('change', (e) => { if (e.target.id === 'xp-photos') photos = e.target.checked; });
+      const drop = new Set((X.exportOpts || []).filter(o => o.on === false).flatMap(o => o.fields));
+      d.el.addEventListener('change', (e) => { if (e.target.id === 'xp-photos') photos = e.target.checked;
+        const o = X.exportOpts?.find(x => 'xp-' + x.id === e.target.id); if (o) for (const f of o.fields) e.target.checked ? drop.delete(f) : drop.add(f); });
+      X._drop = drop;
       d.el.addEventListener('click', (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) d.close(a === 'x' ? null : a); });
       const pick = await d.done; if (!pick) return;
       list = pick === 'all' ? own : vis; X._photos = photos;
     }
     if (!list.length) return toast(one ? 'That one was imported from another workspace, so it isn\'t exported again.' : 'Nothing of yours to export.', 4000);
     const media = X.photo && (one || X._photos !== false) ? await packMedia(list.map(r => r[X.photo])) : {};
-    const o = await JsonFile.make(kind, X.v, { all: own.map(r => r.uid), rows: list.map(r => ({ uid: r.uid, ...Object.fromEntries(X.fields.map(k => [k, r[k] ?? null])) })), media });
+    const o = await JsonFile.make(kind, X.v, { all: own.map(r => r.uid), rows: list.map(r => ({ uid: r.uid, ...Object.fromEntries(X.fields.filter(k => one || !X._drop?.has(k)).map(k => [k, r[k] ?? null])) })), media });
     JsonFile.save(o, X.ext); toast(`Saved ${list.length} ${list.length === 1 ? X.one() : X.label().toLowerCase()}.`);
   },
 

@@ -1,6 +1,14 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 4, when: '2026-12-07', added: [
+    'Materials: everything you stock, from sheets (material, thickness, size, cost per m²) to varnish, wood stain, glue, screws, hinges and tape, each with its own unit (sheet, ml, L, piece, pair, roll…).',
+    'Quick counts with − and + on the list (each item can count in its own steps, like 50 ml). Running low items show first.',
+    'Stock takes: count everything, see what differs, and keep a history.',
+    'Shopping list of everything running low, to share or copy, and printed stock sheets (current stock or a blank count sheet).',
+    'Materials table with columns, filters, CSV and Print / PDF, and export or import between workspaces with tags and read-only.',
+    'Settings › Materials: change the category and unit lists.'
+  ], test: 'Add a sheet and a bottle of varnish, tap + and − a few times, then do a stock take.' },
   { build: 3, when: '2026-12-07', added: [
     'Importing customers: ones deleted in the other workspace can now be put back with Undo after you remove them.',
     'Choosing a customer from a list now also searches their extra details.'

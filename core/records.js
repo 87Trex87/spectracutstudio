@@ -25,9 +25,13 @@ const Fields = {
     }
   },
   render(module, extra) { const L = this.list(module); if (!L.length) return ''; const x = typeof extra === 'string' ? this.parse(extra) : (extra || {});
-    return L.map(f => f.type === 'check' ? toggle(`fx-${f.id}`, f.label, !!x[f.id], f.hint).replace(`id="fx-${f.id}"`, `id="fx-${f.id}" data-fx="${f.id}"`) : field(f.label, this.input(f, x[f.id]), f.hint)).join(''); },
+    return L.map(f => { const h = f.type === 'check' ? toggle(`fx-${f.id}`, f.label, !!x[f.id], f.hint).replace(`id="fx-${f.id}"`, `id="fx-${f.id}" data-fx="${f.id}"`) : field(f.label, this.input(f, x[f.id]), f.hint);
+      return f.when ? `<div class="fx-when" data-when="${esc(f.when.join('|'))}">${h}</div>` : h; }).join(''); },
+  /* Fields with `when: [values]` show only while the record's deciding value (e.g. its category) is one of them. */
+  when(root, v) { for (const w of $$('.fx-when', root)) w.hidden = !w.dataset.when.split('|').includes(v || ''); },
   read(root, module, old) { const x = typeof old === 'string' ? this.parse(old) : { ...(old || {}) };
     for (const f of this.list(module)) { const el = $(`[data-fx="${f.id}"]`, root); if (!el) continue;
+      if (el.closest('.fx-when')?.hidden) { delete x[f.id]; continue; }
       let v = f.type === 'check' ? el.checked : el.value.trim(); if ((f.type === 'number' || f.type === 'money') && v !== '') v = Number(v);
       if (v === '' || v === false) delete x[f.id]; else x[f.id] = v; }
     return JSON.stringify(x); },
@@ -85,7 +89,9 @@ const Lib = {
 
 /* ---------- List page ----------
    cfg = { kind, table, label, newRoute, open(row) -> route, row(row) -> { title, sub, ref },
-           search: [columns], sorts: [[id, label, ORDER BY]], where?, menu?: [[id, label, fn(row)]], remove(row, redraw), exportOne?(row) } */
+           search: [columns], sorts: [[id, label, ORDER BY]], where?, menu?: [[id, label, fn(row)]], remove(row, redraw), exchange?,
+           actions?: [[id, label, fn(el, shownRows), tip]] (a row of buttons under the bar), groups?(rows) -> [[heading, rows, cls]],
+           rowEnd?(row) -> html before the star, mount?(el, draw) for the module's own wiring, after?(el, rows) once drawn } */
 const ListState = {};   /* per kind: { q, folder, sort } kept while the app is open */
 function listPage(cfg) {
   const st = ListState[cfg.kind] ||= { q: '', folder: '', facet: '', src: '', sort: cfg.sorts?.[0]?.[0] || '' };
@@ -98,7 +104,8 @@ function listPage(cfg) {
         <select class="in list-src" hidden aria-label="Where from"></select>
         ${Table.kinds[cfg.kind] ? `<button class="tb-btn list-table" data-tip="Table: pick columns and filters, export CSV, print or save as PDF">${ICON.table}</button>` : ''}
         ${cfg.newRoute ? `<button class="btn primary list-new">${ICON.plus}<span>New</span></button>` : ''}</div>
-      <div class="chips" id="list-chips"></div><div class="list" id="list-items"></div></div>`,
+      ${cfg.actions?.length ? `<div class="list-acts">${cfg.actions.map(([id, l, , tip]) => `<button class="btn" data-act="${id}" ${tip ? `data-tip="${esc(tip)}"` : ''}>${esc(l)}</button>`).join('')}</div>` : ''}
+      <div class="chips" id="list-chips"></div><div class="list" id="list-items"></div><div id="list-after"></div></div>`,
     async mount(_, el) {
       const draw = async () => {
         const L = Lib.get(cfg.kind);
@@ -115,14 +122,17 @@ function listPage(cfg) {
             rows = rows.filter(r => Xchg.srcTest(st.src, r)); } }
         el._shown = rows;
         const box = $('#list-items', el);
-        box.innerHTML = rows.length ? rows.map(r => { const v = cfg.row(r);
-          return `<div class="li" data-id="${r.id}"><button class="li-open">${v.ref ? `<img data-ref="${esc(v.ref)}" alt="">` : `<span class="li-ph">${esc((v.title || '?').trim().slice(0, 1).toUpperCase())}</span>`}
+        const one = (r) => { const v = cfg.row(r);
+          return `<div class="li ${v.cls || ''}" data-id="${r.id}"><button class="li-open">${v.ref ? `<img data-ref="${esc(v.ref)}" alt="">` : `<span class="li-ph">${esc((v.title || '?').trim().slice(0, 1).toUpperCase())}</span>`}
             <span class="li-t"><b>${esc(v.title || 'Untitled')}</b>${v.sub || v.badge ? `<small class="muted">${v.badge || ''}${esc(v.sub || '')}</small>` : ''}</span></button>
-            <button class="tb-btn li-fav ${L.fav[r.uid] ? 'on' : ''}" data-tip="Favourite">${L.fav[r.uid] ? '★' : '☆'}</button>
-            <button class="tb-btn li-more" data-tip="Folder, export, delete">${ICON.dots}</button></div>`; }).join('')
+            ${cfg.rowEnd ? cfg.rowEnd(r) : ''}<button class="tb-btn li-fav ${L.fav[r.uid] ? 'on' : ''}" data-tip="Favourite">${L.fav[r.uid] ? '★' : '☆'}</button>
+            <button class="tb-btn li-more" data-tip="Folder, export, delete">${ICON.dots}</button></div>`; };
+        const groups = cfg.groups ? cfg.groups(rows).filter(g => g[1].length) : [['', rows]];
+        box.innerHTML = rows.length ? groups.map(([h, list, cls]) => `${h ? `<h3 class="list-h ${cls || ''}">${esc(h)}</h3>` : ''}${list.map(one).join('')}`).join('')
           : `<p class="muted center list-empty">${q || st.folder ? 'Nothing matches.' : esc(cfg.empty || 'Nothing here yet.')}</p>`;
         fillThumbs(box);
         box._rows = new Map(rows.map(r => [String(r.id), r]));
+        await cfg.after?.(el, rows);
       };
       const rowOf = (e) => $('#list-items', el)._rows.get(e.target.closest('.li')?.dataset.id);
       $('.list-q', el).oninput = (e) => { st.q = e.target.value; clearTimeout(draw._t); draw._t = setTimeout(draw, 150); };
@@ -134,6 +144,8 @@ function listPage(cfg) {
       $('.list-imp', el)?.addEventListener('click', async () => { const f = await pickFile(`.${P.app.ext}${Xchg.kinds[cfg.exchange].ext},application/json`); if (!f) return;
         const o = await JsonFile.read(f); if (o?.kind !== cfg.exchange) return toast(`That isn't a ${Xchg.kinds[cfg.exchange].label().toLowerCase()} file.`); if (await Xchg.import(cfg.exchange, o)) draw(); });
       $('.list-table', el)?.addEventListener('click', () => Router.go('table/' + cfg.kind));
+      el.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); const a = b && cfg.actions?.find(x => x[0] === b.dataset.act); if (a) a[2](el, el._shown || []); });
+      cfg.mount?.(el, draw);
       el.addEventListener('click', async (e) => {
         const chip = e.target.closest('[data-folder]');
         if (chip) { const f = chip.dataset.folder;
@@ -143,7 +155,7 @@ function listPage(cfg) {
               if (a === 'ren') await Lib.renameFolder(cfg.kind, f); if (a === 'del' && await Lib.removeFolder(cfg.kind, f)) st.folder = ''; draw(); }); return; }
           else st.folder = f;
           return draw(); }
-        const r = rowOf(e); if (!r) return;
+        const r = rowOf(e); if (!r || e.target.closest('.li-own')) return;
         if (e.target.closest('.li-open')) return Router.go(cfg.open(r));
         if (e.target.closest('.li-fav')) { await Lib.toggleFav(cfg.kind, r.uid); return draw(); }
         if (e.target.closest('.li-more')) {
