@@ -49,7 +49,7 @@ function dzBuild(S) {
       <button type="button" class="dz-export" data-a="export" data-tip="Save it as SVG for LightBurn, or PNG">${dzI('export')}<span>Export</span></button></div>
     <div class="dz-ctx" id="dz-ctx"></div>
     <div class="dz-main ${S.fold ? 'folded' : ''}" id="dz-main">
-      <nav class="dz-rail" aria-label="Tools">${DZ_TOOLS.map(([k, tip, ic]) => `<button type="button" class="dz-ib dz-tool ${k === S.tool ? 'on' : ''}" data-tool="${k}" data-tip="${esc(tip)}" aria-label="${esc(tip)}"><svg viewBox="0 0 24 24">${ic}</svg></button>`).join('')}</nav>
+      <nav class="dz-rail" aria-label="Tools">${DZ_TOOLS.map(([k, tip, ic, inMenu]) => inMenu ? '' : k === 'shapes' ? dzShapeRail(S) : `<button type="button" class="dz-ib dz-tool ${k === S.tool ? 'on' : ''}" data-tool="${k}" data-tip="${esc(tip)}" aria-label="${esc(tip)}"><svg viewBox="0 0 24 24">${ic}</svg></button>`).join('')}</nav>
       <div class="dz-stage" id="dz-stage"><svg id="dz-svg" xmlns="http://www.w3.org/2000/svg"></svg>
         <div class="dz-hud" id="dz-hud"></div>
         <div class="dz-keys">${[['shift', 'Shift', 'Straight moves, 15° turns, add to the selection'], ['alt', 'Alt', 'Free resize, no snapping'], ['ctrl', 'Ctrl', 'Held for the shortcuts']].map(([k, l, t]) => `<button type="button" data-mod="${k}" data-tip="${t}">${l}</button>`).join('')}</div>

@@ -195,7 +195,7 @@ function dzWire(S) {
   const el = S.el, svg = $('#dz-svg', el), st = $('#dz-stage', el), ro = !!S.rec.ghost; let drag = null; const ptrs = new Map();
   const select = (ids, add) => { S.sel = add ? [...new Set([...S.sel, ...ids])] : [...new Set(ids)]; S.nsel = new Set(); dzHandles(S); dzPanel(S); };
   const setTool = (t) => { if (S.pen && t !== 'pen') dzPenFinish(S, false); if (S.tool === 'measure' && t !== 'measure') { S.meas = null; dzMeasureDraw(S); }
-    S.tool = t; S.nsel = new Set(); S.nbox = null; S.jpair = null; S.jhover = null; dzJtDraw(S); S.cpick = new Set(); $$('.dz-tool', el).forEach(b => b.classList.toggle('on', b.dataset.tool === t)); st.classList.toggle('drawing', !['select', 'node', 'corner', 'contour'].includes(t)); dzHandles(S); dzPanel(S); };
+    S.tool = t; S.nsel = new Set(); S.nbox = null; S.jpair = null; S.jhover = null; dzJtDraw(S); S.cpick = new Set(); $$('.dz-tool', el).forEach(b => b.classList.toggle('on', b.dataset.tool === t)); $('.dz-shbtn', el)?.classList.toggle('on', DZ_SH_DRAW.some(x => x[0] === t)); st.classList.toggle('drawing', !['select', 'node', 'corner', 'contour'].includes(t)); dzHandles(S); dzPanel(S); };
   const addDrawn = (o) => { dzPush(S); S.doc.objs.push(o); const all = dzSymmetry(S, [o]); S.sel = all.map(x => x.id); dzChanged(S); };
   const pickable = (id) => !S.doc.objs.find(x => x.id === id)?.lock;
   S._addDrawn = addDrawn; S._setTool = setTool;
@@ -268,9 +268,11 @@ function dzWire(S) {
   };
   el.addEventListener('toggle', (e) => { const d = e.target; if (d.matches?.('.dz-sec')) (S.secs ||= {})[d.dataset.sec] = d.open;
     /* a menu opens under its button but always inside the screen */
+    if (d.matches?.('.dz-shmenu') && d.open) { const r = d.querySelector('summary').getBoundingClientRect(), pop = d.querySelector('.dz-pop'), side = innerWidth < 700;
+      pop.style.left = Math.max(8, Math.min(side ? r.left : r.right + 6, innerWidth - pop.offsetWidth - 8)) + 'px'; pop.style.top = Math.max(8, Math.min(side ? r.bottom + 4 : r.top, innerHeight - pop.offsetHeight - 8)) + 'px'; return; }
     if (d.matches?.('.dz-menu') && d.open) { const r = d.querySelector('summary').getBoundingClientRect(), pop = d.querySelector('.dz-pop');
       pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + 'px'; pop.style.top = Math.min(r.bottom + 4, innerHeight - pop.offsetHeight - 8) + 'px'; } }, true);
-  el.addEventListener('click', (e) => { const t = e.target.closest('[data-tool]'); if (t) return setTool(t.dataset.tool);
+  el.addEventListener('click', (e) => { if (dzShapeClick(S, e)) return; const t = e.target.closest('[data-tool]'); if (t) return setTool(t.dataset.tool);
     const md = e.target.closest('[data-mod]'); if (md) { S.mods[md.dataset.mod] = !S.mods[md.dataset.mod]; md.classList.toggle('on', S.mods[md.dataset.mod]); return; }
     if (!e.target.closest('.dz-menu')) $$('.dz-menu[open]', el).forEach(m => m.open = false);
     const c = e.target.closest('.dz-col[data-c]'); if (c) return act('col', c);
@@ -278,7 +280,7 @@ function dzWire(S) {
     const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b); });
   /* Panel edits: sheet settings (data-s) or the one selected object (data-p). */
   const panel = $('#dz-panel', el);
-  el.addEventListener('input', (e) => { if (e.target.id === 'ct-d' || e.target.id === 'ct-miter') { const v = matNum(e.target.value); if (v != null) { dzCtOpt(S)[e.target.id === 'ct-d' ? 'd' : 'miter'] = v; dzCtDraw(S); dzSave(S); } return; }
+  el.addEventListener('input', (e) => { if (dzShapeInput(S, e)) return; if (e.target.id === 'ct-d' || e.target.id === 'ct-miter') { const v = matNum(e.target.value); if (v != null) { dzCtOpt(S)[e.target.id === 'ct-d' ? 'd' : 'miter'] = v; dzCtDraw(S); dzSave(S); } return; }
     if (e.target.id !== 'cn-r') return; const v = matNum(e.target.value); if (v > 0) { dzCnOpt(S).r = v; dzCnDraw(S); dzSave(S); } });
   el.addEventListener('change', async (e) => {
     if (e.target.id === 'dz-lock') { S.lock = e.target.checked; return; }

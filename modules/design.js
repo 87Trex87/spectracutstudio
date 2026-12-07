@@ -6,9 +6,9 @@
    saying whether that colour cuts (outline) or engraves (filled). Kinds (t): rect (rx), ellipse, line, poly (n sides,
    star 0/1, inner ratio), text (text, font, size mm), image (ref: a media file), svg (sanitised markup + viewBox).
    Lines show at a steady screen width while you work; exports use a 0.1 mm hairline, which is how LightBurn reads cuts. */
-const DZ_TOOLS = [['select', 'Select and move', '<path d="M5 3l14 8-6 2-3 6z"/>'], ['rect', 'Rectangle', '<rect x="4" y="6" width="16" height="12" rx="1"/>'],
-  ['ellipse', 'Circle or ellipse', '<circle cx="12" cy="12" r="8"/>'], ['line', 'Line', '<path d="M5 19L19 5"/>'],
-  ['poly', 'Polygon', '<path d="M12 3l8 6-3 10H7L4 9z"/>'], ['star', 'Star', '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>'],
+const DZ_TOOLS = [['select', 'Select and move', '<path d="M5 3l14 8-6 2-3 6z"/>'], ['shapes', 'Shapes', ''], ['rect', 'Rectangle', '<rect x="4" y="6" width="16" height="12" rx="1"/>', 1],
+  ['ellipse', 'Circle or ellipse', '<circle cx="12" cy="12" r="8"/>', 1], ['line', 'Line', '<path d="M5 19L19 5"/>'],
+  ['poly', 'Polygon', '<path d="M12 3l8 6-3 10H7L4 9z"/>', 1], ['star', 'Star', '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>', 1],
   ['text', 'Text', '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'], ['pen', 'Pen: click for corners, drag for curves (P)', '<path d="M12 19l7-7-3-3-7 7-2 5z"/><path d="M14 7l3 3"/>'],
   ['node', 'Node: move anchors and handles (A)', '<path d="M4 18C8 6 16 18 20 6"/><rect x="2.5" y="16.5" width="3" height="3"/><rect x="18.5" y="4.5" width="3" height="3"/>'],
   ['pencil', 'Pencil: draw freehand; hold still at the end to snap to a shape (N)', '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M3 21c3-2 5 0 8-2"/>'],

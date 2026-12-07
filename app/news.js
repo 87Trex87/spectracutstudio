@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 19, when: '2026-12-08', added: [
+    'New Shapes button on the left: one menu holds rectangle, ellipse, polygon and star, plus every shape from FORMAthing: rounded, triangle, diamond, trapezoid, L-shape, capsule, cross, arrow, double and square stars, pie, ring, segment, crescent, spiral, teardrop, heart, cloud and speech balloon.',
+    'Shapes: gears and motion parts with real involute teeth: spur gear, ring gear, rack, crown gear, flat rack, ratchet and pawl.',
+    'Shapes: a Documents section with page, card, flyer, envelope, US and poster sizes, as listed, tall or wide, with square or rounded corners.'
+  ], test: 'Open a design, tap the Shapes button, add a gear and an A4 page, then try Wide with rounded corners on a business card.' },
   { build: 18, when: '2026-12-07', added: [
     'Contour is now a tool on the left (O): select a shape and drag across the board, right to grow and left to shrink (Shift for whole millimetres), or type the width.',
     'Contour: a dashed outline shows the result before you tap Apply (or press Enter). The bar shows the new size, and warns if a shape would shrink to nothing.',
