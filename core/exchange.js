@@ -10,7 +10,7 @@
      left out of stats and totals).
    A module's table needs the columns src_uid, src_ws, tag, tag_color, ghost. Register with
    Xchg.add({ kind, module, table, ext, v, label(), fields: [cols exchanged], labels: { col: 'Label' }, name(row),
-              keys(row) -> [match keys], photo: 'photo_ref', exportOpts?: [{ id, label, fields, on }] (fields left out when off;
+              keys(row) -> [match keys], photo: 'photo_ref', media?(row) -> [every media name when there are several], exportOpts?: [{ id, label, fields, on }] (fields left out when off;
               an import then keeps what's here for them) }) */
 const TAG_COLS = ['#ff7a1a', '#1fb5a8', '#4f8cff', '#b45cff', '#e5484d', '#46a758', '#e8b100', '#8a8f98'];
 const xNorm = (v) => v == null ? '' : String(v).trim();
@@ -45,7 +45,7 @@ const Xchg = {
       list = pick === 'all' ? own : vis; X._photos = photos;
     }
     if (!list.length) return toast(one ? 'That one was imported from another workspace, so it isn\'t exported again.' : 'Nothing of yours to export.', 4000);
-    const media = X.photo && (one || X._photos !== false) ? await packMedia(list.map(r => r[X.photo])) : {};
+    const media = X.photo && (one || X._photos !== false) ? await packMedia(list.flatMap(r => X.media ? X.media(r) : [r[X.photo]])) : {};
     const o = await JsonFile.make(kind, X.v, { all: own.map(r => r.uid), rows: list.map(r => ({ uid: r.uid, ...Object.fromEntries(X.fields.filter(k => one || !X._drop?.has(k)).map(k => [k, r[k] ?? null])) })), media });
     JsonFile.save(o, X.ext); toast(`Saved ${list.length} ${list.length === 1 ? X.one() : X.label().toLowerCase()}.`);
   },
@@ -114,7 +114,7 @@ const Xchg = {
     if (ops.length) await DB.tx(ops);
     await unpackMedia(P0.media);
     const msg = `Imported: ${ops.length} change${ops.length === 1 ? '' : 's'}.`;
-    if (snap) Undel.offer(`${msg} ${g.length} removed.`, snap, X.photo ? g.map(r => r.h[X.photo]) : [], () => Router.render());
+    if (snap) Undel.offer(`${msg} ${g.length} removed.`, snap, X.photo ? g.flatMap(r => X.media ? X.media(r.h) : [r.h[X.photo]]) : [], () => Router.render());
     else toast(msg, 3000);
     return ops.length;
   },

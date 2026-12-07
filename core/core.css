@@ -213,3 +213,23 @@ details.sub > summary { cursor: pointer; padding: 8px 0; color: var(--ink2); }
 .tbl tr.stk-d td { color: var(--accent); }
 .form-foot .muted { margin-right: auto; align-self: center; }
 @media (max-width: 480px) { .stk-row { flex-wrap: wrap; } .stk-row .cnt { margin-left: auto; } }
+/* Grid lists (Gallery): picture tiles */
+.list.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.list.grid .li, .list.grid .li-t { min-width: 0; }
+.list.grid .list-h, .list.grid .list-empty { grid-column: 1 / -1; }
+.list.grid .li { flex-wrap: wrap; padding: 0 4px 4px 0; align-items: stretch; }
+.list.grid .li .li-open { flex: 1 1 100%; flex-direction: column; align-items: stretch; padding: 0; }
+.list.grid .li-open img, .list.grid .li-ph { width: 100%; height: auto; aspect-ratio: 1; border-radius: var(--radius) var(--radius) 0 0; font-size: 2rem; }
+.list.grid .li-t { padding: 6px 8px 0; }
+.list.grid .li-fav { margin-left: auto; }
+@media (max-width: 480px) { .list.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .list.grid .li .li-open { flex-basis: 100%; } }
+.gal-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 12px 0; }
+.gal-photos figure { margin: 0; } .gal-big { padding: 0; border: 0; background: none; width: 100%; cursor: zoom-in; }
+.gal-big img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; }
+.gal-full { max-width: 100%; max-height: 75vh; display: block; margin: 0 auto; border-radius: 10px; }
+.gal-dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 10px 0; } .gal-dl dt { color: var(--muted); } .gal-dl dd { margin: 0; }
+.gal-edit { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.gal-edit:empty { display: none; }
+.gal-tile { display: flex; flex-direction: column; gap: 4px; background: var(--bg3); border-radius: 10px; padding: 6px; }
+.gal-tile img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+.gal-tile .row { justify-content: space-between; gap: 2px; }

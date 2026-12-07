@@ -1,6 +1,13 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 5, when: '2026-12-07', added: [
+    'Gallery: photos of your finished cuts in a picture grid, with a title, kind (Product, Commission, Sign, Award, Gift…), customer, date, materials, size, price, tags and notes.',
+    'Add several photos at once, label them, reorder them (the first is the cover), and tap one to see it full size.',
+    'Gallery has search, a kind filter, folders, favourites, and the table with CSV and Print / PDF.',
+    'Export gallery entries to another workspace, photos and all (prices and customer names can be left out), and import them with a tag or read-only.',
+    'Settings › Gallery: change the list of kinds.'
+  ], test: 'Add a gallery entry with two photos, swap their order, then open it and tap a photo.' },
   { build: 4, when: '2026-12-07', added: [
     'Materials: everything you stock, from sheets (material, thickness, size, cost per m²) to varnish, wood stain, glue, screws, hinges and tape, each with its own unit (sheet, ml, L, piece, pair, roll…).',
     'Quick counts with − and + on the list (each item can count in its own steps, like 50 ml). Running low items show first.',

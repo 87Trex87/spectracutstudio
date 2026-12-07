@@ -105,7 +105,7 @@ function listPage(cfg) {
         ${Table.kinds[cfg.kind] ? `<button class="tb-btn list-table" data-tip="Table: pick columns and filters, export CSV, print or save as PDF">${ICON.table}</button>` : ''}
         ${cfg.newRoute ? `<button class="btn primary list-new">${ICON.plus}<span>New</span></button>` : ''}</div>
       ${cfg.actions?.length ? `<div class="list-acts">${cfg.actions.map(([id, l, , tip]) => `<button class="btn" data-act="${id}" ${tip ? `data-tip="${esc(tip)}"` : ''}>${esc(l)}</button>`).join('')}</div>` : ''}
-      <div class="chips" id="list-chips"></div><div class="list" id="list-items"></div><div id="list-after"></div></div>`,
+      <div class="chips" id="list-chips"></div><div class="list${cfg.grid ? ' grid' : ''}" id="list-items"></div><div id="list-after"></div></div>`,
     async mount(_, el) {
       const draw = async () => {
         const L = Lib.get(cfg.kind);

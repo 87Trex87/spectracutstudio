@@ -68,8 +68,9 @@ document.addEventListener('focusout', (e) => { const i = e.target; if (!i.matche
 /* Saves a blob through the browser's download (or the share sheet when the browser can't download). */
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
 /* Opens the file chooser; resolves a File or null. */
-function pickFile(accept) { return new Promise((res) => { const i = document.createElement('input'); i.type = 'file'; if (accept) i.accept = accept;
-  i.onchange = () => res(i.files[0] || null); addEventListener('focus', () => setTimeout(() => { if (!i.files.length) res(null); }, 800), { once: true }); i.click(); }); }
+/* many: resolves an array of files (empty when cancelled). */
+function pickFile(accept, many) { return new Promise((res) => { const i = document.createElement('input'); i.type = 'file'; if (accept) i.accept = accept; i.multiple = !!many;
+  i.onchange = () => res(many ? [...i.files] : i.files[0] || null); addEventListener('focus', () => setTimeout(() => { if (!i.files.length) res(many ? [] : null); }, 800), { once: true }); i.click(); }); }
 /* A tick list in a dialog. items [{ id, label, note, on }]. Resolves the ticked ids, or null. */
 async function tickList(title, items, okLabel = 'OK') {
   const d = dialog(`<h2>${esc(title)}</h2><div class="tick-all"><button class="link" data-all="1">All</button> · <button class="link" data-all="0">None</button></div>
