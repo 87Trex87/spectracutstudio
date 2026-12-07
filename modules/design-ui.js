@@ -68,7 +68,7 @@ function dzPanel(S) { dzCtx(S); dzSide(S); dzHud(S); }
 function dzCtx(S) {
   const c = $('#dz-ctx', S.el); if (!c) return; const L = dzObjs(S), o = dzOne(S), ro = !!S.rec.ghost, many = L.length > 1;
   const m = S.meas, J = dzJoint(S), sep = '<span class="dz-div"></span>';
-  let tool = '';
+  let tool = dzPenBar(S);
   if (S.tool === 'measure') tool = `<span class="dz-lbl">Measure</span><b class="dz-measbar"><b>${m ? r2(Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y)) + ' mm' : 'Drag across the sheet'}</b></b>
     ${m && L.length ? '<button class="dz-tb" data-a="measfit" data-tip="Scale the selection so this distance becomes a length you type">Scale to…</button>' : ''}`;
   if (S.tool === 'joint') tool = `<span class="dz-lbl">Joint</span><select class="dz-in" id="jt-type">${[['tab', 'Tab on an edge'], ['socket', 'Socket in an edge'], ['slot', 'Slot across'], ['slotv', 'Slot up and down']].map(([k, l]) => `<option value="${k}" ${k === J.type ? 'selected' : ''}>${l}</option>`).join('')}</select>

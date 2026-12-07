@@ -1,0 +1,135 @@
+'use strict';
+/* Pen and pencil, following InkForge's and FormaThing's drawing board (both modelled on Affinity Designer 2).
+   Pen:    click for a corner node; drag to pull out curve handles (an even node, both handles mirrored).
+           While dragging: Shift turns the handle in 45 degree steps; Alt breaks the pair so only the outgoing handle
+           follows (a sharp turn); Space moves the node itself. Shift + click keeps the new node at 45 degree steps
+           from the last one. Click the node just laid to drop its outgoing handle, so the next segment starts
+           straight. Click the first node to close (drag there to shape the closing curve). Start on an end of the
+           selected open path to carry it on. Enter, double-click or Esc finish it open; Backspace takes the last
+           node back. The preview line shows where the next segment goes.
+   Pencil: draws freehand, fitted into smooth curves (Smoothing: higher is fewer nodes). Steady makes the line
+           trail the pointer on a string, so wobbles don't show. A stroke that comes back to its start closes.
+           Start on an end of the selected open path to carry it on. Hold still at the end to snap to a shape
+           (Alt: no snapping). Shift draws a straight line. */
+const dzPenOpt = () => { try { return { steady: 1, smooth: 4, close: true, ...JSON.parse(localStorage.getItem('scs_dz_pcl') || '{}') }; } catch { return { steady: 1, smooth: 4, close: true }; } };
+const dzPenOptSet = (k, v) => { const o = dzPenOpt(); o[k] = v; localStorage.setItem('scs_dz_pcl', JSON.stringify(o)); };
+const DZ_STEADY = [0, 8, 18, 32];   /* screen px of string, Off / Low / Medium / High */
+const dzRevNodes = (p) => p.slice().reverse().map(q => [q[0], q[1], q[4], q[5], q[2], q[3], q[6]]);
+
+/* The end of the selected open path under p (in screen px), to carry it on: { id, si, start }. */
+function dzOpenEndAt(S, p) {
+  const o = dzOne(S); if (!o || o.t !== 'path' || o.lock) return null; const k = dzPx(S);
+  for (let si = 0; si < o.subs.length; si++) { const s = o.subs[si]; if (s.z) continue;
+    for (const start of [true, false]) { const n = start ? s.p[0] : s.p.at(-1); if (Math.hypot(n[0] - p.x, n[1] - p.y) < 9 * k) return { id: o.id, si, start }; } }
+  return null;
+}
+/* Lays a finished sub-path down: back into the path it carried on from, or as a new path (mirrored by symmetry). */
+function dzLayPath(S, sub, from) {
+  const o = from && S.doc.objs.find(x => x.id === from.id);
+  if (o) { dzPush(S); o.subs[from.si] = sub; dzSetSubs(o, o.subs); S.sel = [o.id]; return dzChanged(S); }
+  const r = { id: dzId(), t: 'path', c: S.colour }; dzSetSubs(r, [sub]); S._addDrawn(r);
+}
+
+/* ---------- Pen ---------- */
+function dzPenDown(S, e, p, raw) {
+  const k = dzPx(S); let P = S.pen;
+  if (!P) { const from = dzOpenEndAt(S, raw); P = S.pen = { p: [], from };
+    if (from) { const s = dzOne(S).subs[from.si]; P.p = from.start ? dzRevNodes(s.p) : s.p.map(q => [...q]); toast('Carrying on the path.', 1400); return null; } }
+  const f = P.p[0], last = P.p.at(-1);
+  if (f && P.p.length > 2 && Math.hypot(raw.x - f[0], raw.y - f[1]) < 9 * k) return { pen: true, close: true, p0: raw };
+  if (last && P.p.length && Math.hypot(raw.x - last[0], raw.y - last[1]) < 7 * k) return { pen: true, onLast: true, i: P.p.length - 1, p0: raw };
+  let q = p; if (last && dzMod(S, e, 'shift')) { const [dx, dy] = dz45(raw.x - last[0], raw.y - last[1]); q = { x: last[0] + dx, y: last[1] + dy }; }
+  P.p.push(N(r2(q.x), r2(q.y))); dzPenDraw(S); if (P.p.length === 1) dzCtx(S); return { pen: true, i: P.p.length - 1, p0: q, last: q };
+}
+function dzPenMove(S, e, p, d) {
+  const P = S.pen; if (!P) return; const n = d.close ? P.p[0] : P.p[d.i];
+  if (S._space && !d.close) { const dx = p.x - d.last.x, dy = p.y - d.last.y; for (const j of [0, 2, 4]) { n[j] = r2(n[j] + dx); n[j + 1] = r2(n[j + 1] + dy); } d.last = p; return dzPenDraw(S); }
+  d.last = p; let hx = p.x - n[0], hy = p.y - n[1]; if (dzMod(S, e, 'shift')) [hx, hy] = dz45(hx, hy);
+  if (dzMod(S, e, 'alt')) d.cusp = true;
+  if (d.close) { n[2] = r2(n[0] - hx); n[3] = r2(n[1] - hy); if (!d.cusp) { n[4] = r2(n[0] + hx); n[5] = r2(n[1] + hy); n[6] = 2; } else n[6] = 0; return dzPenDraw(S, null, true); }
+  n[4] = r2(n[0] + hx); n[5] = r2(n[1] + hy);
+  if (d.onLast || d.cusp) n[6] = 0; else { n[2] = r2(n[0] - hx); n[3] = r2(n[1] - hy); n[6] = 2; }
+  dzPenDraw(S);
+}
+function dzPenUp(S, d) {
+  const P = S.pen; if (!P) return;
+  if (d.close) return dzPenFinish(S, true);
+  if (d.onLast && !d.moved) { const n = P.p[d.i]; n[4] = n[0]; n[5] = n[1]; n[6] = 0; toast('The next segment starts straight.', 1200); }
+  dzPenDraw(S);
+}
+function dzPenFinish(S, close) {
+  const P = S.pen; S.pen = null; dzPenDraw(S); if (!P || P.p.length < 2) return;
+  const p = P.p.map(q => [...q]); if (close && p.length > 2) { const f = p[0], l = p.at(-1); if (Math.hypot(f[0] - l[0], f[1] - l[1]) < 0.05) { f[2] = l[2]; f[3] = l[3]; p.pop(); } }
+  dzLayPath(S, { z: !!close && p.length > 2, p }, P.from); S._setTool('pen');
+}
+function dzPenHover(S, e, p) { if (S.pen) { S._penHover = { p, shift: dzMod(S, e, 'shift') }; dzPenDraw(S); } }
+function dzPenKey(S, e, k) {
+  if (S.tool !== 'pen' || !S.pen) return false;
+  if (k === 'enter' || k === 'escape') { dzPenFinish(S, false); return true; }
+  if (k === 'backspace' || k === 'delete') { S.pen.p.pop(); if (!S.pen.p.length) S.pen = null; dzPenDraw(S); return true; }
+  return false;
+}
+/* The path so far, its nodes (the first ringed once it can close), the last node's handles and the next segment. */
+function dzPenDraw(S, cur, closing) {
+  const g = $('#dz-pen', S.el); if (!g) return; const P = S.pen; if (!P || !P.p.length) { g.innerHTML = ''; return; }
+  const s = P.p, k = dzPx(S), last = s.at(-1), hs = 7 * k, col = esc(S.colour), hv = S._penHover;
+  let out = `<path d="${dzPathD([{ z: !!closing, p: s }])}" fill="none" stroke="${col}" vector-effect="non-scaling-stroke" stroke-width="1.5"/>`;
+  if (hv && !closing) { let q = hv.p; if (hv.shift) { const [dx, dy] = dz45(q.x - last[0], q.y - last[1]); q = { x: last[0] + dx, y: last[1] + dy }; }
+    const f = s[0], shut = s.length > 2 && Math.hypot(q.x - f[0], q.y - f[1]) < 9 * k, t = shut ? { x: f[0], y: f[1] } : q, ih = shut ? [f[2], f[3]] : [t.x, t.y];
+    out += `<path d="M${last[0]} ${last[1]}C${last[4]} ${last[5]} ${ih[0]} ${ih[1]} ${t.x} ${t.y}" fill="none" stroke="${col}" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" stroke-width="1" opacity=".8"/>`;
+    if (shut) out += `<circle class="dz-end" cx="${f[0]}" cy="${f[1]}" r="${hs * 1.2}"/>`; }
+  for (const n of [last, closing ? s[0] : null]) if (n) for (const [hx, hy] of [[n[2], n[3]], [n[4], n[5]]]) if (hx !== n[0] || hy !== n[1])
+    out += `<line class="dz-hl" x1="${n[0]}" y1="${n[1]}" x2="${hx}" y2="${hy}"/><circle class="dz-hd hnd" cx="${hx}" cy="${hy}" r="${hs * 0.5}"/>`;
+  out += s.map((n, i) => n[6] ? `<circle class="dz-hd node ${i === 0 && s.length > 2 ? 'first' : ''} ${n === last ? 'on' : ''}" cx="${n[0]}" cy="${n[1]}" r="${hs * 0.58}"/>`
+    : `<rect class="dz-hd node ${i === 0 && s.length > 2 ? 'first' : ''} ${n === last ? 'on' : ''}" x="${n[0] - hs / 2}" y="${n[1] - hs / 2}" width="${hs}" height="${hs}"/>`).join('');
+  g.innerHTML = out;
+}
+
+/* ---------- Pencil ---------- */
+function dzPclDown(S, e, p) { return { pencil: true, p0: p, pts: [[p.x, p.y]], lp: p, from: dzOpenEndAt(S, p) }; }
+function dzPclMove(S, e, p, d) {
+  if (d.shape) { if (Math.hypot(p.x - d.cur.x, p.y - d.cur.y) < 4 * dzPx(S)) return; d.shape = null; }
+  d.cur = p; d.line = dzMod(S, e, 'shift');
+  if (!d.line) { const L = DZ_STEADY[dzPenOpt().steady] * dzPx(S), dx = p.x - d.lp.x, dy = p.y - d.lp.y, dist = Math.hypot(dx, dy);
+    if (dist > L) { const t = L ? (dist - L) / dist : 1; d.lp = { x: d.lp.x + dx * t, y: d.lp.y + dy * t }; const l = d.pts.at(-1); if (Math.hypot(d.lp.x - l[0], d.lp.y - l[1]) > 0.8 * dzPx(S)) d.pts.push([d.lp.x, d.lp.y]); } }
+  clearTimeout(d.hold); if (!dzMod(S, e, 'alt') && !d.line && !d.from) d.hold = setTimeout(() => { if (d.done) return; d.shape = dzRecognise(S, d.pts); dzPencilDraw(S, d); }, 550);
+  dzPencilDraw(S, d);
+}
+function dzPclUp(S, d) {
+  d.done = true; clearTimeout(d.hold); $('#dz-pen', S.el).innerHTML = '';
+  if (d.shape) return S._addDrawn(d.shape);
+  const k = dzPx(S), O = dzPenOpt();
+  if (d.line) { if (!d.cur || Math.hypot(d.cur.x - d.p0.x, d.cur.y - d.p0.y) < 3 * k) return; return dzPclLay(S, d, { z: false, p: [N(r2(d.p0.x), r2(d.p0.y)), N(r2(d.cur.x), r2(d.cur.y))] }); }
+  const pts = d.pts; if (d.cur) pts.push([d.cur.x, d.cur.y]); if (pts.length < 3) return;
+  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]), D = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)); if (D < 4 * k) return;
+  let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  const loop = O.close && !d.from && Math.hypot(pts.at(-1)[0] - pts[0][0], pts.at(-1)[1] - pts[0][1]) < Math.max(12 * k, D * 0.15) && len > D * 1.5;
+  const nodes = dzFitPts(pts, loop, (0.3 + O.smooth * 0.45) * k); if (nodes.length < 2) return;
+  dzPclLay(S, d, { z: loop && nodes.length > 2, p: nodes });
+}
+/* A pencil stroke laid down: carrying on the path it started on (its end snapped onto that end), or a new path. */
+function dzPclLay(S, d, sub) {
+  if (!d.from) return dzLayPath(S, sub);
+  const o = S.doc.objs.find(x => x.id === d.from.id), s = o.subs[d.from.si], base = d.from.start ? dzRevNodes(s.p) : s.p.map(q => [...q]), end = base.at(-1);
+  end[4] = sub.p[0][4] - sub.p[0][0] + end[0]; end[5] = sub.p[0][5] - sub.p[0][1] + end[1];
+  dzLayPath(S, { z: false, p: [...base, ...sub.p.slice(1)] }, d.from);
+}
+function dzPencilDraw(S, d) {
+  const g = $('#dz-pen', S.el); if (!g) return;
+  if (d.shape) { g.innerHTML = `<g transform="${dzTf(d.shape)}">${dzShape(S, d.shape)}</g>`; return; }
+  const pts = d.line ? [[d.p0.x, d.p0.y], [d.cur.x, d.cur.y]] : d.pts, col = esc(S.colour);
+  g.innerHTML = `<polyline points="${pts.map(p => p.map(r2).join(',')).join(' ')}" fill="none" stroke="${col}" vector-effect="non-scaling-stroke" stroke-width="1.5"/>`
+    + (!d.line && d.cur && DZ_STEADY[dzPenOpt().steady] ? `<line x1="${d.lp.x}" y1="${d.lp.y}" x2="${d.cur.x}" y2="${d.cur.y}" stroke="${col}" stroke-dasharray="2 2" vector-effect="non-scaling-stroke" opacity=".6"/><circle cx="${d.cur.x}" cy="${d.cur.y}" r="${2 * dzPx(S)}" fill="${col}" opacity=".6"/>` : '');
+}
+
+/* The context bar for the pen and pencil. */
+function dzPenBar(S) {
+  if (S.tool === 'pen') return `<span class="dz-lbl">Pen</span>${S.pen ? `<button class="dz-tb" data-a="pen-done" data-tip="Finish the path open (Enter)">Finish</button><button class="dz-tb" data-a="pen-close" data-tip="Close the path">Close</button><button class="dz-tb" data-a="pen-back" data-tip="Take the last node back (Backspace)">Undo node</button>` : ''}
+    <span class="dz-hint">Click: corner. Drag: curve. Shift: 45°. Alt while dragging: sharp turn. Space while dragging: move the node. Click the last node: straight on.</span>`;
+  if (S.tool === 'pencil') { const O = dzPenOpt();
+    return `<span class="dz-lbl">Pencil</span><label class="dz-num" data-tip="Steady: the line trails the pointer, so wobbles don't show"><span>Steady</span><select class="dz-in" id="pcl-steady">${['Off', 'Low', 'Medium', 'High'].map((l, i) => `<option value="${i}" ${i === O.steady ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="dz-num" data-tip="Smoothing: higher is fewer nodes and smoother curves"><span>Smooth</span><input type="range" id="pcl-smooth" min="1" max="10" value="${O.smooth}"></label>
+      <label class="dz-chk" data-tip="A stroke that comes back to its start closes"><input type="checkbox" id="pcl-close" ${O.close ? 'checked' : ''}><span>Close loops</span></label>
+      <span class="dz-hint">Shift: straight line. Hold still: snap to a shape (Alt: don't). Start on a path's end to carry it on.</span>`; }
+  return '';
+}

@@ -79,17 +79,6 @@ function dzRdp(pts, eps) {
   for (let i = 1; i < pts.length - 1; i++) { const p = pts[i], d = Math.abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1])) / L; if (d > md) { md = d; mi = i; } }
   return md > eps ? [...dzRdp(pts.slice(0, mi + 1), eps).slice(0, -1), ...dzRdp(pts.slice(mi), eps)] : [a, b];
 }
-function dzPencilFit(S, pts) {
-  const k = dzPx(S), closed = pts.length > 10 && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 12 * k;
-  let q = dzRdp(pts, 1.5 * k); if (closed && q.length > 2) q.pop(); if (q.length < 2) return null;
-  const n = q.length, nodes = q.map(([x, y]) => N(r2(x), r2(y)));
-  for (let i = 0; i < n; i++) { if (!closed && (i === 0 || i === n - 1)) continue;
-    const p = q[(i - 1 + n) % n], c = q[i], nx = q[(i + 1) % n], u = [c[0] - p[0], c[1] - p[1]], v = [nx[0] - c[0], nx[1] - c[1]];
-    const cos = (u[0] * v[0] + u[1] * v[1]) / ((Math.hypot(...u) * Math.hypot(...v)) || 1); if (cos < 0.5) continue;   /* a sharp turn stays a corner */
-    const tx = (nx[0] - p[0]) / 6, ty = (nx[1] - p[1]) / 6, l1 = Math.hypot(...u), l2 = Math.hypot(...v), T = Math.hypot(tx, ty) || 1;
-    nodes[i] = [r2(c[0]), r2(c[1]), r2(c[0] - tx / T * l1 / 3), r2(c[1] - ty / T * l1 / 3), r2(c[0] + tx / T * l2 / 3), r2(c[1] + ty / T * l2 / 3), 1]; }
-  const o = { id: dzId(), t: 'path', c: S.colour }; dzSetSubs(o, [{ z: closed, p: nodes }]); return o;
-}
 /* What a held stroke looks like: a line, circle, triangle, box or polygon. */
 function dzRecognise(S, pts) {
   if (pts.length < 6) return null; const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, diag = Math.hypot(w, h) || 1;
@@ -103,11 +92,6 @@ function dzRecognise(S, pts) {
   const axis = q.length === 4 && q.every((p, i) => { const n = q[(i + 1) % 4], a = Math.abs(Math.atan2(n[1] - p[1], n[0] - p[0]) * 180 / Math.PI) % 90; return a < 12 || a > 78; });
   if (axis) return { ...base, t: 'rect', x: r2(x0), y: r2(y0), w: r2(w), h: r2(h) };
   const o = { ...base, t: 'path' }; dzSetSubs(o, [{ z: true, p: q.map(([x, y]) => N(r2(x), r2(y))) }]); return o;
-}
-function dzPencilDraw(S, d) {
-  const g = $('#dz-pen', S.el); if (!g) return;
-  if (d.shape) { g.innerHTML = `<g transform="${dzTf(d.shape)}">${dzShape(S, d.shape)}</g>`; return; }
-  g.innerHTML = `<polyline points="${d.pts.map(p => p.map(r2).join(',')).join(' ')}" fill="none" stroke="${esc(S.colour)}" vector-effect="non-scaling-stroke" stroke-width="1.5"/>`;
 }
 
 /* ---------- Corner tool: round, chamfer or notch the picked corners of a path ---------- */

@@ -1,6 +1,14 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 14, when: '2026-12-07', added: [
+    'Pen: click for a corner, drag for a curve. While dragging, Shift turns the handle in 45 degree steps, Alt makes a sharp turn, and Space moves the node.',
+    'Pen: Shift and click keeps the next node at 45 degree steps. Click the node you just laid to start the next segment straight. A dotted line shows where the next segment goes.',
+    'Pen: click the first node to close (drag there to shape the closing curve). Enter, double-click or Esc finish it open, and Backspace takes the last node back. The bar above has Finish, Close and Undo node.',
+    'Pen and pencil: start on an end of the selected open path to carry it on.',
+    'Pencil: strokes become smooth curves with few nodes. Set Steady (the line trails the pointer so wobbles go) and Smoothing in the bar above, and choose whether loops close.',
+    'Pencil: Shift draws a straight line. Holding still still snaps to a shape; hold Alt to stop that.',
+  ], test: 'Pen: click, drag, then drag with Alt held, and click the first node. Pencil: draw a wobbly circle with Steady on High.' },
   { build: 13, when: '2026-12-07', added: [
     'Node tool: pick several nodes by dragging a box round them, or tap them with Shift or Ctrl held. Alt with a box takes nodes away. Ctrl+A picks every node.',
     'Node tool: dragging a picked node moves all the picked ones. Shift keeps it to 45 degree steps, Alt stops it snapping.',

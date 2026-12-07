@@ -126,13 +126,6 @@ function dzHandles(S) {
 }
 /* Handle codes: corners '00'..'11' (x then y, 1 = right or bottom); sides l, r, t, b resize one way only. */
 const dzHandleCode = (h) => ({ l: [0, 1, 'x'], r: [1, 1, 'x'], t: [1, 0, 'y'], b: [1, 1, 'y'] })[h] || [+h[0], +h[1], null];
-function dzPenDraw(S, cur) {
-  const g = $('#dz-pen', S.el); if (!g) return; const P = S.pen; if (!P) { g.innerHTML = ''; return; }
-  const s = P.p, k = dzPx(S), last = s.at(-1);
-  let d = s.length ? dzPathD([{ z: false, p: s }]) : ''; if (cur && last) d += ` M${last[0]} ${last[1]} C${last[4]} ${last[5]} ${cur.x} ${cur.y} ${cur.x} ${cur.y}`;
-  g.innerHTML = `<path d="${d}" fill="none" stroke="${esc(S.colour)}" vector-effect="non-scaling-stroke" stroke-width="1.5"/>` +
-    s.map((n, i) => `<rect class="dz-hd node ${i === 0 && s.length > 2 ? 'first' : ''}" x="${n[0] - 3.5 * k}" y="${n[1] - 3.5 * k}" width="${7 * k}" height="${7 * k}"/>`).join('');
-}
 
 /* ---------- Changing objects ---------- */
 /* Scale about (ax, ay) by (sx, sy), from a saved copy o0 into o. */
@@ -208,13 +201,11 @@ function dzFlip(S, ax) { const L = dzObjs(S); if (!L.length) return; const b = d
 function dzWire(S) {
   const el = S.el, svg = $('#dz-svg', el), st = $('#dz-stage', el), ro = !!S.rec.ghost; let drag = null; const ptrs = new Map();
   const select = (ids, add) => { S.sel = add ? [...new Set([...S.sel, ...ids])] : [...new Set(ids)]; S.nsel = new Set(); dzHandles(S); dzPanel(S); };
-  const setTool = (t) => { if (S.pen && t !== 'pen') penEnd(); if (S.tool === 'measure' && t !== 'measure') { S.meas = null; dzMeasureDraw(S); }
+  const setTool = (t) => { if (S.pen && t !== 'pen') dzPenFinish(S, false); if (S.tool === 'measure' && t !== 'measure') { S.meas = null; dzMeasureDraw(S); }
     S.tool = t; S.nsel = new Set(); S.nbox = null; S.cpick = new Set(); $$('.dz-tool', el).forEach(b => b.classList.toggle('on', b.dataset.tool === t)); st.classList.toggle('drawing', !['select', 'node', 'corner'].includes(t)); dzHandles(S); dzPanel(S); };
   const addDrawn = (o) => { dzPush(S); S.doc.objs.push(o); const all = dzSymmetry(S, [o]); S.sel = all.map(x => x.id); dzChanged(S); };
-  const penEnd = (close) => { const P = S.pen; S.pen = null; dzPenDraw(S); if (!P || P.p.length < 2) return;
-    const o = { id: dzId(), t: 'path', c: S.colour }; dzSetSubs(o, [{ z: !!close, p: P.p }]); addDrawn(o); };
   const pickable = (id) => !S.doc.objs.find(x => x.id === id)?.lock;
-  S._penEnd = penEnd;
+  S._addDrawn = addDrawn; S._setTool = setTool;
   const act = async (a, b) => {
     const L = dzObjs(S);
     if (a === 'undo' || a === 'redo') { const from = a === 'undo' ? S.undo : S.redo, to = a === 'undo' ? S.redo : S.undo; if (!from.length) return; to.push(JSON.stringify(S.doc)); S.doc = JSON.parse(from.pop()); S.sel = S.sel.filter(id => S.doc.objs.some(x => x.id === id)); S.nsel = new Set(); dzChanged(S); }
@@ -243,6 +234,8 @@ function dzWire(S) {
     if (a === 'measfit' && S.meas) { const d = Math.hypot(S.meas.b.x - S.meas.a.x, S.meas.b.y - S.meas.a.y); if (!(d > 0)) return;
       const v = matNum(await askText('Make this distance', r2(d) + '')); if (!(v > 0)) return; const k = v / d, B = dzBoxOf(L), byId = new Map(snapL().map(x => [x.id, x]));
       dzPush(S); for (const o of L) dzScaleObj(o, byId.get(o.id), B.x, B.y, k, k); S.meas.b = { x: S.meas.a.x + (S.meas.b.x - S.meas.a.x) * k, y: S.meas.a.y + (S.meas.b.y - S.meas.a.y) * k }; dzChanged(S); }
+    if (a === 'pen-done' || a === 'pen-close') return dzPenFinish(S, a === 'pen-close');
+    if (a === 'pen-back') return dzPenKey(S, { }, 'backspace'), dzPanel(S);
     if (a === 'cpall') { const o = dzOne(S); if (o?.t !== 'path') return toast('Tap To path first.'); S.cpick = new Set(o.subs.flatMap((s, si) => s.p.map((_, ni) => si + ',' + ni))); dzHandles(S); dzPanel(S); }
     if (a === 'capply') { const o = dzOne(S); if (o?.t !== 'path') return toast('Corners work on paths. Tap To path first.'); if (!S.cpick?.size) return toast('Tap the corners to change first.');
       const r = matNum($('#dz-crad', el)?.value); if (!(r > 0)) return toast('Check the size.'); S.crad = r; S.ctype = $('#dz-ctype', el)?.value || 'round';
@@ -289,6 +282,7 @@ function dzWire(S) {
   const panel = $('#dz-panel', el);
   el.addEventListener('change', async (e) => {
     if (e.target.id === 'dz-lock') { S.lock = e.target.checked; return; }
+    if (/^pcl-/.test(e.target.id)) { const k = e.target.id.slice(4); dzPenOptSet(k, k === 'close' ? e.target.checked : +e.target.value); return; }
     if (/^jt-/.test(e.target.id)) { const J = dzJoint(S); if (e.target.id === 'jt-type') J.type = e.target.value; else { const v = matNum(e.target.value); if (v > 0) J[e.target.id === 'jt-w' ? 'w' : 't'] = v; }
       S.doc.board = { ...(S.doc.board || {}), joint: J }; return dzSave(S); }
     const hb = e.target.dataset.hb; if (hb && !ro && S.sel.length > 1) { const v = matNum(e.target.value), L = dzObjs(S), B = dzBoxOf(L); if (v == null) return; dzPush(S);
@@ -331,9 +325,7 @@ function dzWire(S) {
     const p = ['select', 'node', 'corner'].includes(S.tool) ? raw : dzSnapPt(S, raw, null, e);
     if (e.button === 1 || e.button === 2) { drag = { pan: true, sx: e.clientX, sy: e.clientY, v: { ...S.view } }; return; }
     if (ro) { if (g) select(dzGroupIds(S, g.dataset.id)); drag = { pan: true, sx: e.clientX, sy: e.clientY, v: { ...S.view } }; return; }
-    if (S.tool === 'pen') { const P = S.pen ||= { p: [] }, f = P.p[0];
-      if (f && P.p.length > 2 && Math.hypot(p.x - f[0], p.y - f[1]) < 8 * dzPx(S)) { penEnd(true); setTool('select'); return; }
-      P.p.push(N(r2(p.x), r2(p.y))); drag = { pen: true, p0: p }; dzPenDraw(S); return; }
+    if (S.tool === 'pen') { drag = dzPenDown(S, e, p, raw); return; }
     if (S.tool === 'node') { drag = dzNodeDown(S, e, raw, { g, select }); return; }
     if (S.tool === 'corner') {
       if (nd) { const [si, ni] = nd.dataset.n.split(',').map(Number), k = si + ',' + ni; S.cpick.has(k) ? S.cpick.delete(k) : S.cpick.add(k); dzHandles(S); dzPanel(S); return; }
@@ -341,7 +333,7 @@ function dzWire(S) {
       drag = { pan: true, sx: e.clientX, sy: e.clientY, v: { ...S.view } }; return; }
     if (S.tool === 'joint') { dzJointAt(S, raw); return; }
     if (S.tool === 'measure') { S.meas = { a: p, b: p }; drag = { meas: true, p0: p }; dzMeasureDraw(S); return; }
-    if (S.tool === 'pencil') { drag = { pencil: true, p0: p, pts: [[p.x, p.y]] }; return; }
+    if (S.tool === 'pencil') { drag = dzPclDown(S, e, raw); return; }
     if (h && S.sel.length) { const L = snapL(), b = dzOne(S) && dzOne(S).t !== 'path' ? null : dzBoxOf(dzObjs(S)); drag = { h: h.dataset.h, L0: L, box: b, p0: p, snap: JSON.stringify(S.doc) }; return; }
     if (S.tool !== 'select') { drag = { make: S.tool, p0: p }; return; }
     if (g) { const ids = dzGroupIds(S, g.dataset.id);
@@ -354,7 +346,7 @@ function dzWire(S) {
   });
   svg.addEventListener('pointermove', (e) => {
     const p = dzPt(S, e);
-    if (S.tool === 'pen' && S.pen && !drag) return dzPenDraw(S, p);
+    if (S.tool === 'pen' && S.pen && !drag) return dzPenHover(S, e, dzMod(S, e, 'shift') ? p : dzSnapPt(S, p, null, e));
     if (!ptrs.has(e.pointerId)) return; const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (drag?.pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()], other = [...ptrs.entries()].find(([k]) => k !== e.pointerId)[1];
       const d0 = Math.hypot(prev.x - other.x, prev.y - other.y), d1 = Math.hypot(a.x - b.x, a.y - b.y), k = dzPx(S); S.moved = true;
@@ -365,9 +357,8 @@ function dzWire(S) {
     drag.moved = drag.moved || Math.hypot(p.x - drag.p0.x, p.y - drag.p0.y) > 2 * dzPx(S); if (!drag.moved) return;
     if (drag.meas) { S.meas.b = dzSnapPt(S, p, null, e); if (dzMod(S, e, 'shift')) { const dx = S.meas.b.x - S.meas.a.x, dy = S.meas.b.y - S.meas.a.y; Math.abs(dx) > Math.abs(dy) ? S.meas.b.y = S.meas.a.y : S.meas.b.x = S.meas.a.x; }
       dzMeasureDraw(S); const t = $('.dz-measbar b', el); if (t) t.textContent = r2(Math.hypot(S.meas.b.x - S.meas.a.x, S.meas.b.y - S.meas.a.y)) + ' mm'; return; }
-    if (drag.pencil) { const d = drag; if (d.shape) { if (Math.hypot(p.x - d.pts.at(-1)[0], p.y - d.pts.at(-1)[1]) < 4 * dzPx(S)) return; d.shape = null; }
-      d.pts.push([p.x, p.y]); clearTimeout(d.hold); d.hold = setTimeout(() => { if (drag !== d) return; d.shape = dzRecognise(S, d.pts); dzPencilDraw(S, d); }, 550); dzPencilDraw(S, d); return; }
-    if (drag.pen) { const n = S.pen.p.at(-1); n[4] = r2(p.x); n[5] = r2(p.y); n[2] = r2(2 * n[0] - p.x); n[3] = r2(2 * n[1] - p.y); n[6] = 1; dzPenDraw(S); return; }
+    if (drag.pencil) return dzPclMove(S, e, p, drag);
+    if (drag.pen) return dzPenMove(S, e, p, drag);
     if (drag.make || drag.box === true) { drag.cur = drag.make ? dzSnapPt(S, p, null, e) : p; dzGhost(S, drag); return; }
     if (drag.nbox || drag.nn || drag.nh || drag.nseg) return dzNodeMove(S, e, p, drag);
     const L = dzObjs(S), byId = new Map(drag.L0.map(x => [x.id, x]));
@@ -392,22 +383,26 @@ function dzWire(S) {
       o.w = r2(w); o.h = r2(h); o.x = r2(ncx - w / 2); o.y = r2(ncy - h / 2); if (o.t === 'text' && !side) o.size = r2(o0.size * w / o0.w); }
     for (const o of L) dzRedrawObj(S, o); dzHandles(S);
   });
-  const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size) return; const d = drag; drag = null; if (!d || d.pinch || d.pan || d.pen) return;
+  const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size) return; const d = drag; drag = null; if (!d || d.pinch || d.pan) return;
+    if (d.pen) return dzPenUp(S, d);
     if (d.meas) { dzPanel(S); return; }
     if (d.nbox || d.nn || d.nh || d.nseg) return dzNodeUp(S, d);
-    if (d.pencil) { clearTimeout(d.hold); $('#dz-pen', svg).innerHTML = ''; const o = d.shape || dzPencilFit(S, d.pts); if (o) { addDrawn(o); setTool('pencil'); } return; }
+    if (d.pencil) return dzPclUp(S, d);
     if (d.make) { $('#dz-ghost', svg)?.remove(); dzMake(S, d.make, d.p0, d.moved ? d.cur : null); setTool('select'); return; }
     if (d.box === true) { $('#dz-ghost', svg)?.remove(); if (!d.moved) return; const x0 = Math.min(d.p0.x, d.cur.x), x1 = Math.max(d.p0.x, d.cur.x), y0 = Math.min(d.p0.y, d.cur.y), y1 = Math.max(d.p0.y, d.cur.y);
       const ids = S.doc.objs.filter(o => !o.lock).filter(o => { const b = dzBounds(o); return b.x >= x0 && b.y >= y0 && b.x + b.w <= x1 && b.y + b.h <= y1; }).flatMap(o => dzGroupIds(S, o.id)); select(ids, d.add); return; }
     if (d.moved && d.snap) { S.undo.push(d.snap); S.redo = []; dzPanel(S); dzSave(S); } };
   svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
-  svg.addEventListener('dblclick', () => { if (S.tool === 'pen' && S.pen) { S.pen.p.pop(); penEnd(false); setTool('select'); } });
+  svg.addEventListener('dblclick', () => { if (S.tool === 'pen' && S.pen) dzPenFinish(S, false); });
   svg.addEventListener('contextmenu', (e) => e.preventDefault());
+  const keyup = (e) => { if (!document.body.contains(svg)) return removeEventListener('keyup', keyup); if (e.key === ' ') S._space = false; };
+  addEventListener('keyup', keyup);
   /* Keys (FormaThing's): V select, P pen, A node, O contour, Shift+H / Shift+V flip, Ctrl+G group. */
   const key = (e) => { if (!document.body.contains(svg)) return removeEventListener('keydown', key); if (e.target.matches?.('input, textarea, select') || DlgStack.length) return;
     const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), any = S.sel.length > 0;
     if (!c || !['z', 'y'].includes(k)) if (dzNodeKey(S, e, k)) { e.preventDefault(); return; }
-    if (S.pen && (k === 'enter' || k === 'escape')) { e.preventDefault(); penEnd(false); setTool('select'); return; }
+    if (k === ' ' && S.tool === 'pen') { S._space = true; e.preventDefault(); return; }
+    if (dzPenKey(S, e, k)) { e.preventDefault(); return; }
     if (c && k === 'z') { e.preventDefault(); act(e.shiftKey ? 'redo' : 'undo'); } else if (c && k === 'y') { e.preventDefault(); act('redo'); }
     else if (c && k === 'd') { e.preventDefault(); act('dup'); }
     else if (c && k === 'c' && any) { e.preventDefault(); act('copy'); } else if (c && k === 'x' && any) { e.preventDefault(); act('cutclip'); } else if (c && k === 'v') { e.preventDefault(); act('paste'); }
