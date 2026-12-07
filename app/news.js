@@ -1,6 +1,14 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 2, when: '2026-12-07', added: [
+    'Customers: add, edit and delete, with a photo, type (Trade, Retail, School, Supplier), tags and notes. Call, text, WhatsApp or email from their card.',
+    'Customer lists have search, folders, favourites, and a type filter.',
+    'New table view: pick columns and filters, then export a CSV, print, or save as PDF.',
+    'South Africa by default: R and 15% VAT, and phone numbers get +27 when you leave the box. Settings › Country and money switches to another country.',
+    'Export customers to another workspace (the ones shown, all of yours, or one), and import them with a preview, a coloured tag, and a for-real or read-only choice.',
+    'The folder button at the top now imports any app file: a backup, settings, or a list.'
+  ], test: 'Export customers from one workspace and import them into another, tagged and read-only.' },
   { build: 1, when: '2026-12-07', added: [
     'First build: workspaces (Laser shop or Design only), switch between them, rename, copy and delete.',
     'Settings › Modules turns sections on and off; their data is kept.',
