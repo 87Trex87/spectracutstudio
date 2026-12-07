@@ -85,26 +85,7 @@ async function dzOpen(id, el) {
 function dzLayers(S) { const L = S.mach ? mchLayers(S.mach) : []; return new Map(L.map(l => [String(l.c).toUpperCase(), l])); }
 const dzIsFill = (S, c) => { const l = dzLayers(S).get(String(c).toUpperCase()); return !!l && (l.mode === 'fill' || l.mode === 'offset'); };
 
-function dzBuild(S) {
-  const box = $('#dz', S.el), ro = !!S.rec.ghost;
-  box.innerHTML = `<div class="dz-bar">
-      ${DZ_TOOLS.map(([k, tip, ic]) => `<button class="tb-btn dz-tool ${k === S.tool ? 'on' : ''}" data-tool="${k}" data-tip="${tip}"><svg viewBox="0 0 24 24">${ic}</svg></button>`).join('')}
-      <button class="tb-btn" data-a="image" data-tip="Picture (engraves)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg></button>
-      <button class="tb-btn" data-a="svg" data-tip="Import an SVG file">SVG</button>
-      <button class="tb-btn" data-a="board" data-tip="Grid, snapping and symmetry"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 10h16M4 15h16M10 4v16M15 4v16"/></svg></button>
-      <button class="tb-btn" data-a="keys" data-tip="On-screen Shift, Ctrl and Alt for a pen or a phone"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 11h1M11 11h2M16 11h1M8 14h8"/></svg></button>
-      <span class="dz-sp"></span>
-      <button class="tb-btn" data-a="undo" data-tip="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-      <button class="tb-btn" data-a="redo" data-tip="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
-      <button class="tb-btn" data-a="fit" data-tip="Fit the sheet on screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-      <button class="tb-btn" data-a="export" data-tip="Export SVG or PNG">${ICON.up}</button>
-      <span class="dz-st muted tiny" id="dz-st">Saved</span></div>
-    <div class="dz-cols" id="dz-cols"></div>
-    <div class="dz-stage" id="dz-stage"><svg id="dz-svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
-    <div class="dz-panel" id="dz-panel"></div>`;
-  if (ro) toast('Read-only: imported for reference. Make a copy from the list to edit.', 4000);
-  dzColours(S); dzFit(S); dzDraw(S); dzPanel(S); dzWire(S);
-}
+/* The editor's layout (dzBuild) lives in modules/design-ui.js. */
 
 /* Colour chips: the machine's colours first (with what they do), then the rest of LightBurn's palette. */
 function dzColours(S) {
@@ -120,7 +101,7 @@ function dzColours(S) {
 function dzFit(S) { const st = $('#dz-stage', S.el), W = S.rec.sheet_w, H = S.rec.sheet_h, pad = Math.max(W, H) * 0.06;
   const ar = (st.clientWidth || 300) / (st.clientHeight || 300), w = W + pad * 2, h = H + pad * 2;
   S.view = ar > w / h ? { w: h * ar, h, x: -pad - (h * ar - w) / 2, y: -pad } : { w, h: w / ar, x: -pad, y: -pad - (w / ar - h) / 2 }; dzVB(S); }
-function dzVB(S) { const v = S.view; $('#dz-svg', S.el).setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`); dzHandles(S); }
+function dzVB(S) { const v = S.view; $('#dz-svg', S.el).setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`); dzHandles(S); const pc = $('#dz-pct', S.el); if (pc) pc.textContent = Math.round(100 / dzPx(S) / (96 / 25.4)) + '%'; }
 function dzZoom(S, k, cx, cy) { S.moved = true; const v = S.view, nw = Math.min(Math.max(v.w * k, 2), 20000), nk = nw / v.w;
   v.x = cx - (cx - v.x) * nk; v.y = cy - (cy - v.y) * nk; v.w = nw; v.h *= nk; dzVB(S); }
 function dzPt(S, e) { const svg = $('#dz-svg', S.el), p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return { x: q.x, y: q.y }; }

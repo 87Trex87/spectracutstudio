@@ -77,7 +77,8 @@ function dzFlatten(subs, tol = 0.05) {
 }
 const DZ_CS = 1000;
 const dzToC = (polys) => polys.map(p => p.pts.map(([x, y]) => ({ X: Math.round(x * DZ_CS), Y: Math.round(y * DZ_CS) })));
-const dzFromC = (paths) => paths.filter(p => p.length > 2).map(p => ({ z: true, p: p.map(q => N(r2(q.X / DZ_CS), r2(q.Y / DZ_CS))) }));
+/* Clipper's dense rings come back refitted into curves (modules/design-fit.js). */
+const dzFromC = (paths) => dzFitC(paths);
 
 /* ---------- Drawing ---------- */
 function dzPolyPts(o) { const n = Math.max(3, o.n || (o.star ? 5 : 6)), k = o.star ? 2 : 1, R = 0.5, ri = o.star ? (o.inner || 0.45) * 0.5 : R, out = [];
@@ -119,11 +120,15 @@ function dzHandles(S) {
   h.innerHTML = `${L.length > 1 ? groups : ''}<rect class="dz-sel" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/>
     <line x1="${b.x + b.w / 2}" y1="${b.y}" x2="${b.x + b.w / 2}" y2="${b.y - 22 * k}" class="dz-sel"/>
     <circle class="dz-hd" data-h="rot" cx="${b.x + b.w / 2}" cy="${b.y - 22 * k}" r="${hs * 0.8}"/>
-    ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => `<rect class="dz-hd" data-h="${x}${y}" x="${b.x + x * b.w - hs / 2}" y="${b.y + y * b.h - hs / 2}" width="${hs}" height="${hs}"/>`).join('')}`;
+    ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => `<circle class="dz-hd" data-h="${x}${y}" cx="${b.x + x * b.w}" cy="${b.y + y * b.h}" r="${hs * 0.62}"/>`).join('')}
+    ${[['l', 0, 0.5], ['r', 1, 0.5], ['t', 0.5, 0], ['b', 0.5, 1]].filter(([q]) => (q === 'l' || q === 'r' ? b.w : b.h) * dzPx(S) ** -1 > 3 * hs / k).map(([q, x, y]) => { const v = q === 't' || q === 'b';
+      return `<rect class="dz-hd side" data-h="${q}" x="${b.x + x * b.w - (v ? hs * 0.9 : hs * 0.35)}" y="${b.y + y * b.h - (v ? hs * 0.35 : hs * 0.9)}" width="${v ? hs * 1.8 : hs * 0.7}" height="${v ? hs * 0.7 : hs * 1.8}" rx="${hs * 0.3}"/>`; }).join('')}`;
 }
+/* Handle codes: corners '00'..'11' (x then y, 1 = right or bottom); sides l, r, t, b resize one way only. */
+const dzHandleCode = (h) => ({ l: [0, 1, 'x'], r: [1, 1, 'x'], t: [1, 0, 'y'], b: [1, 1, 'y'] })[h] || [+h[0], +h[1], null];
 function dzNodeHandles(S, o, k) {
   const hs = 7 * k, sel = S.node || {}; let out = `<path class="dz-sel" d="${dzPathD(o.subs)}" fill="none"/>`;
-  o.subs.forEach((s, si) => s.p.forEach((n, ni) => { const on = S.tool === 'corner' ? !!S.cpick?.has(si + ',' + ni) : sel.si === si && sel.ni === ni;
+  o.subs.forEach((s, si) => s.p.forEach((n, ni) => { const on = S.tool === 'corner' ? !!S.cpick?.has(si + ',' + ni) : S.nodeAll || (sel.si === si && sel.ni === ni);
     if (S.tool !== 'corner') for (const [hi, hx, hy] of [[1, n[2], n[3]], [2, n[4], n[5]]]) if (hx !== n[0] || hy !== n[1]) out += `<line class="dz-hl" x1="${n[0]}" y1="${n[1]}" x2="${hx}" y2="${hy}"/><circle class="dz-hd hnd" data-n="${si},${ni},${hi}" cx="${hx}" cy="${hy}" r="${hs * 0.55}"/>`;
     out += `<rect class="dz-hd node ${on ? 'on' : ''} ${n[6] ? 'smooth' : ''}" data-n="${si},${ni},0" x="${n[0] - hs / 2}" y="${n[1] - hs / 2}" width="${hs}" height="${hs}"/>`; }));
   return out;
@@ -202,63 +207,20 @@ function dzAlign(S, how) {
 function dzFlip(S, ax) { const L = dzObjs(S); if (!L.length) return; const b = dzBoxOf(L), cx = b.x + b.w / 2, cy = b.y + b.h / 2; dzPush(S);
   for (const o of L) dzScaleObj(o, JSON.parse(JSON.stringify(o)), cx, cy, ax === 'h' ? -1 : 1, ax === 'v' ? -1 : 1); dzChanged(S); }
 
-/* ---------- Properties panel ---------- */
-function dzPanel(S) {
-  const p = $('#dz-panel', S.el), L = dzObjs(S), o = dzOne(S), n = (k, v, l, u = 'mm') => `<label><span>${l}</span><div class="unit-in"><input class="in" inputmode="decimal" data-p="${k}" value="${r2(v ?? 0)}"><span>${u}</span></div></label>`;
-  const icon = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`;
-  const tools = `<div class="dz-acts">
-      <button class="tb-btn" data-a="dup" data-tip="Duplicate (Ctrl+D)">${icon('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V4h12"/>')}</button>
-      <button class="tb-btn" data-a="front" data-tip="Bring to front">⤒</button><button class="tb-btn" data-a="back" data-tip="Send to back">⤓</button>
-      <button class="tb-btn" data-a="fliph" data-tip="Flip left to right (Shift+H)">⇋</button><button class="tb-btn" data-a="flipv" data-tip="Flip top to bottom (Shift+V)">⇵</button>
-      ${L.length > 1 ? `<button class="tb-btn" data-a="group" data-tip="Group (Ctrl+G)">${icon('<rect x="3" y="3" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/><path d="M2 2h20v20H2z" stroke-dasharray="2 2"/>')}</button>` : ''}
-      ${L.some(x => x.g) ? `<button class="tb-btn" data-a="ungroup" data-tip="Ungroup (Ctrl+Shift+G)">${icon('<rect x="3" y="3" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/>')}</button>` : ''}
-      <button class="tb-btn" data-a="lock" data-tip="Lock: can't be picked or moved until unlocked from the sheet panel">${icon('<rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}</button>
-      <button class="tb-btn" data-a="del" data-tip="Delete (Del)">✕</button></div>
-    <div class="dz-acts"><span class="muted tiny">Align</span>${[['l', '⇤', 'Left'], ['c', '↔', 'Centre'], ['r', '⇥', 'Right'], ['t', '⤒', 'Top'], ['m', '↕', 'Middle'], ['b', '⤓', 'Bottom']].map(([k, t, l]) => `<button class="tb-btn sm" data-al="${k}" data-tip="${l}${L.length > 1 ? '' : ' of the sheet'}">${t}</button>`).join('')}</div>
-    <div class="dz-acts">${L.length > 1 ? `<button class="btn small" data-a="weld" data-tip="Weld: join into one outline">Weld</button><button class="btn small" data-a="sub" data-tip="Subtract the ones on top from the one at the back">Subtract</button>
-      <button class="btn small" data-a="int" data-tip="Keep only where they all overlap">Intersect</button><button class="btn small" data-a="xor" data-tip="Keep everything except where they overlap">Exclude</button>` : ''}
-      <button class="btn small" data-a="contour" data-tip="Grow or shrink the outline into a new shape (O)">Contour</button>
-      ${L.some(x => x.t !== 'path' && x.t !== 'text' && x.t !== 'image') ? '<button class="btn small" data-a="topath" data-tip="Turn into editable outlines for the node tool">To path</button>' : ''}
-      ${L.length > 2 ? '<button class="btn small" data-a="spacex" data-tip="Even gaps left to right">Space across</button><button class="btn small" data-a="spacey" data-tip="Even gaps top to bottom">Space down</button>' : ''}</div>
-    <div class="dz-acts"><span class="muted tiny">Parts</span><button class="btn small" data-a="p-kerf" data-tip="Grow outlines by half the kerf">Kerf</button><button class="btn small" data-a="p-repeat" data-tip="Copies in a row or grid">Repeat</button>
-      <button class="btn small" data-a="p-nest" data-tip="Pack the parts close together on the sheet">Pack</button><button class="btn small" data-a="p-flex" data-tip="Living hinge cuts over the selected box">Flex</button>
-      <button class="btn small" data-a="p-fingers" data-tip="Finger joint along a straight line">Fingers</button><button class="btn small" data-a="p-labels" data-tip="Number the parts in reading order">Labels</button>
-      <button class="btn small" data-a="p-clean" data-tip="Remove tiny segments and stacked copies">Clean</button><button class="btn small" data-a="p-check" data-tip="Find pieces that drop out and places too thin">Check</button>
-      ${L.length > 1 ? '<button class="btn small" data-a="p-split" data-tip="Cut the shape in two along the line selected with it">Split</button>' : ''}</div>`;
-  const m = S.meas, measBar = S.tool === 'measure' ? `<div class="dz-acts dz-measbar"><span class="muted tiny">Measure</span><b>${m ? r2(Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y)) + ' mm' : 'Drag across the sheet'}</b>
-      ${m && L.length ? '<button class="btn small" data-a="measfit" data-tip="Scale the selection so this distance becomes a length you type">Scale to…</button>' : ''}</div>` : '';
-  const J = dzJoint(S), jointBar = S.tool === 'joint' ? `<div class="dz-acts"><span class="muted tiny">Joint</span><select class="in sm" id="jt-type">${[['tab', 'Tab on an edge'], ['socket', 'Socket in an edge'], ['slot', 'Slot across'], ['slotv', 'Slot up and down']].map(([k, l]) => `<option value="${k}" ${k === J.type ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <div class="unit-in sm" data-tip="Width along the edge"><input class="in" inputmode="decimal" id="jt-w" value="${J.w}"><span>mm</span></div><div class="unit-in sm" data-tip="Material thickness"><input class="in" inputmode="decimal" id="jt-t" value="${J.t}"><span>mm</span></div></div>` : '';
-  const cornerBar = S.tool === 'corner' ? `<div class="dz-acts"><span class="muted tiny">Corners</span><select class="in sm" id="dz-ctype">${[['round', 'Round'], ['chamfer', 'Chamfer'], ['notch', 'Notch']].map(([k, l]) => `<option value="${k}" ${k === (S.ctype || 'round') ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <div class="unit-in sm"><input class="in" inputmode="decimal" id="dz-crad" value="${S.crad ?? 3}"><span>mm</span></div>
-      <button class="btn small" data-a="cpall" data-tip="Pick every corner">All</button><button class="btn small primary" data-a="capply">Apply${S.cpick?.size ? ' to ' + S.cpick.size : ''}</button></div>` : '';
-  if (!L.length) { p.innerHTML = `<div class="dz-pg"><label class="wide"><span>Name</span><input class="in" data-s="name" value="${esc(S.rec.name)}"></label>
-      ${n('sheet_w', S.rec.sheet_w, 'Sheet width').replace('data-p', 'data-s')}${n('sheet_h', S.rec.sheet_h, 'Sheet height').replace('data-p', 'data-s')}
-      ${Modules.on('machines') ? `<label class="wide"><span>Machine</span><select class="in" data-s="machine_id" id="dz-mach"><option value="">None</option></select></label>` : ''}</div>
-      ${measBar}${jointBar}<div class="dz-acts"><button class="btn small" data-a="kerftest" data-tip="A comb of slots to find your kerf">Kerf test</button><button class="btn small" data-a="waffle" data-tip="Slotted strips for a lattice">Waffle grid</button><button class="btn small" data-a="board" data-tip="Grid, snapping and symmetry">Grid and snapping…</button>
-      ${S.doc.objs.some(x => x.lock) ? '<button class="btn small" data-a="unlock">Unlock all</button>' : ''}</div>
-      <p class="muted tiny">${S.doc.objs.length} object${S.doc.objs.length === 1 ? '' : 's'}. Pick a tool, then tap or drag on the sheet. Drag on empty space with a mouse to select several; Shift adds to the selection.</p>`;
-    if ($('#dz-mach', p)) DB.all('SELECT id, name, bed_w, bed_h FROM machines WHERE ghost = 0 ORDER BY is_default DESC, name').then(ms => { const s = $('#dz-mach', p); if (!s) return;
-      s.innerHTML += ms.map(m => `<option value="${m.id}" ${m.id === S.rec.machine_id ? 'selected' : ''}>${esc(m.name)} (${r2(m.bed_w || 0)} × ${r2(m.bed_h || 0)})</option>`).join(''); });
-    return; }
-  if (!o) { const b = dzBoxOf(L); p.innerHTML = `<div class="dz-ph"><b>${L.length} selected</b><span class="muted tiny">${r2(b.w)} × ${r2(b.h)} mm</span></div>${measBar}${jointBar}${tools}`; return; }
-  const kind = { rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', poly: o.star ? 'Star' : 'Polygon', text: 'Text', image: 'Picture', svg: o.name || 'Imported SVG', path: 'Path' }[o.t];
-  const nodeBar = S.tool === 'node' && o.t === 'path' ? `<div class="dz-acts"><span class="muted tiny">Node</span>
-      <button class="btn small" data-a="n-add" data-tip="Add a node in the middle of the next segment">Add</button><button class="btn small" data-a="n-del" data-tip="Delete the node (Del)">Delete</button>
-      <button class="btn small" data-a="n-line" data-tip="Straighten both sides">Line</button><button class="btn small" data-a="n-curve" data-tip="Curve both sides">Curve</button>
-      <button class="btn small" data-a="n-smooth" data-tip="Smooth: the two handles stay in line">Smooth</button><button class="btn small" data-a="n-break" data-tip="Open the path at this node">Break</button>
-      <button class="btn small" data-a="n-close" data-tip="Close or open the path">${o.subs?.[S.node?.si ?? 0]?.z ? 'Open' : 'Close'}</button></div>` : '';
-  p.innerHTML = `<div class="dz-ph"><b>${esc(kind)}</b>${o.g ? '<small class="muted">in a group</small>' : ''}<span class="dz-sw" style="background:${esc(o.c)}"></span><small class="muted">${esc(mchName(o.c))}</small></div>
-    ${nodeBar}${cornerBar}${measBar}${jointBar}<div class="dz-pg">${n('x', o.x, 'X')}${n('y', o.y, 'Y')}${n('w', o.w, 'Width')}${n('h', o.h, 'Height')}${o.t === 'path' ? '' : n('rot', o.rot, 'Rotate', '°')}
-      ${o.t === 'rect' ? n('rx', o.rx, 'Corners') : ''}${o.t === 'poly' ? n('n', o.n || (o.star ? 5 : 6), o.star ? 'Points' : 'Sides', '') : ''}${o.t === 'poly' && o.star ? n('inner', (o.inner || 0.45) * 100, 'Inner', '%') : ''}
-      ${o.t === 'text' ? `<label class="wide"><span>Text</span><input class="in" data-p="text" value="${esc(o.text)}"></label>
-        <label><span>Font</span><select class="in" data-p="font">${DZ_FONTS.map(f => `<option ${f === o.font ? 'selected' : ''}>${f}</option>`).join('')}</select></label>${n('size', o.size, 'Size')}` : ''}
-      <label class="dz-lock"><input type="checkbox" id="dz-lock" ${S.lock !== false ? 'checked' : ''}> Keep proportions</label></div>${tools}`;
-}
+/* The properties panel, context bar and HUD live in modules/design-ui.js. */
 
 /* ---------- Node editing ---------- */
 function dzNodeAct(S, a) {
-  const o = dzOne(S); if (!o || o.t !== 'path') return; const sel = S.node; if (!sel && a !== 'n-close') return toast('Tap a node first.');
+  const o = dzOne(S); if (!o || o.t !== 'path') return;
+  if (a === 'n-all') { S.nodeAll = !S.nodeAll; S.node = null; dzHandles(S); return dzPanel(S); }
+  if (a === 'n-simp') { S.simpTol = Math.min(2, (S.simpTol || 0.06) * 1.8); const before = o.subs.reduce((k, x) => k + x.p.length, 0); dzPush(S); dzSetSubs(o, dzSimplifySubs(o.subs, S.simpTol));
+    const after = o.subs.reduce((k, x) => k + x.p.length, 0); if (after >= before) { S.undo.pop(); return toast('As simple as it gets at this size.'); } S.node = null; dzChanged(S); return toast(`${before} nodes to ${after}. Tap again for simpler.`); }
+  if (a === 'n-rev') { dzPush(S); for (const x of o.subs) x.p = x.p.reverse().map(q => [q[0], q[1], q[4], q[5], q[2], q[3], q[6]]); S.node = null; dzSetSubs(o, o.subs); return dzChanged(S); }
+  if (S.nodeAll && ['n-corner', 'n-smooth', 'n-even', 'n-line', 'n-curve'].includes(a)) { dzPush(S);
+    for (const x of o.subs) x.p.forEach((n, i) => dzNodeShape(x, i, a)); dzSetSubs(o, o.subs); return dzChanged(S); }
+  const sel = S.node; if (!sel && a !== 'n-close') return toast('Tap a node first, or All for every node.');
+  if (['n-corner', 'n-even'].includes(a)) { dzPush(S); dzNodeShape(o.subs[sel.si], sel.ni, a); dzSetSubs(o, o.subs); return dzChanged(S); }
+  if (a === 'n-join') return dzNodeJoin(S, o, sel);
   const s = o.subs[sel?.si ?? 0], i = sel?.ni ?? 0, n = s.p[i]; dzPush(S);
   const prev = s.p[(i - 1 + s.p.length) % s.p.length], next = s.p[(i + 1) % s.p.length];
   if (a === 'n-del') { if (s.p.length <= 2) { o.subs.splice(sel.si, 1); if (!o.subs.length) { S.doc.objs = S.doc.objs.filter(x => x !== o); S.sel = []; } } else s.p.splice(i, 1); S.node = null; }
@@ -275,10 +237,37 @@ function dzNodeAct(S, a) {
   if (S.doc.objs.includes(o)) dzSetSubs(o, o.subs); dzChanged(S);
 }
 
+/* Corner: handles move on their own. Even: both handles the same length, in line. Line / Curve / Smooth as below. */
+function dzNodeShape(s, i, a) {
+  const n = s.p[i], cnt = s.p.length, prev = s.p[(i - 1 + cnt) % cnt], next = s.p[(i + 1) % cnt];
+  if (a === 'n-corner') { n[6] = 0; return; }
+  if (a === 'n-line') { n[2] = n[0]; n[3] = n[1]; n[4] = n[0]; n[5] = n[1]; n[6] = 0; return; }
+  const li = Math.hypot(n[2] - n[0], n[3] - n[1]), lo = Math.hypot(n[4] - n[0], n[5] - n[1]);
+  let dx = n[4] - n[2], dy = n[5] - n[3]; if (Math.hypot(dx, dy) < 1e-6) { dx = next[0] - prev[0]; dy = next[1] - prev[1]; }
+  const L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+  const k1 = a === 'n-even' ? (li + lo) / 2 || Math.hypot(next[0] - prev[0], next[1] - prev[1]) / 6 : li || Math.hypot(n[0] - prev[0], n[1] - prev[1]) / 3;
+  const k2 = a === 'n-even' ? k1 : lo || Math.hypot(next[0] - n[0], next[1] - n[1]) / 3;
+  n[2] = r2(n[0] - ux * k1); n[3] = r2(n[1] - uy * k1); n[4] = r2(n[0] + ux * k2); n[5] = r2(n[1] + uy * k2); n[6] = 1;
+}
+/* Join: the picked end node meets the nearest other open end of the same path (its own other end closes it). */
+function dzNodeJoin(S, o, sel) {
+  const s = o.subs[sel.si]; if (s.z || (sel.ni !== 0 && sel.ni !== s.p.length - 1)) return toast('Pick the end node of an open path.');
+  const me = s.p[sel.ni]; let best = null, bd = Infinity;
+  o.subs.forEach((x, si) => { if (x.z) return; for (const ni of [0, x.p.length - 1]) { if (si === sel.si && ni === sel.ni) continue; const q = x.p[ni], d = Math.hypot(q[0] - me[0], q[1] - me[1]); if (d < bd) { bd = d; best = { si, ni }; } } });
+  if (!best) return toast('Nothing to join to. Combine two paths into one first.');
+  dzPush(S); const near = bd < 0.05;
+  if (best.si === sel.si) { if (near) { const a = s.p[0], z = s.p.pop(); a[2] = z[2]; a[3] = z[3]; } s.z = true; }
+  else { const t = o.subs[best.si], rev = (p) => p.reverse().map(q => [q[0], q[1], q[4], q[5], q[2], q[3], q[6]]);
+    const A = sel.ni === 0 ? rev(s.p.slice()) : s.p.slice(), B = best.ni === 0 ? t.p.slice() : rev(t.p.slice());
+    if (near) { const e = A.pop(), b0 = B[0]; b0[2] = e[2]; b0[3] = e[3]; }
+    s.p = [...A, ...B]; o.subs.splice(best.si, 1); }
+  S.node = null; dzSetSubs(o, o.subs); dzChanged(S);
+}
+
 /* ---------- Interaction ---------- */
 function dzWire(S) {
   const el = S.el, svg = $('#dz-svg', el), st = $('#dz-stage', el), ro = !!S.rec.ghost; let drag = null; const ptrs = new Map();
-  const select = (ids, add) => { S.sel = add ? [...new Set([...S.sel, ...ids])] : [...new Set(ids)]; S.node = null; dzHandles(S); dzPanel(S); };
+  const select = (ids, add) => { S.sel = add ? [...new Set([...S.sel, ...ids])] : [...new Set(ids)]; S.node = null; S.nodeAll = false; dzHandles(S); dzPanel(S); };
   const setTool = (t) => { if (S.pen && t !== 'pen') penEnd(); if (S.tool === 'measure' && t !== 'measure') { S.meas = null; dzMeasureDraw(S); }
     S.tool = t; S.node = null; S.cpick = new Set(); $$('.dz-tool', el).forEach(b => b.classList.toggle('on', b.dataset.tool === t)); st.classList.toggle('drawing', !['select', 'node', 'corner'].includes(t)); dzHandles(S); dzPanel(S); };
   const addDrawn = (o) => { dzPush(S); S.doc.objs.push(o); const all = dzSymmetry(S, [o]); S.sel = all.map(x => x.id); dzChanged(S); };
@@ -296,7 +285,14 @@ function dzWire(S) {
     if (a === 'morecol') { const d = dialog(`<h2>LightBurn colours</h2><div class="lb-pal">${LB_COLORS.map(([nn, c, nm]) => `<button type="button" data-c="${c}" data-tip="${nn} ${nm}"><span style="background:${c}"></span><small>${nn}</small></button>`).join('')}</div><div class="row end"><button class="btn" data-x>Cancel</button></div>`);
       d.el.addEventListener('click', (e) => { const c = e.target.closest('[data-c]'); if (c) d.close(c.dataset.c); else if (e.target.closest('[data-x]')) d.close(null); }); const c = await d.done; if (c) act('col', { dataset: { c } }); }
     if (a === 'col') { S.colour = b.dataset.c; dzColours(S); if (L.length && !ro) { dzPush(S); for (const o of L) o.c = S.colour; dzChanged(S); } }
-    if (a === 'keys') { dzKeysBar(S); b?.classList?.toggle('on', !!$('.dz-keys', st)); }
+    if (a === 'leave') { location.hash = '#design'; return; }
+    if (a === 'fold') { S.fold = !S.fold; localStorage.setItem('scs_dz_fold', S.fold ? '1' : '0'); $('#dz-main', el).classList.toggle('folded', S.fold); return; }
+    if (a === 'zin' || a === 'zout') { const c = { x: S.view.x + S.view.w / 2, y: S.view.y + S.view.h / 2 }; dzZoom(S, a === 'zin' ? 1 / 1.25 : 1.25, c.x, c.y); return; }
+    if (a === 'selall') { select(S.doc.objs.filter(o => !o.lock).map(o => o.id)); return; }
+    if (a === 'selnone') { select([]); return; }
+    if (a === 'paste' && !ro) { if (!dzClip.length) return toast('Nothing copied yet.'); dzPush(S); const gm = new Map(), ids = [];
+      for (const o0 of dzClip) { const c = JSON.parse(JSON.stringify(o0)); c.id = dzId(); if (c.g) { if (!gm.has(c.g)) gm.set(c.g, dzId()); c.g = gm.get(c.g); } dzMoveObj(c, o0, 5 * dzClipN, 5 * dzClipN); S.doc.objs.push(c); ids.push(c.id); }
+      dzClipN++; S.sel = ids; dzChanged(S); return; }
     if (a === 'board' && !ro) dzBoardDlg(S);
     if (a === 'kerftest' && !ro) dzKerfTest(S);
     if (a === 'waffle' && !ro) dzWaffle(S);
@@ -312,7 +308,23 @@ function dzWire(S) {
       const r = matNum($('#dz-crad', el)?.value); if (!(r > 0)) return toast('Check the size.'); S.crad = r; S.ctype = $('#dz-ctype', el)?.value || 'round';
       dzPush(S); const n = dzCornerApply(S, o, S.cpick, S.ctype, r); if (!n) { S.undo.pop(); return toast('No sharp corners there.'); } S.cpick = new Set(); dzChanged(S); }
     if (a.startsWith('n-')) return dzNodeAct(S, a);
-    if (a.startsWith('p-')) return dzPartAct(S, a);
+    if (a.startsWith('p-')) { $$('.dz-menu[open]', el).forEach(m => m.open = false); return dzPartAct(S, a); }
+    if (a === 'copy' || a === 'cutclip') { dzClip = JSON.parse(JSON.stringify(L)); dzClipN = 1; if (a === 'copy') return toast(`Copied ${L.length}.`); dzPush(S); S.doc.objs = S.doc.objs.filter(x => !L.includes(x)); S.sel = []; return dzChanged(S); }
+    if (a === 'nodeedit') { if (L.some(x => x.t !== 'path' && x.t !== 'text' && x.t !== 'image')) { dzPush(S); const P = dzToPath(S, L); S.sel = P.slice(0, 1).map(x => x.id); dzChanged(S); } else if (L.length > 1) S.sel = [L[0].id]; return setTool('node'); }
+    if (a === 'simpobj') { S.tool = 'node'; return dzNodeAct(S, 'n-simp'); }
+    if (a === 'combine') { dzPush(S); const P = dzToPath(S, L).filter(x => x.t === 'path'); if (P.length < 2) { S.undo.pop(); return toast('Select two or more shapes.'); }
+      const r = { id: dzId(), t: 'path', c: P[0].c }; dzSetSubs(r, P.flatMap(x => JSON.parse(JSON.stringify(x.subs)))); const at = S.doc.objs.indexOf(P[0]);
+      S.doc.objs = S.doc.objs.filter(x => !P.includes(x)); S.doc.objs.splice(Math.min(at, S.doc.objs.length), 0, r); S.sel = [r.id]; return dzChanged(S); }
+    if (a === 'separate') { dzPush(S); const ids = [];
+      for (const o of L) { if (o.t !== 'path' || o.subs.length < 2) { ids.push(o.id); continue; }
+        /* holes go with the ring round them; everything else becomes its own path */
+        const flat = dzFlatten(o.subs), owner = o.subs.map((s, i) => { if (!s.z) return -1; const pt = flat[i].pts[0]; let best = -1, area = Infinity;
+          flat.forEach((f, j) => { if (j === i || !o.subs[j].z || !dzPip(pt, f.pts)) return; const b = dzSubsBox([o.subs[j]]), a2 = b.w * b.h; if (a2 < area) { area = a2; best = j; } }); return best; });
+        const depth = (i) => { let d = 0, k = owner[i]; while (k >= 0 && d < 50) { d++; k = owner[k]; } return d; }, groups = new Map();
+        o.subs.forEach((s, i) => { const root = depth(i) % 2 === 1 ? owner[i] : i; if (!groups.has(root)) groups.set(root, []); groups.get(root).push(s); });
+        const at = S.doc.objs.indexOf(o), made = [...groups.values()].map(subs => { const r = { id: dzId(), t: 'path', c: o.c }; dzSetSubs(r, subs); return r; });
+        S.doc.objs.splice(at, 1, ...made); ids.push(...made.map(x => x.id)); }
+      S.sel = ids; return dzChanged(S); }
     if (a === 'del') { dzPush(S); S.doc.objs = S.doc.objs.filter(x => !L.includes(x)); S.sel = []; dzChanged(S); }
     if (a === 'dup') { dzPush(S); const gm = new Map(), ids = []; for (const o of L) { const c = JSON.parse(JSON.stringify(o)); c.id = dzId(); if (o.g) { if (!gm.has(o.g)) gm.set(o.g, dzId()); c.g = gm.get(o.g); } dzMoveObj(c, o, 5, 5); S.doc.objs.push(c); ids.push(c.id); } S.sel = ids; dzChanged(S); }
     if (a === 'front' || a === 'back') { dzPush(S); const rest = S.doc.objs.filter(x => !L.includes(x)); S.doc.objs = a === 'front' ? [...rest, ...L] : [...L, ...rest]; dzChanged(S); }
@@ -323,17 +335,28 @@ function dzWire(S) {
     if (a === 'contour') dzContour(S);
     if (a === 'topath') { dzPush(S); const P = dzToPath(S, L); S.sel = P.map(x => x.id); dzChanged(S); }
   };
+  el.addEventListener('toggle', (e) => { const d = e.target; if (d.matches?.('.dz-sec')) (S.secs ||= {})[d.dataset.sec] = d.open;
+    /* a menu opens under its button but always inside the screen */
+    if (d.matches?.('.dz-menu') && d.open) { const r = d.querySelector('summary').getBoundingClientRect(), pop = d.querySelector('.dz-pop');
+      pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + 'px'; pop.style.top = Math.min(r.bottom + 4, innerHeight - pop.offsetHeight - 8) + 'px'; } }, true);
   el.addEventListener('click', (e) => { const t = e.target.closest('[data-tool]'); if (t) return setTool(t.dataset.tool);
+    const md = e.target.closest('[data-mod]'); if (md) { S.mods[md.dataset.mod] = !S.mods[md.dataset.mod]; md.classList.toggle('on', S.mods[md.dataset.mod]); return; }
+    if (!e.target.closest('.dz-menu')) $$('.dz-menu[open]', el).forEach(m => m.open = false);
     const c = e.target.closest('.dz-col[data-c]'); if (c) return act('col', c);
     const al = e.target.closest('[data-al]'); if (al && !ro) return dzAlign(S, al.dataset.al);
     const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b); });
   /* Panel edits: sheet settings (data-s) or the one selected object (data-p). */
   const panel = $('#dz-panel', el);
-  panel.addEventListener('change', async (e) => {
+  el.addEventListener('change', async (e) => {
     if (e.target.id === 'dz-lock') { S.lock = e.target.checked; return; }
     if (/^jt-/.test(e.target.id)) { const J = dzJoint(S); if (e.target.id === 'jt-type') J.type = e.target.value; else { const v = matNum(e.target.value); if (v > 0) J[e.target.id === 'jt-w' ? 'w' : 't'] = v; }
       S.doc.board = { ...(S.doc.board || {}), joint: J }; return dzSave(S); }
-    const s = e.target.dataset.s, p = e.target.dataset.p, o = dzOne(S); if (ro) return;
+    const hb = e.target.dataset.hb; if (hb && !ro && S.sel.length > 1) { const v = matNum(e.target.value), L = dzObjs(S), B = dzBoxOf(L); if (v == null) return; dzPush(S);
+      const byId = new Map(snapL().map(x => [x.id, x]));
+      if (hb === 'x' || hb === 'y') for (const o of L) dzMoveObj(o, byId.get(o.id), hb === 'x' ? v - B.x : 0, hb === 'y' ? v - B.y : 0);
+      else { const k = Math.max(0.01, v) / (B[hb] || 1), keep = S.lock !== false; for (const o of L) dzScaleObj(o, byId.get(o.id), B.x, B.y, hb === 'w' || keep ? k : 1, hb === 'h' || keep ? k : 1); }
+      return dzChanged(S); }
+    const s = e.target.dataset.s, p = e.target.dataset.p || hb, o = dzOne(S); if (ro) return;
     if (s) { if (s === 'name') S.rec.name = e.target.value.trim() || 'Untitled';
       else if (s === 'machine_id') { S.rec.machine_id = +e.target.value || null; S.mach = await dzMachine(S.rec.machine_id); const m = S.mach;
         if (m && +m.bed_w && (m.bed_w !== S.rec.sheet_w || m.bed_h !== S.rec.sheet_h) && await ask(`Use ${m.name}'s bed size, ${r2(m.bed_w)} × ${r2(m.bed_h)} mm, for the sheet?`)) { S.rec.sheet_w = +m.bed_w; S.rec.sheet_h = +m.bed_h; dzFit(S); }
@@ -372,7 +395,7 @@ function dzWire(S) {
       if (f && P.p.length > 2 && Math.hypot(p.x - f[0], p.y - f[1]) < 8 * dzPx(S)) { penEnd(true); setTool('select'); return; }
       P.p.push(N(r2(p.x), r2(p.y))); drag = { pen: true, p0: p }; dzPenDraw(S); return; }
     if (S.tool === 'node') {
-      if (nd) { const [si, ni, hi] = nd.dataset.n.split(',').map(Number); S.node = { si, ni }; drag = { node: [si, ni, hi], p0: p, snap: JSON.stringify(S.doc), o0: JSON.parse(JSON.stringify(dzOne(S))) }; dzHandles(S); dzPanel(S); return; }
+      if (nd) { const [si, ni, hi] = nd.dataset.n.split(',').map(Number); S.node = { si, ni }; S.nodeAll = false; drag = { node: [si, ni, hi], p0: p, snap: JSON.stringify(S.doc), o0: JSON.parse(JSON.stringify(dzOne(S))) }; dzHandles(S); dzPanel(S); return; }
       if (g) { const o = S.doc.objs.find(x => x.id === g.dataset.id); select([o.id]); if (o.t !== 'path') toast('Tap To path in the panel to edit its nodes.', 2500); return; }
       select([]); drag = { pan: true, sx: e.clientX, sy: e.clientY, v: { ...S.view } }; return; }
     if (S.tool === 'corner') {
@@ -421,17 +444,19 @@ function dzWire(S) {
       const G = dzGrid(S), stp = dzMod(S, e, 'shift') ? 15 : G.snap && !dzMod(S, e, 'alt') ? G.rot : 0;
       if (stp) { const base = drag.box ? 0 : (drag.L0[0].rot || 0); da = Math.round((base + da) / stp) * stp - base; }
       for (const o of L) dzTurnObj(o, byId.get(o.id), cx, cy, da); }
-    else if (drag.box) { const B = drag.box, hx = +drag.h[0], hy = +drag.h[1], ax = hx ? B.x : B.x + B.w, ay = hy ? B.y : B.y + B.h;
+    else if (drag.box) { const B = drag.box, [hx, hy, side] = dzHandleCode(drag.h), ax = hx ? B.x : B.x + B.w, ay = hy ? B.y : B.y + B.h;
       let sx = B.w ? ((p.x - ax) / (hx ? 1 : -1)) / B.w : 1, sy = B.h ? ((p.y - ay) / (hy ? 1 : -1)) / B.h : 1;
-      if (S.lock !== false && !dzMod(S, e, 'alt')) { const k = Math.max(Math.abs(sx), Math.abs(sy)); sx = sy = Math.max(0.01, k); } sx = Math.max(0.01, sx); sy = Math.max(0.01, sy);
+      if (side === 'x') sy = 1; else if (side === 'y') sx = 1;
+      else if (S.lock !== false && !dzMod(S, e, 'alt')) { const k = Math.max(Math.abs(sx), Math.abs(sy)); sx = sy = Math.max(0.01, k); } sx = Math.max(0.01, sx); sy = Math.max(0.01, sy);
       for (const o of L) dzScaleObj(o, byId.get(o.id), ax, ay, hx ? sx : sx, sy); }
-    else { const o = L[0], o0 = drag.L0[0], hx = +drag.h[0], hy = +drag.h[1], a = (o0.rot || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), cx = o0.x + o0.w / 2, cy = o0.y + o0.h / 2;
-      const lx = (1 - hx - 0.5) * o0.w, ly = (1 - hy - 0.5) * o0.h, F = { x: cx + lx * ca - ly * sa, y: cy + lx * sa + ly * ca };
+    else { const o = L[0], o0 = drag.L0[0], [hx, hy, side] = dzHandleCode(drag.h), a = (o0.rot || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), cx = o0.x + o0.w / 2, cy = o0.y + o0.h / 2;
+      const lx = side === 'y' ? 0 : (1 - hx - 0.5) * o0.w, ly = side === 'x' ? 0 : (1 - hy - 0.5) * o0.h, F = { x: cx + lx * ca - ly * sa, y: cy + lx * sa + ly * ca };
       const vx = p.x - F.x, vy = p.y - F.y, dx = vx * ca + vy * sa, dy = -vx * sa + vy * ca, sx = hx ? 1 : -1, sy = hy ? 1 : -1;
-      let w = Math.max(0.5, sx * dx), h = Math.max(o0.t === 'line' ? 0 : 0.5, sy * dy);
-      if ((S.lock !== false && !dzMod(S, e, 'alt') && o0.t !== 'line') || o0.t === 'text') { const r = o0.h / o0.w || 1, k = Math.max(w / o0.w, h / (o0.h || 1)); w = o0.w * k; h = o0.w * k * r; }
-      const mx = sx * w / 2, my = sy * h / 2, ncx = F.x + mx * ca - my * sa, ncy = F.y + mx * sa + my * ca;
-      o.w = r2(w); o.h = r2(h); o.x = r2(ncx - w / 2); o.y = r2(ncy - h / 2); if (o.t === 'text') o.size = r2(o0.size * w / o0.w); }
+      let w = side === 'y' ? o0.w : Math.max(0.5, sx * dx), h = side === 'x' ? o0.h : Math.max(o0.t === 'line' ? 0 : 0.5, sy * dy);
+      if (o0.t === 'text' && side) { if (side === 'y') return; const k = w / o0.w; w = o0.w * k; o.sx = r2((o0.sx || 1) * k); }   /* a text side handle stretches it wider or narrower */
+      else if (!side && (S.lock !== false && !dzMod(S, e, 'alt') && o0.t !== 'line') || o0.t === 'text') { const r = o0.h / o0.w || 1, k = Math.max(w / o0.w, h / (o0.h || 1)); w = o0.w * k; h = o0.w * k * r; }
+      const mx = side === 'y' ? 0 : sx * w / 2, my = side === 'x' ? 0 : sy * h / 2, ncx = F.x + mx * ca - my * sa, ncy = F.y + mx * sa + my * ca;
+      o.w = r2(w); o.h = r2(h); o.x = r2(ncx - w / 2); o.y = r2(ncy - h / 2); if (o.t === 'text' && !side) o.size = r2(o0.size * w / o0.w); }
     for (const o of L) dzRedrawObj(S, o); dzHandles(S);
   });
   const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size) return; const d = drag; drag = null; if (!d || d.pinch || d.pan || d.pen) return;
@@ -450,6 +475,10 @@ function dzWire(S) {
     if (S.pen && (k === 'enter' || k === 'escape')) { e.preventDefault(); penEnd(false); setTool('select'); return; }
     if (c && k === 'z') { e.preventDefault(); act(e.shiftKey ? 'redo' : 'undo'); } else if (c && k === 'y') { e.preventDefault(); act('redo'); }
     else if (c && k === 'd') { e.preventDefault(); act('dup'); }
+    else if (c && k === 'c' && any) { e.preventDefault(); act('copy'); } else if (c && k === 'x' && any) { e.preventDefault(); act('cutclip'); } else if (c && k === 'v') { e.preventDefault(); act('paste'); }
+    else if (c && k === ']') { e.preventDefault(); act('front'); } else if (c && k === '[') { e.preventDefault(); act('back'); }
+    else if (!c && (k === '0')) act('fit'); else if (!c && (k === '+' || k === '=')) act('zin'); else if (!c && (k === '-' || k === '_')) act('zout');
+    else if (!c && !e.shiftKey && ['t', 'r', 'e', 'l'].includes(k)) setTool({ t: 'text', r: 'rect', e: 'ellipse', l: 'line' }[k]);
     else if (c && k === 'a') { e.preventDefault(); select(S.doc.objs.filter(o => !o.lock).map(o => o.id)); }
     else if (c && k === 'g') { e.preventDefault(); act(e.shiftKey ? 'ungroup' : 'group'); }
     else if (k === 'delete' || k === 'backspace') { if (S.tool === 'node' && S.node) { e.preventDefault(); act('n-del'); } else if (any) { e.preventDefault(); act('del'); } }
@@ -481,3 +510,6 @@ async function dzMake(S, t, p0, p1) {
   if (t === 'text') { const s = await askText('Text', ''); if (!s?.trim?.()) return; Object.assign(o, { text: s.trim(), font: 'Inter', size: p1 ? Math.max(2, r2(h / 1.2)) : 10 }); o.w = 1; o.h = 1; dzTextFit(S, o); o.x = r2(p0.x); o.y = r2(p0.y); }
   dzPush(S); S.doc.objs.push(o); S.sel = [o.id]; dzChanged(S);
 }
+
+/* Clipboard, shared by every design open in this session. */
+let dzClip = [], dzClipN = 1;

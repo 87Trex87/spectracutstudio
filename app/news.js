@@ -1,6 +1,14 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 12, when: '2026-12-07', added: [
+    'Design Studio has a new layout: tools down the left, a bar along the top with what you can do with the selection, a folding panel on the right, and position, size, Shift, Alt, Ctrl and zoom at the bottom left.',
+    'Side handles: drag the middle of any side to make a shape wider or taller on its own.',
+    'Weld, Subtract, Contour, Kerf and the joint tools now give smooth curves with few nodes, not hundreds of tiny straight bits.',
+    'Node bar: Corner, Smooth, Even, Straight, All, Add, Delete, Simplify, Break, Close, Reverse and Join.',
+    'Combine puts shapes into one path without cutting them; Separate splits a path back into its pieces, holes kept.',
+    'Copy, cut and paste (Ctrl+C, X, V), bring forward and back (Ctrl+] and [), 0 to fit, + and - to zoom, and R, E, L, T for the shape tools. Laser part tools are in the Laser menu.'
+  ], test: 'Draw a rectangle and a circle overlapping, Ctrl+A, Weld, then tap Edit nodes and Simplify.' },
   { build: 11, when: '2026-12-07', added: [
     'Joint tool (J): tap the edge of a shape for a tab or a socket, or tap anywhere for a slot across or up and down. Set the width and material thickness in the panel.',
     'Kerf test: a comb of slots, each narrower by your kerf steps and numbered, with a tab to try in each.',

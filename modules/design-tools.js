@@ -150,12 +150,3 @@ function dzSpace(S, ax) {
   dzChanged(S);
 }
 
-/* ---------- Touch keys: sticky Shift, Ctrl and Alt for a pen or a phone ---------- */
-function dzKeysBar(S) {
-  const st = $('#dz-stage', S.el); let bar = $('.dz-keys', st);
-  if (bar) { bar.remove(); S.mods = {}; return; }
-  S.mods = {}; bar = document.createElement('div'); bar.className = 'dz-keys';
-  bar.innerHTML = [['shift', 'Shift', 'Straight moves, 15° turns, add to the selection'], ['ctrl', 'Ctrl', ''], ['alt', 'Alt', 'Free resize, no snapping, one handle at a time']].map(([k, l, t]) => `<button type="button" data-mod="${k}" ${t ? `data-tip="${t}"` : ''}>${l}</button>`).join('');
-  bar.addEventListener('click', (e) => { const b = e.target.closest('[data-mod]'); if (!b) return; S.mods[b.dataset.mod] = !S.mods[b.dataset.mod]; b.classList.toggle('on', S.mods[b.dataset.mod]); });
-  st.appendChild(bar);
-}
