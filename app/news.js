@@ -1,6 +1,13 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 6, when: '2026-12-07', added: [
+    'Machines: add your lasers with type, power, bed size, speed unit (mm/s or mm/min), acceleration, rapid, calibration and fast whitespace.',
+    'Rates per machine: cut and engrave per minute, and a set-up charge per job.',
+    'Cut settings by colour, using LightBurn's layer colours (00 Black, 01 Blue, 02 Red… up to 29): mode, speed, power, min power, passes, interval and air.',
+    'Starting settings for Diode, CO2, Fiber and Galvo lasers: 00 Black cut, 01 Blue engrave, 02 Red score. Switching mm/s and mm/min converts the speeds.',
+    'Machines table with CSV and Print / PDF, and export or import between workspaces.'
+  ], test: 'Add your laser, add a colour from the LightBurn palette, then switch the speed unit and check the speeds convert.' },
   { build: 5, when: '2026-12-07', added: [
     'Gallery: photos of your finished cuts in a picture grid, with a title, kind (Product, Commission, Sign, Award, Gift…), customer, date, materials, size, price, tags and notes.',
     'Add several photos at once, label them, reorder them (the first is the cover), and tap one to see it full size.',

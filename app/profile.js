@@ -16,6 +16,7 @@ Profile.set({
     bookings: { label: 'Jobs', about: 'Cut jobs, collections and consultations, by machine' },
     portfolio: { label: 'Gallery', about: 'Finished cuts with photos' },
     products: { label: 'Materials', about: 'Sheets, finishes, glue, hardware and everything else you stock' },
+    machines: { label: 'Machines', about: 'Your lasers: bed, speeds, rates and cut settings by colour' },
     recipes: { label: 'Build lists', about: 'A product made from parts and materials, with costing' },
     design: { label: 'Design', about: 'Vector design studio with cut, engrave and score layers' }
   },
@@ -37,9 +38,10 @@ Profile.set({
     material: ['Acrylic', 'MDF', 'Plywood', 'Birch ply', 'Bamboo', 'Solid wood', 'Veneer', 'Cardboard', 'Paper and card', 'Leather', 'Cork', 'Felt',
       'Fabric', 'Rubber', 'Slate', 'Glass', 'Anodised aluminium', 'Other'],
     portfolio: ['Product', 'Commission', 'Sign', 'Award', 'Gift', 'Wedding and events', 'School project', 'Other'],
+    machine: ['Diode', 'CO2', 'Fiber', 'Galvo', 'Other'],
     unit: ['sheet', 'piece', 'pack', 'box', 'pair', 'roll', 'm', 'm²', 'ml', 'L', 'g', 'kg', 'tube', 'bottle', 'can']
   },
   home: ['Work', 'People', 'Money'],
-  modules: { clients: true, bookings: true, till: true, portfolio: true, products: true, recipes: true, design: true, quotes: true, stats: true,
+  modules: { clients: true, bookings: true, till: true, portfolio: true, products: true, machines: true, recipes: true, design: true, quotes: true, stats: true,
     forms: true, reel: true, team: true, vouchers: true, loyalty: true }
 });
