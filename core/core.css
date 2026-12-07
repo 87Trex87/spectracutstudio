@@ -292,3 +292,14 @@ body[data-view="design-edit"] #view { padding: 0; overflow: hidden; }
 .dz-pg .in { padding: 6px 8px; } .dz-lock { display: flex; align-items: center; gap: 6px; font-size: 13px; grid-column: 1 / -1; }
 @media (min-width: 1000px) { .dz { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto auto 1fr; }
   .dz-bar, .dz-cols { grid-column: 1 / -1; } .dz-panel { grid-row: 3; grid-column: 2; max-height: none; border-top: 0; border-left: 1px solid var(--line); } }
+/* Drawing board (4a) */
+.dz-sel, .dz-hd, .dz-hl { vector-effect: non-scaling-stroke; }
+.dz-sel.thin { stroke-dasharray: 2 3; stroke-opacity: .6; }
+.dz-hl { stroke: var(--accent); stroke-width: 1px; pointer-events: none; }
+.dz-hd.hnd { fill: var(--accent); stroke: #fff; cursor: move; }
+.dz-hd.node { cursor: move; } .dz-hd.node.on { fill: var(--accent); } .dz-hd.node.smooth { rx: 50%; }
+.dz-hd.node.first { fill: var(--accent); }
+.dz-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
+.dz-acts .tb-btn { width: 34px; height: 34px; font-size: 17px; } .dz-acts .tb-btn.sm { width: 30px; height: 30px; font-size: 15px; }
+.dz-acts .btn.small { padding: 5px 10px; min-height: 0; }
+.dz-acts .muted { margin-right: 4px; }

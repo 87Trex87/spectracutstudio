@@ -1,6 +1,13 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 8, when: '2026-12-07', added: [
+    'Design Studio: the Pen tool draws an outline a click at a time; drag while clicking for curves, tap the first point to close.',
+    'Node tool: drag anchors and curve handles, and add, delete, straighten, curve, smooth or break nodes. To path turns shapes and SVG imports into editable outlines.',
+    'Select several: drag a box on empty space with a mouse, Shift-click to add, Ctrl+A for all. Move, resize and turn them together; group and ungroup with Ctrl+G.',
+    'Weld, Subtract, Intersect and Exclude for overlapping shapes, and Contour to grow or shrink an outline.',
+    'Align left, centre, right, top, middle or bottom, and flip with Shift+H and Shift+V.'
+  ], test: 'Draw a rectangle and a circle overlapping, select both, tap Weld, then edit the result with the Node tool.' },
   { build: 7, when: '2026-12-07', added: [
     'Design Studio: draw for the laser in millimetres on a sheet the size of your machine bed.',
     'Shapes (rectangle, circle, line, polygon, star), text, pictures and SVG import at true size. Drag to move, corner handles to resize, the top handle to rotate.',
