@@ -112,6 +112,7 @@ function dzRedrawObj(S, o) { const g = $(`.dz-o[data-id="${o.id}"]`, S.el); if (
 /* Handles: a turned box for one plain shape; a level box round paths and multiple shapes; nodes in the node tool. */
 function dzHandles(S) {
   if (S.qs) dzQsPos(S);
+  if (S.tool === 'contour') dzCtDraw(S);
   const h = $('#dz-h', S.el); if (!h) return; const L = dzObjs(S); if (!L.length) { h.innerHTML = ''; h.removeAttribute('transform'); return; }
   const k = dzPx(S), hs = 7 * k, one = L.length === 1 && L[0].t !== 'path' ? L[0] : null;
   if (S.tool === 'corner') { h.removeAttribute('transform'); h.innerHTML = dzCnHandles(S, k); dzCnDraw(S); return; }
@@ -173,16 +174,6 @@ function dzBool(S, op) {
   if (!subs.length) { S.sel = []; dzChanged(S); return toast('Nothing was left.'); }
   const r = { id: dzId(), t: 'path', c: P[0].c }; dzSetSubs(r, subs); S.doc.objs.splice(Math.min(at, S.doc.objs.length), 0, r); S.sel = [r.id]; dzChanged(S);
 }
-async function dzContour(S) {
-  if (typeof ClipperLib === 'undefined') return; const L = dzObjs(S); if (!L.length) return;
-  const v = await askText('Contour distance in mm\n\nA minus number shrinks the outline.', '2'); if (v == null) return; const d = matNum(v); if (!d) return toast('Type a distance, like 2 or -1.5.');
-  const C = ClipperLib, made = []; dzPush(S);
-  for (const o of L) { const subs = dzToSubs(o); if (!subs) continue; const polys = dzFlatten(subs).filter(p => p.z); if (!polys.length) continue;
-    const co = new C.ClipperOffset(2, 0.01 * DZ_CS), sol = new C.Paths(); co.AddPaths(dzToC(polys), C.JoinType.jtRound, C.EndType.etClosedPolygon); co.Execute(sol, d * DZ_CS);
-    const out = dzFromC(sol); if (!out.length) continue; const r = { id: dzId(), t: 'path', c: o.c }; dzSetSubs(r, out); S.doc.objs.push(r); made.push(r.id); }
-  if (!made.length) { S.undo.pop(); return toast('Contour works on closed shapes.'); }
-  S.sel = made; dzChanged(S);
-}
 function dzAlign(S, how) {
   const L = dzObjs(S); if (!L.length) return; const ref = L.length > 1 ? dzBoxOf(L) : { x: 0, y: 0, w: S.rec.sheet_w, h: S.rec.sheet_h }; dzPush(S);
   const units = new Map(); for (const o of L) { const k = o.g || o.id; if (!units.has(k)) units.set(k, []); units.get(k).push(o); }
@@ -204,7 +195,7 @@ function dzWire(S) {
   const el = S.el, svg = $('#dz-svg', el), st = $('#dz-stage', el), ro = !!S.rec.ghost; let drag = null; const ptrs = new Map();
   const select = (ids, add) => { S.sel = add ? [...new Set([...S.sel, ...ids])] : [...new Set(ids)]; S.nsel = new Set(); dzHandles(S); dzPanel(S); };
   const setTool = (t) => { if (S.pen && t !== 'pen') dzPenFinish(S, false); if (S.tool === 'measure' && t !== 'measure') { S.meas = null; dzMeasureDraw(S); }
-    S.tool = t; S.nsel = new Set(); S.nbox = null; S.jpair = null; S.jhover = null; dzJtDraw(S); S.cpick = new Set(); $$('.dz-tool', el).forEach(b => b.classList.toggle('on', b.dataset.tool === t)); st.classList.toggle('drawing', !['select', 'node', 'corner'].includes(t)); dzHandles(S); dzPanel(S); };
+    S.tool = t; S.nsel = new Set(); S.nbox = null; S.jpair = null; S.jhover = null; dzJtDraw(S); S.cpick = new Set(); $$('.dz-tool', el).forEach(b => b.classList.toggle('on', b.dataset.tool === t)); st.classList.toggle('drawing', !['select', 'node', 'corner', 'contour'].includes(t)); dzHandles(S); dzPanel(S); };
   const addDrawn = (o) => { dzPush(S); S.doc.objs.push(o); const all = dzSymmetry(S, [o]); S.sel = all.map(x => x.id); dzChanged(S); };
   const pickable = (id) => !S.doc.objs.find(x => x.id === id)?.lock;
   S._addDrawn = addDrawn; S._setTool = setTool;
@@ -242,6 +233,8 @@ function dzWire(S) {
       S.jhover = null; dzJtDraw(S); dzSave(S); return dzPanel(S); }
     if (a === 'pen-done' || a === 'pen-close') return dzPenFinish(S, a === 'pen-close');
     if (a === 'pen-back') return dzPenKey(S, { }, 'backspace'), dzPanel(S);
+    if (/^ct-/.test(a)) { const k = a.slice(3), O = dzCtOpt(S); if (k === 'apply') return dzCtApply(S); if (k === 'flip') O.d = -(+O.d || 0); else if (DZ_CT_JOINS.some(t => t[0] === k)) O.join = k;
+      dzSave(S); dzPanel(S); return dzCtDraw(S); }
     if (/^cn-/.test(a)) { const k = a.slice(3), O = dzCnOpt(S);
       if (DZ_CN_TYPES.some(t => t[0] === k)) O.type = k; else if (k === 'apply') return dzCnApply(S); else if (k === 'none') S.cpick = new Set(); else if (k === 'all') return dzCnKeyDown(S, { ctrlKey: true }, 'a');
       dzSave(S); dzHandles(S); return dzPanel(S); }
@@ -270,7 +263,7 @@ function dzWire(S) {
     if (a === 'ungroup') { dzPush(S); for (const o of L) delete o.g; dzChanged(S); }
     if (a === 'fliph' || a === 'flipv') dzFlip(S, a === 'fliph' ? 'h' : 'v');
     if (['weld', 'sub', 'int', 'xor'].includes(a)) dzBool(S, a);
-    if (a === 'contour') dzContour(S);
+    if (a === 'contour') setTool('contour');
     if (a === 'topath') { dzPush(S); const P = dzToPath(S, L); S.sel = P.map(x => x.id); dzChanged(S); }
   };
   el.addEventListener('toggle', (e) => { const d = e.target; if (d.matches?.('.dz-sec')) (S.secs ||= {})[d.dataset.sec] = d.open;
@@ -285,9 +278,11 @@ function dzWire(S) {
     const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b); });
   /* Panel edits: sheet settings (data-s) or the one selected object (data-p). */
   const panel = $('#dz-panel', el);
-  el.addEventListener('input', (e) => { if (e.target.id !== 'cn-r') return; const v = matNum(e.target.value); if (v > 0) { dzCnOpt(S).r = v; dzCnDraw(S); dzSave(S); } });
+  el.addEventListener('input', (e) => { if (e.target.id === 'ct-d' || e.target.id === 'ct-miter') { const v = matNum(e.target.value); if (v != null) { dzCtOpt(S)[e.target.id === 'ct-d' ? 'd' : 'miter'] = v; dzCtDraw(S); dzSave(S); } return; }
+    if (e.target.id !== 'cn-r') return; const v = matNum(e.target.value); if (v > 0) { dzCnOpt(S).r = v; dzCnDraw(S); dzSave(S); } });
   el.addEventListener('change', async (e) => {
     if (e.target.id === 'dz-lock') { S.lock = e.target.checked; return; }
+    if (e.target.id === 'ct-keep') { dzCtOpt(S).keep = e.target.checked; return dzSave(S); }
     if (/^pcl-/.test(e.target.id)) { const k = e.target.id.slice(4); dzPenOptSet(k, k === 'close' ? e.target.checked : +e.target.value); return; }
     if (/^jt-/.test(e.target.id)) { const J = dzJoint(S), k = e.target.id.slice(3), v = matNum(e.target.value);
       if (v != null && (v > 0 || ((k === 'fit' || k === 'inset') && v >= 0))) J[k] = v; else e.target.value = J[k]; S.jhover = null; dzJtDraw(S); return dzSave(S); }
@@ -333,6 +328,7 @@ function dzWire(S) {
     if (ro) { if (g) select(dzGroupIds(S, g.dataset.id)); drag = { pan: true, sx: e.clientX, sy: e.clientY, v: { ...S.view } }; return; }
     if (S.tool === 'pen') { drag = dzPenDown(S, e, p, raw); return; }
     if (S.tool === 'node') { drag = dzNodeDown(S, e, raw, { g, select }); return; }
+    if (S.tool === 'contour') { drag = dzCtDown(S, e, raw, { g, select }); return; }
     if (S.tool === 'corner') {
       drag = dzCnDown(S, e, raw, { g, select }); return; }
     if (S.tool === 'joint') { dzJointAt(S, raw); return; }
@@ -363,6 +359,7 @@ function dzWire(S) {
     if (drag.meas) { S.meas.b = dzSnapPt(S, p, null, e); if (dzMod(S, e, 'shift')) { const dx = S.meas.b.x - S.meas.a.x, dy = S.meas.b.y - S.meas.a.y; Math.abs(dx) > Math.abs(dy) ? S.meas.b.y = S.meas.a.y : S.meas.b.x = S.meas.a.x; }
       dzMeasureDraw(S); const t = $('.dz-measbar b', el); if (t) t.textContent = r2(Math.hypot(S.meas.b.x - S.meas.a.x, S.meas.b.y - S.meas.a.y)) + ' mm'; return; }
     if (drag.corner) return dzCnMove(S, e, p, drag);
+    if (drag.contour) return dzCtMove(S, e, p, drag);
     if (drag.pencil) return dzPclMove(S, e, p, drag);
     if (drag.pen) return dzPenMove(S, e, p, drag);
     if (drag.make || drag.box === true) { drag.cur = drag.make ? dzSnapPt(S, p, null, e) : p; dzGhost(S, drag); return; }
@@ -392,6 +389,7 @@ function dzWire(S) {
   const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size) return; const d = drag; drag = null; if (!d || d.pinch || d.pan) return;
     if (d.pen) return dzPenUp(S, d);
     if (d.corner) return dzCnUp(S, d);
+    if (d.contour) return dzCtUp(S, d);
     if (d.meas) { dzPanel(S); return; }
     if (d.nbox || d.nn || d.nh || d.nseg) return dzNodeUp(S, d);
     if (d.pencil) return dzPclUp(S, d);
@@ -409,7 +407,7 @@ function dzWire(S) {
     const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), any = S.sel.length > 0;
     if (!c || !['z', 'y'].includes(k)) if (dzNodeKey(S, e, k)) { e.preventDefault(); return; }
     if (k === ' ' && S.tool === 'pen') { S._space = true; e.preventDefault(); return; }
-    if (dzPenKey(S, e, k) || dzCnKeyDown(S, e, k)) { e.preventDefault(); return; }
+    if (dzPenKey(S, e, k) || dzCnKeyDown(S, e, k) || dzCtKey(S, e, k)) { e.preventDefault(); return; }
     if (c && k === 'z') { e.preventDefault(); act(e.shiftKey ? 'redo' : 'undo'); } else if (c && k === 'y') { e.preventDefault(); act('redo'); }
     else if (c && k === 'd') { e.preventDefault(); act('dup'); }
     else if (c && k === 'c' && any) { e.preventDefault(); act('copy'); } else if (c && k === 'x' && any) { e.preventDefault(); act('cutclip'); } else if (c && k === 'v') { e.preventDefault(); act('paste'); }
@@ -421,7 +419,7 @@ function dzWire(S) {
     else if (k === 'delete' || k === 'backspace') { if (any) { e.preventDefault(); act('del'); } }
     else if (k === 'escape') { if (S.jpair) { S.jpair = null; dzPanel(S); return; } setTool('select'); select([]); }
     else if (e.shiftKey && k === 'h') act('fliph'); else if (e.shiftKey && k === 'v') act('flipv');
-    else if (!c && !e.shiftKey && k === 'v') setTool('select'); else if (!c && k === 'p') setTool('pen'); else if (!c && k === 'a') setTool('node'); else if (!c && k === 'n') setTool('pencil'); else if (!c && k === 'm') setTool('measure'); else if (!c && k === 'c') setTool('corner'); else if (!c && k === 'j') setTool('joint'); else if (!c && k === 'o' && any) act('contour');
+    else if (!c && !e.shiftKey && k === 'v') setTool('select'); else if (!c && k === 'p') setTool('pen'); else if (!c && k === 'a') setTool('node'); else if (!c && k === 'n') setTool('pencil'); else if (!c && k === 'm') setTool('measure'); else if (!c && k === 'c') setTool('corner'); else if (!c && k === 'j') setTool('joint'); else if (!c && k === 'o') setTool('contour');
     else if (any && !ro && k.startsWith('arrow')) { e.preventDefault(); const s = e.shiftKey ? 10 : 1; dzPush(S); const dx = k === 'arrowleft' ? -s : k === 'arrowright' ? s : 0, dy = k === 'arrowup' ? -s : k === 'arrowdown' ? s : 0;
       for (const o of dzObjs(S)) dzMoveObj(o, JSON.parse(JSON.stringify(o)), dx, dy); dzChanged(S); } };
   addEventListener('keydown', key);
