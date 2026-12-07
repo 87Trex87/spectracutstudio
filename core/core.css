@@ -313,3 +313,5 @@ body[data-view="design-edit"] #view { padding: 0; overflow: hidden; }
 .dz-keys button { min-width: 52px; min-height: 40px; border-radius: 8px; border: 1px solid var(--line, #ccc); background: var(--bg, #fff); font: inherit; font-weight: 600; }
 .dz-keys button.on { background: var(--acc, #2563eb); color: #fff; border-color: transparent; }
 .dz-acts .in.sm, .dz-acts .unit-in.sm { width: auto; max-width: 110px; min-height: 32px; }
+.dz-warn { fill: #e11; fill-opacity: .45; stroke: #e11; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.dz-warn.drop { fill-opacity: .25; stroke-dasharray: 3 3; }

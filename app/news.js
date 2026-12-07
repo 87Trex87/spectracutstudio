@@ -1,6 +1,14 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 10, when: '2026-12-07', added: [
+    'Design Studio part tools, in the panel under Parts when something is selected.',
+    'Kerf grows outlines by half the beam width and shrinks holes, so parts come out the size you drew.',
+    'Repeat makes copies in a row or grid; Pack lines the parts up close together across the sheet.',
+    'Flex cuts fill a box with living hinge cuts, either direction. Fingers turns a straight line into a finger joint edge.',
+    'Labels numbers the parts in reading order on the colour you pick, for assembly.',
+    'Clean removes segments too short to cut and shapes stacked twice. Check marks pieces that drop out and places too thin to survive, in red.'
+  ], test: 'Draw a rectangle, Repeat it 3 across and 2 down, then tap Labels and Check.' },
   { build: 9, when: '2026-12-07', added: [
     'Pencil (N): draw freehand and it becomes an editable outline. Hold still at the end to snap it to a line, box, circle, triangle or polygon.',
     'Corners (C): pick corners on a path and round, chamfer or notch them to a size you type.',

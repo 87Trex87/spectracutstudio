@@ -219,7 +219,11 @@ function dzPanel(S) {
       <button class="btn small" data-a="int" data-tip="Keep only where they all overlap">Intersect</button><button class="btn small" data-a="xor" data-tip="Keep everything except where they overlap">Exclude</button>` : ''}
       <button class="btn small" data-a="contour" data-tip="Grow or shrink the outline into a new shape (O)">Contour</button>
       ${L.some(x => x.t !== 'path' && x.t !== 'text' && x.t !== 'image') ? '<button class="btn small" data-a="topath" data-tip="Turn into editable outlines for the node tool">To path</button>' : ''}
-      ${L.length > 2 ? '<button class="btn small" data-a="spacex" data-tip="Even gaps left to right">Space across</button><button class="btn small" data-a="spacey" data-tip="Even gaps top to bottom">Space down</button>' : ''}</div>`;
+      ${L.length > 2 ? '<button class="btn small" data-a="spacex" data-tip="Even gaps left to right">Space across</button><button class="btn small" data-a="spacey" data-tip="Even gaps top to bottom">Space down</button>' : ''}</div>
+    <div class="dz-acts"><span class="muted tiny">Parts</span><button class="btn small" data-a="p-kerf" data-tip="Grow outlines by half the kerf">Kerf</button><button class="btn small" data-a="p-repeat" data-tip="Copies in a row or grid">Repeat</button>
+      <button class="btn small" data-a="p-nest" data-tip="Pack the parts close together on the sheet">Pack</button><button class="btn small" data-a="p-flex" data-tip="Living hinge cuts over the selected box">Flex</button>
+      <button class="btn small" data-a="p-fingers" data-tip="Finger joint along a straight line">Fingers</button><button class="btn small" data-a="p-labels" data-tip="Number the parts in reading order">Labels</button>
+      <button class="btn small" data-a="p-clean" data-tip="Remove tiny segments and stacked copies">Clean</button><button class="btn small" data-a="p-check" data-tip="Find pieces that drop out and places too thin">Check</button></div>`;
   const m = S.meas, measBar = S.tool === 'measure' ? `<div class="dz-acts dz-measbar"><span class="muted tiny">Measure</span><b>${m ? r2(Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y)) + ' mm' : 'Drag across the sheet'}</b>
       ${m && L.length ? '<button class="btn small" data-a="measfit" data-tip="Scale the selection so this distance becomes a length you type">Scale to…</button>' : ''}</div>` : '';
   const cornerBar = S.tool === 'corner' ? `<div class="dz-acts"><span class="muted tiny">Corners</span><select class="in sm" id="dz-ctype">${[['round', 'Round'], ['chamfer', 'Chamfer'], ['notch', 'Notch']].map(([k, l]) => `<option value="${k}" ${k === (S.ctype || 'round') ? 'selected' : ''}>${l}</option>`).join('')}</select>
@@ -303,6 +307,7 @@ function dzWire(S) {
       const r = matNum($('#dz-crad', el)?.value); if (!(r > 0)) return toast('Check the size.'); S.crad = r; S.ctype = $('#dz-ctype', el)?.value || 'round';
       dzPush(S); const n = dzCornerApply(S, o, S.cpick, S.ctype, r); if (!n) { S.undo.pop(); return toast('No sharp corners there.'); } S.cpick = new Set(); dzChanged(S); }
     if (a.startsWith('n-')) return dzNodeAct(S, a);
+    if (a.startsWith('p-')) return dzPartAct(S, a);
     if (a === 'del') { dzPush(S); S.doc.objs = S.doc.objs.filter(x => !L.includes(x)); S.sel = []; dzChanged(S); }
     if (a === 'dup') { dzPush(S); const gm = new Map(), ids = []; for (const o of L) { const c = JSON.parse(JSON.stringify(o)); c.id = dzId(); if (o.g) { if (!gm.has(o.g)) gm.set(o.g, dzId()); c.g = gm.get(o.g); } dzMoveObj(c, o, 5, 5); S.doc.objs.push(c); ids.push(c.id); } S.sel = ids; dzChanged(S); }
     if (a === 'front' || a === 'back') { dzPush(S); const rest = S.doc.objs.filter(x => !L.includes(x)); S.doc.objs = a === 'front' ? [...rest, ...L] : [...L, ...rest]; dzChanged(S); }

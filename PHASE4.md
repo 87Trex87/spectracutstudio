@@ -22,15 +22,15 @@ not this one.
 - [x] Touch keys: on-screen Shift, Ctrl and Alt for a pen or phone
 
 ## 4b - Laser part tools
-- [ ] Joint tool: finger joints along a straight edge, or one tab, socket or slot at a click (J)
-- [ ] Kerf: grow shapes by half the kerf; kerf test sheet of joints at a row of kerf figures
+- [~] Joint tool: finger joints along a straight edge (done); one tab, socket or slot at a click (J) still to do
+- [~] Kerf: grow shapes by half the kerf (done); kerf test sheet still to do of joints at a row of kerf figures
 - [ ] Split a part along a line, with jigsaw or dovetail keys
-- [ ] Flex cuts (living hinge) over a box drawn on the part, either direction
+- [x] Flex cuts (living hinge) over a box drawn on the part, either direction
 - [ ] Slots for parts standing up through a panel; waffle grid with slotted crossings
-- [ ] Repeat along an axis and in a grid; pack picked shapes close together (nest)
-- [ ] Clean a cut outline: remove segments too short to cut, merge overlapping lines
-- [ ] Find parts that would fall out and places too thin to survive
-- [ ] Labels: part numbers engraved in assembly order on their own layer
+- [x] Repeat along an axis and in a grid; pack picked shapes close together (nest)
+- [x] Clean a cut outline: remove segments too short to cut, stacked copies (partly overlapping lines still to do)
+- [x] Find parts that would fall out and places too thin to survive
+- [x] Labels: part numbers engraved in assembly order on their own layer
 
 ## 4c - Pictures for engraving
 - [ ] Trace a picture to outlines (detail, smoothing, holes, speckle removal)
