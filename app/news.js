@@ -1,6 +1,14 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 13, when: '2026-12-07', added: [
+    'Node tool: pick several nodes by dragging a box round them, or tap them with Shift or Ctrl held. Alt with a box takes nodes away. Ctrl+A picks every node.',
+    'Node tool: dragging a picked node moves all the picked ones. Shift keeps it to 45 degree steps, Alt stops it snapping.',
+    'Node tool handles: a smooth node keeps its handles in line. Alt moves one handle on its own and makes a corner, Shift turns it in 45 degree steps, Ctrl mirrors both handles the same length.',
+    'Node tool: tap the outline to add a node there, drag the outline to bend it, or Ctrl and drag to move that whole segment. Double-tap a node to switch it between corner and smooth.',
+    'Node tool keys: arrows nudge (Shift 10 mm, Alt 0.1 mm), C corner, S smooth, E even, L straight, B break, K close, R reverse, J join two open ends, Delete. Esc lets go of the nodes, then the tool.',
+    'Corner nodes show as squares and smooth ones as circles, and the open ends of a path have an orange ring.',
+  ], test: 'Draw a rectangle, Edit nodes, box two corners, press S, then drag one handle with Alt held.' },
   { build: 12, when: '2026-12-07', added: [
     'Design Studio has a new layout: tools down the left, a bar along the top with what you can do with the selection, a folding panel on the right, and position, size, Shift, Alt, Ctrl and zoom at the bottom left.',
     'Side handles: drag the middle of any side to make a shape wider or taller on its own.',

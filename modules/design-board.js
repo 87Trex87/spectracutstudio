@@ -126,13 +126,6 @@ function dzHandles(S) {
 }
 /* Handle codes: corners '00'..'11' (x then y, 1 = right or bottom); sides l, r, t, b resize one way only. */
 const dzHandleCode = (h) => ({ l: [0, 1, 'x'], r: [1, 1, 'x'], t: [1, 0, 'y'], b: [1, 1, 'y'] })[h] || [+h[0], +h[1], null];
-function dzNodeHandles(S, o, k) {
-  const hs = 7 * k, sel = S.node || {}; let out = `<path class="dz-sel" d="${dzPathD(o.subs)}" fill="none"/>`;
-  o.subs.forEach((s, si) => s.p.forEach((n, ni) => { const on = S.tool === 'corner' ? !!S.cpick?.has(si + ',' + ni) : S.nodeAll || (sel.si === si && sel.ni === ni);
-    if (S.tool !== 'corner') for (const [hi, hx, hy] of [[1, n[2], n[3]], [2, n[4], n[5]]]) if (hx !== n[0] || hy !== n[1]) out += `<line class="dz-hl" x1="${n[0]}" y1="${n[1]}" x2="${hx}" y2="${hy}"/><circle class="dz-hd hnd" data-n="${si},${ni},${hi}" cx="${hx}" cy="${hy}" r="${hs * 0.55}"/>`;
-    out += `<rect class="dz-hd node ${on ? 'on' : ''} ${n[6] ? 'smooth' : ''}" data-n="${si},${ni},0" x="${n[0] - hs / 2}" y="${n[1] - hs / 2}" width="${hs}" height="${hs}"/>`; }));
-  return out;
-}
 function dzPenDraw(S, cur) {
   const g = $('#dz-pen', S.el); if (!g) return; const P = S.pen; if (!P) { g.innerHTML = ''; return; }
   const s = P.p, k = dzPx(S), last = s.at(-1);
@@ -209,67 +202,14 @@ function dzFlip(S, ax) { const L = dzObjs(S); if (!L.length) return; const b = d
 
 /* The properties panel, context bar and HUD live in modules/design-ui.js. */
 
-/* ---------- Node editing ---------- */
-function dzNodeAct(S, a) {
-  const o = dzOne(S); if (!o || o.t !== 'path') return;
-  if (a === 'n-all') { S.nodeAll = !S.nodeAll; S.node = null; dzHandles(S); return dzPanel(S); }
-  if (a === 'n-simp') { S.simpTol = Math.min(2, (S.simpTol || 0.06) * 1.8); const before = o.subs.reduce((k, x) => k + x.p.length, 0); dzPush(S); dzSetSubs(o, dzSimplifySubs(o.subs, S.simpTol));
-    const after = o.subs.reduce((k, x) => k + x.p.length, 0); if (after >= before) { S.undo.pop(); return toast('As simple as it gets at this size.'); } S.node = null; dzChanged(S); return toast(`${before} nodes to ${after}. Tap again for simpler.`); }
-  if (a === 'n-rev') { dzPush(S); for (const x of o.subs) x.p = x.p.reverse().map(q => [q[0], q[1], q[4], q[5], q[2], q[3], q[6]]); S.node = null; dzSetSubs(o, o.subs); return dzChanged(S); }
-  if (S.nodeAll && ['n-corner', 'n-smooth', 'n-even', 'n-line', 'n-curve'].includes(a)) { dzPush(S);
-    for (const x of o.subs) x.p.forEach((n, i) => dzNodeShape(x, i, a)); dzSetSubs(o, o.subs); return dzChanged(S); }
-  const sel = S.node; if (!sel && a !== 'n-close') return toast('Tap a node first, or All for every node.');
-  if (['n-corner', 'n-even'].includes(a)) { dzPush(S); dzNodeShape(o.subs[sel.si], sel.ni, a); dzSetSubs(o, o.subs); return dzChanged(S); }
-  if (a === 'n-join') return dzNodeJoin(S, o, sel);
-  const s = o.subs[sel?.si ?? 0], i = sel?.ni ?? 0, n = s.p[i]; dzPush(S);
-  const prev = s.p[(i - 1 + s.p.length) % s.p.length], next = s.p[(i + 1) % s.p.length];
-  if (a === 'n-del') { if (s.p.length <= 2) { o.subs.splice(sel.si, 1); if (!o.subs.length) { S.doc.objs = S.doc.objs.filter(x => x !== o); S.sel = []; } } else s.p.splice(i, 1); S.node = null; }
-  if (a === 'n-line') { n[2] = n[0]; n[3] = n[1]; n[4] = n[0]; n[5] = n[1]; n[6] = 0; }
-  if (a === 'n-curve' || a === 'n-smooth') { const dx = (next[0] - prev[0]) / 6, dy = (next[1] - prev[1]) / 6;
-    if (a === 'n-curve' && (n[2] !== n[0] || n[4] !== n[0] || n[3] !== n[1] || n[5] !== n[1]) && !n[6]) { /* already curved: make it smooth too */ }
-    n[2] = n[0] - dx; n[3] = n[1] - dy; n[4] = n[0] + dx; n[5] = n[1] + dy; n[6] = 1; }
-  if (a === 'n-add') { if (!s.z && i === s.p.length - 1) { S.undo.pop(); return toast('That\'s the end node. Pick one before it.'); }
-    const b = next, t = 0.5, L = (p, q) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-    const p0 = [n[0], n[1]], p1 = [n[4], n[5]], p2 = [b[2], b[3]], p3 = [b[0], b[1]], a1 = L(p0, p1), a2 = L(p1, p2), a3 = L(p2, p3), b1 = L(a1, a2), b2 = L(a2, a3), m = L(b1, b2);
-    n[4] = a1[0]; n[5] = a1[1]; b[2] = a3[0]; b[3] = a3[1]; s.p.splice(i + 1, 0, [m[0], m[1], b1[0], b1[1], b2[0], b2[1], 1]); S.node = { si: sel.si, ni: i + 1 }; }
-  if (a === 'n-break') { if (s.z) { s.p = [...s.p.slice(i), ...s.p.slice(0, i), [...n]]; s.z = false; } else if (i > 0 && i < s.p.length - 1) { o.subs.splice(sel.si + 1, 0, { z: false, p: [[...n], ...s.p.slice(i + 1)] }); s.p = s.p.slice(0, i + 1); } S.node = null; }
-  if (a === 'n-close') s.z = !s.z;
-  if (S.doc.objs.includes(o)) dzSetSubs(o, o.subs); dzChanged(S);
-}
-
-/* Corner: handles move on their own. Even: both handles the same length, in line. Line / Curve / Smooth as below. */
-function dzNodeShape(s, i, a) {
-  const n = s.p[i], cnt = s.p.length, prev = s.p[(i - 1 + cnt) % cnt], next = s.p[(i + 1) % cnt];
-  if (a === 'n-corner') { n[6] = 0; return; }
-  if (a === 'n-line') { n[2] = n[0]; n[3] = n[1]; n[4] = n[0]; n[5] = n[1]; n[6] = 0; return; }
-  const li = Math.hypot(n[2] - n[0], n[3] - n[1]), lo = Math.hypot(n[4] - n[0], n[5] - n[1]);
-  let dx = n[4] - n[2], dy = n[5] - n[3]; if (Math.hypot(dx, dy) < 1e-6) { dx = next[0] - prev[0]; dy = next[1] - prev[1]; }
-  const L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
-  const k1 = a === 'n-even' ? (li + lo) / 2 || Math.hypot(next[0] - prev[0], next[1] - prev[1]) / 6 : li || Math.hypot(n[0] - prev[0], n[1] - prev[1]) / 3;
-  const k2 = a === 'n-even' ? k1 : lo || Math.hypot(next[0] - n[0], next[1] - n[1]) / 3;
-  n[2] = r2(n[0] - ux * k1); n[3] = r2(n[1] - uy * k1); n[4] = r2(n[0] + ux * k2); n[5] = r2(n[1] + uy * k2); n[6] = 1;
-}
-/* Join: the picked end node meets the nearest other open end of the same path (its own other end closes it). */
-function dzNodeJoin(S, o, sel) {
-  const s = o.subs[sel.si]; if (s.z || (sel.ni !== 0 && sel.ni !== s.p.length - 1)) return toast('Pick the end node of an open path.');
-  const me = s.p[sel.ni]; let best = null, bd = Infinity;
-  o.subs.forEach((x, si) => { if (x.z) return; for (const ni of [0, x.p.length - 1]) { if (si === sel.si && ni === sel.ni) continue; const q = x.p[ni], d = Math.hypot(q[0] - me[0], q[1] - me[1]); if (d < bd) { bd = d; best = { si, ni }; } } });
-  if (!best) return toast('Nothing to join to. Combine two paths into one first.');
-  dzPush(S); const near = bd < 0.05;
-  if (best.si === sel.si) { if (near) { const a = s.p[0], z = s.p.pop(); a[2] = z[2]; a[3] = z[3]; } s.z = true; }
-  else { const t = o.subs[best.si], rev = (p) => p.reverse().map(q => [q[0], q[1], q[4], q[5], q[2], q[3], q[6]]);
-    const A = sel.ni === 0 ? rev(s.p.slice()) : s.p.slice(), B = best.ni === 0 ? t.p.slice() : rev(t.p.slice());
-    if (near) { const e = A.pop(), b0 = B[0]; b0[2] = e[2]; b0[3] = e[3]; }
-    s.p = [...A, ...B]; o.subs.splice(best.si, 1); }
-  S.node = null; dzSetSubs(o, o.subs); dzChanged(S);
-}
+/* Node editing lives in modules/design-node.js. */
 
 /* ---------- Interaction ---------- */
 function dzWire(S) {
   const el = S.el, svg = $('#dz-svg', el), st = $('#dz-stage', el), ro = !!S.rec.ghost; let drag = null; const ptrs = new Map();
-  const select = (ids, add) => { S.sel = add ? [...new Set([...S.sel, ...ids])] : [...new Set(ids)]; S.node = null; S.nodeAll = false; dzHandles(S); dzPanel(S); };
+  const select = (ids, add) => { S.sel = add ? [...new Set([...S.sel, ...ids])] : [...new Set(ids)]; S.nsel = new Set(); dzHandles(S); dzPanel(S); };
   const setTool = (t) => { if (S.pen && t !== 'pen') penEnd(); if (S.tool === 'measure' && t !== 'measure') { S.meas = null; dzMeasureDraw(S); }
-    S.tool = t; S.node = null; S.cpick = new Set(); $$('.dz-tool', el).forEach(b => b.classList.toggle('on', b.dataset.tool === t)); st.classList.toggle('drawing', !['select', 'node', 'corner'].includes(t)); dzHandles(S); dzPanel(S); };
+    S.tool = t; S.nsel = new Set(); S.nbox = null; S.cpick = new Set(); $$('.dz-tool', el).forEach(b => b.classList.toggle('on', b.dataset.tool === t)); st.classList.toggle('drawing', !['select', 'node', 'corner'].includes(t)); dzHandles(S); dzPanel(S); };
   const addDrawn = (o) => { dzPush(S); S.doc.objs.push(o); const all = dzSymmetry(S, [o]); S.sel = all.map(x => x.id); dzChanged(S); };
   const penEnd = (close) => { const P = S.pen; S.pen = null; dzPenDraw(S); if (!P || P.p.length < 2) return;
     const o = { id: dzId(), t: 'path', c: S.colour }; dzSetSubs(o, [{ z: !!close, p: P.p }]); addDrawn(o); };
@@ -277,7 +217,7 @@ function dzWire(S) {
   S._penEnd = penEnd;
   const act = async (a, b) => {
     const L = dzObjs(S);
-    if (a === 'undo' || a === 'redo') { const from = a === 'undo' ? S.undo : S.redo, to = a === 'undo' ? S.redo : S.undo; if (!from.length) return; to.push(JSON.stringify(S.doc)); S.doc = JSON.parse(from.pop()); S.sel = S.sel.filter(id => S.doc.objs.some(x => x.id === id)); S.node = null; dzChanged(S); }
+    if (a === 'undo' || a === 'redo') { const from = a === 'undo' ? S.undo : S.redo, to = a === 'undo' ? S.redo : S.undo; if (!from.length) return; to.push(JSON.stringify(S.doc)); S.doc = JSON.parse(from.pop()); S.sel = S.sel.filter(id => S.doc.objs.some(x => x.id === id)); S.nsel = new Set(); dzChanged(S); }
     if (a === 'fit') { S.moved = false; dzFit(S); }
     if (a === 'export') dzExport(S);
     if (a === 'image') { if (ro) return; dzAddImage(S, await pickFile('image/*')); }
@@ -394,10 +334,7 @@ function dzWire(S) {
     if (S.tool === 'pen') { const P = S.pen ||= { p: [] }, f = P.p[0];
       if (f && P.p.length > 2 && Math.hypot(p.x - f[0], p.y - f[1]) < 8 * dzPx(S)) { penEnd(true); setTool('select'); return; }
       P.p.push(N(r2(p.x), r2(p.y))); drag = { pen: true, p0: p }; dzPenDraw(S); return; }
-    if (S.tool === 'node') {
-      if (nd) { const [si, ni, hi] = nd.dataset.n.split(',').map(Number); S.node = { si, ni }; S.nodeAll = false; drag = { node: [si, ni, hi], p0: p, snap: JSON.stringify(S.doc), o0: JSON.parse(JSON.stringify(dzOne(S))) }; dzHandles(S); dzPanel(S); return; }
-      if (g) { const o = S.doc.objs.find(x => x.id === g.dataset.id); select([o.id]); if (o.t !== 'path') toast('Tap To path in the panel to edit its nodes.', 2500); return; }
-      select([]); drag = { pan: true, sx: e.clientX, sy: e.clientY, v: { ...S.view } }; return; }
+    if (S.tool === 'node') { drag = dzNodeDown(S, e, raw, { g, select }); return; }
     if (S.tool === 'corner') {
       if (nd) { const [si, ni] = nd.dataset.n.split(',').map(Number), k = si + ',' + ni; S.cpick.has(k) ? S.cpick.delete(k) : S.cpick.add(k); dzHandles(S); dzPanel(S); return; }
       if (g) { const o = S.doc.objs.find(x => x.id === g.dataset.id); S.cpick = new Set(); select([o.id]); if (o.t !== 'path') toast('Tap To path in the panel, then pick its corners.', 2500); return; }
@@ -432,11 +369,7 @@ function dzWire(S) {
       d.pts.push([p.x, p.y]); clearTimeout(d.hold); d.hold = setTimeout(() => { if (drag !== d) return; d.shape = dzRecognise(S, d.pts); dzPencilDraw(S, d); }, 550); dzPencilDraw(S, d); return; }
     if (drag.pen) { const n = S.pen.p.at(-1); n[4] = r2(p.x); n[5] = r2(p.y); n[2] = r2(2 * n[0] - p.x); n[3] = r2(2 * n[1] - p.y); n[6] = 1; dzPenDraw(S); return; }
     if (drag.make || drag.box === true) { drag.cur = drag.make ? dzSnapPt(S, p, null, e) : p; dzGhost(S, drag); return; }
-    if (drag.node) { const o = dzOne(S), [si, ni, hi] = drag.node, n = o.subs[si].p[ni], n0 = drag.o0.subs[si].p[ni], dx = p.x - drag.p0.x, dy = p.y - drag.p0.y;
-      if (hi === 0) { for (const j of [0, 2, 4]) { n[j] = r2(n0[j] + dx); n[j + 1] = r2(n0[j + 1] + dy); } }
-      else { const j = hi === 1 ? 2 : 4, q = hi === 1 ? 4 : 2; n[j] = r2(n0[j] + dx); n[j + 1] = r2(n0[j + 1] + dy);
-        if (n[6] && !dzMod(S, e, 'alt')) { const L = Math.hypot(n0[q] - n0[0], n0[q + 1] - n0[1]), ang = Math.atan2(n[j + 1] - n[1], n[j] - n[0]) + Math.PI; n[q] = r2(n[0] + L * Math.cos(ang)); n[q + 1] = r2(n[1] + L * Math.sin(ang)); } }
-      dzSetSubs(o, o.subs); dzRedrawObj(S, o); dzHandles(S); return; }
+    if (drag.nbox || drag.nn || drag.nh || drag.nseg) return dzNodeMove(S, e, p, drag);
     const L = dzObjs(S), byId = new Map(drag.L0.map(x => [x.id, x]));
     if (drag.move) { let dx = p.x - drag.p0.x, dy = p.y - drag.p0.y; if (dzMod(S, e, 'shift')) Math.abs(dx) > Math.abs(dy) ? dy = 0 : dx = 0; else { S._snapPts = null; [dx, dy] = dzSnapMove(S, drag.L0, dx, dy, e); } for (const o of L) dzMoveObj(o, byId.get(o.id), dx, dy); }
     else if (drag.h === 'rot') { const b = drag.box || dzBounds(drag.L0[0]), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
@@ -461,6 +394,7 @@ function dzWire(S) {
   });
   const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size) return; const d = drag; drag = null; if (!d || d.pinch || d.pan || d.pen) return;
     if (d.meas) { dzPanel(S); return; }
+    if (d.nbox || d.nn || d.nh || d.nseg) return dzNodeUp(S, d);
     if (d.pencil) { clearTimeout(d.hold); $('#dz-pen', svg).innerHTML = ''; const o = d.shape || dzPencilFit(S, d.pts); if (o) { addDrawn(o); setTool('pencil'); } return; }
     if (d.make) { $('#dz-ghost', svg)?.remove(); dzMake(S, d.make, d.p0, d.moved ? d.cur : null); setTool('select'); return; }
     if (d.box === true) { $('#dz-ghost', svg)?.remove(); if (!d.moved) return; const x0 = Math.min(d.p0.x, d.cur.x), x1 = Math.max(d.p0.x, d.cur.x), y0 = Math.min(d.p0.y, d.cur.y), y1 = Math.max(d.p0.y, d.cur.y);
@@ -472,6 +406,7 @@ function dzWire(S) {
   /* Keys (FormaThing's): V select, P pen, A node, O contour, Shift+H / Shift+V flip, Ctrl+G group. */
   const key = (e) => { if (!document.body.contains(svg)) return removeEventListener('keydown', key); if (e.target.matches?.('input, textarea, select') || DlgStack.length) return;
     const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), any = S.sel.length > 0;
+    if (!c || !['z', 'y'].includes(k)) if (dzNodeKey(S, e, k)) { e.preventDefault(); return; }
     if (S.pen && (k === 'enter' || k === 'escape')) { e.preventDefault(); penEnd(false); setTool('select'); return; }
     if (c && k === 'z') { e.preventDefault(); act(e.shiftKey ? 'redo' : 'undo'); } else if (c && k === 'y') { e.preventDefault(); act('redo'); }
     else if (c && k === 'd') { e.preventDefault(); act('dup'); }
@@ -481,7 +416,7 @@ function dzWire(S) {
     else if (!c && !e.shiftKey && ['t', 'r', 'e', 'l'].includes(k)) setTool({ t: 'text', r: 'rect', e: 'ellipse', l: 'line' }[k]);
     else if (c && k === 'a') { e.preventDefault(); select(S.doc.objs.filter(o => !o.lock).map(o => o.id)); }
     else if (c && k === 'g') { e.preventDefault(); act(e.shiftKey ? 'ungroup' : 'group'); }
-    else if (k === 'delete' || k === 'backspace') { if (S.tool === 'node' && S.node) { e.preventDefault(); act('n-del'); } else if (any) { e.preventDefault(); act('del'); } }
+    else if (k === 'delete' || k === 'backspace') { if (any) { e.preventDefault(); act('del'); } }
     else if (k === 'escape') { setTool('select'); select([]); }
     else if (e.shiftKey && k === 'h') act('fliph'); else if (e.shiftKey && k === 'v') act('flipv');
     else if (!c && !e.shiftKey && k === 'v') setTool('select'); else if (!c && k === 'p') setTool('pen'); else if (!c && k === 'a') setTool('node'); else if (!c && k === 'n') setTool('pencil'); else if (!c && k === 'm') setTool('measure'); else if (!c && k === 'c') setTool('corner'); else if (!c && k === 'j') setTool('joint'); else if (!c && k === 'o' && any) act('contour');
