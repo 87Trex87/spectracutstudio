@@ -100,6 +100,7 @@ CORE_VIEWS.table = {
       <button class="tb-btn" id="tb-back" data-tip="Back to the list"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
       <input class="in list-q" type="search" placeholder="Search the table" id="tb-q" aria-label="Search">
       <button class="btn" id="tb-cols">Columns</button><button class="btn" id="tb-filter">+ Filter</button>
+      ${Xchg.kinds[kind] ? '<button class="btn" id="tb-exp" data-tip="Export to another workspace">Export</button><button class="btn" id="tb-imp" data-tip="Import from another workspace\'s file">Import</button>' : ''}
       <button class="btn" id="tb-csv" data-tip="Spreadsheet file of what's shown">CSV</button><button class="btn" id="tb-print" data-tip="Print, or Save as PDF">Print / PDF</button></div>
       <div class="chips" id="tb-chips"></div><p class="muted tiny" id="tb-count"></p><div class="tbl-wrap" id="tb-wrap"></div></div>`;
   },
@@ -121,6 +122,8 @@ CORE_VIEWS.table = {
     $('#tb-cols', el).onclick = async () => { await Table.pickCols(cfg, st); draw(); };
     $('#tb-filter', el).onclick = async () => { if (await Table.addFilter(cfg, st)) draw(); };
     $('#tb-csv', el).onclick = () => Table.csv(cfg, el._cols, rows);
+    $('#tb-exp', el)?.addEventListener('click', () => Xchg.export(kind, rows));
+    $('#tb-imp', el)?.addEventListener('click', async () => { const f = await pickFile(`.${P.app.ext}${Xchg.kinds[kind].ext},application/json`); if (!f) return; const o = await JsonFile.read(f); if (o?.kind === kind && await Xchg.import(kind, o)) draw(); });
     $('#tb-print', el).onclick = () => Table.print(cfg, el._cols, rows, st);
     el.addEventListener('click', async (e) => {
       const rf = e.target.closest('[data-rf]'); if (rf) { st.filters.splice(+rf.dataset.rf, 1); await Table.save(cfg, st); return draw(); }

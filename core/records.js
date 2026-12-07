@@ -88,12 +88,14 @@ const Lib = {
            search: [columns], sorts: [[id, label, ORDER BY]], where?, menu?: [[id, label, fn(row)]], remove(row, redraw), exportOne?(row) } */
 const ListState = {};   /* per kind: { q, folder, sort } kept while the app is open */
 function listPage(cfg) {
-  const st = ListState[cfg.kind] ||= { q: '', folder: '', facet: '', sort: cfg.sorts?.[0]?.[0] || '' };
+  const st = ListState[cfg.kind] ||= { q: '', folder: '', facet: '', src: '', sort: cfg.sorts?.[0]?.[0] || '' };
   return {
     render: () => `<div class="page"><div class="list-bar">
         <input class="in list-q" type="search" placeholder="Search" value="${esc(st.q)}" aria-label="Search">
         ${cfg.facet ? `<select class="in list-facet" aria-label="${esc(cfg.facet.label)}"><option value="">${esc(cfg.facet.all || 'All')}</option>${cfg.facet.values().map(v => `<option ${v === st.facet ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>` : ''}
         ${cfg.sorts?.length > 1 ? seg('list-sort', cfg.sorts.map(s => [s[0], s[1]]), st.sort) : ''}
+        ${cfg.exchange ? `<button class="tb-btn list-exp" data-tip="Export to another workspace: the ones shown or all of yours">${ICON.up}</button><button class="tb-btn list-imp" data-tip="Import from another workspace's file">${ICON.down}</button>` : ''}
+        <select class="in list-src" hidden aria-label="Where from"></select>
         ${Table.kinds[cfg.kind] ? `<button class="tb-btn list-table" data-tip="Table: pick columns and filters, export CSV, print or save as PDF">${ICON.table}</button>` : ''}
         ${cfg.newRoute ? `<button class="btn primary list-new">${ICON.plus}<span>New</span></button>` : ''}</div>
       <div class="chips" id="list-chips"></div><div class="list" id="list-items"></div></div>`,
@@ -108,10 +110,14 @@ function listPage(cfg) {
         if (q) rows = rows.filter(r => cfg.search.some(c => String(r[c] ?? '').toLowerCase().includes(q)) || Fields.summary(cfg.kind, r.extra).toLowerCase().includes(q));
         if (st.folder === '*') rows = rows.filter(r => L.fav[r.uid]); else if (st.folder) rows = rows.filter(r => L.in[r.uid] === st.folder);
         if (cfg.facet && st.facet) rows = rows.filter(r => (r[cfg.facet.col] || '') === st.facet);
+        if (cfg.exchange) { const tags = await Xchg.sources(Xchg.kinds[cfg.exchange]), sel = $('.list-src', el); sel.hidden = !tags;
+          if (tags) { sel.innerHTML = [['', 'All sources'], ['mine', 'Mine'], ['imported', 'Imported'], ['ghost', 'Read-only'], ...tags.map(t => ['tag:' + t, 'Tag: ' + t])].map(([v, l]) => `<option value="${esc(v)}" ${v === st.src ? 'selected' : ''}>${esc(l)}</option>`).join('');
+            rows = rows.filter(r => Xchg.srcTest(st.src, r)); } }
+        el._shown = rows;
         const box = $('#list-items', el);
         box.innerHTML = rows.length ? rows.map(r => { const v = cfg.row(r);
           return `<div class="li" data-id="${r.id}"><button class="li-open">${v.ref ? `<img data-ref="${esc(v.ref)}" alt="">` : `<span class="li-ph">${esc((v.title || '?').trim().slice(0, 1).toUpperCase())}</span>`}
-            <span class="li-t"><b>${esc(v.title || 'Untitled')}</b>${v.sub ? `<small class="muted">${esc(v.sub)}</small>` : ''}</span></button>
+            <span class="li-t"><b>${esc(v.title || 'Untitled')}</b>${v.sub || v.badge ? `<small class="muted">${v.badge || ''}${esc(v.sub || '')}</small>` : ''}</span></button>
             <button class="tb-btn li-fav ${L.fav[r.uid] ? 'on' : ''}" data-tip="Favourite">${L.fav[r.uid] ? '★' : '☆'}</button>
             <button class="tb-btn li-more" data-tip="Folder, export, delete">${ICON.dots}</button></div>`; }).join('')
           : `<p class="muted center list-empty">${q || st.folder ? 'Nothing matches.' : esc(cfg.empty || 'Nothing here yet.')}</p>`;
@@ -123,6 +129,10 @@ function listPage(cfg) {
       el.addEventListener('seg', (e) => { st.sort = e.detail; draw(); });
       $('.list-new', el)?.addEventListener('click', () => Router.go(cfg.newRoute));
       $('.list-facet', el)?.addEventListener('change', (e) => { st.facet = e.target.value; draw(); });
+      $('.list-src', el).addEventListener('change', (e) => { st.src = e.target.value; draw(); });
+      $('.list-exp', el)?.addEventListener('click', () => Xchg.export(cfg.exchange, el._shown));
+      $('.list-imp', el)?.addEventListener('click', async () => { const f = await pickFile(`.${P.app.ext}${Xchg.kinds[cfg.exchange].ext},application/json`); if (!f) return;
+        const o = await JsonFile.read(f); if (o?.kind !== cfg.exchange) return toast(`That isn't a ${Xchg.kinds[cfg.exchange].label().toLowerCase()} file.`); if (await Xchg.import(cfg.exchange, o)) draw(); });
       $('.list-table', el)?.addEventListener('click', () => Router.go('table/' + cfg.kind));
       el.addEventListener('click', async (e) => {
         const chip = e.target.closest('[data-folder]');
@@ -137,11 +147,11 @@ function listPage(cfg) {
         if (e.target.closest('.li-open')) return Router.go(cfg.open(r));
         if (e.target.closest('.li-fav')) { await Lib.toggleFav(cfg.kind, r.uid); return draw(); }
         if (e.target.closest('.li-more')) {
-          const acts = [['folder', 'Move to folder…'], ...(cfg.menu || []).map(m => [m[0], m[1]]), ...(cfg.exportOne ? [['exp', 'Export this one']] : []), ['del', 'Delete']];
+          const acts = [['folder', 'Move to folder…'], ...(cfg.menu || []).map(m => [m[0], m[1]]), ...(cfg.exchange && !r.src_uid ? [['exp', 'Export this one']] : []), ['del', 'Delete']];
           const d = dialog(`<h2>${esc(cfg.row(r).title || 'Untitled')}</h2><div class="col">${acts.map(([id, l]) => `<button class="btn ${id === 'del' ? 'danger-o' : ''}" data-a="${id}">${esc(l)}</button>`).join('')}<button class="btn" data-a="x">Close</button></div>`);
           d.el.addEventListener('click', async (ev) => { const a = ev.target.closest('[data-a]')?.dataset.a; if (!a) return; d.close();
             if (a === 'folder') { const f = await Lib.pickFolder(cfg.kind, Lib.get(cfg.kind).in[r.uid]); if (f !== null) { await Lib.move(cfg.kind, r.uid, f); draw(); } }
-            if (a === 'exp') cfg.exportOne(r);
+            if (a === 'exp') Xchg.export(cfg.exchange, null, r);
             if (a === 'del') cfg.remove(r, draw);
             const m = cfg.menu?.find(x => x[0] === a); if (m) await m[2](r, draw); });
         }

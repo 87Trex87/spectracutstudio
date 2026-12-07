@@ -182,3 +182,17 @@ details.sub > summary { cursor: pointer; padding: 8px 0; color: var(--ink2); }
 .wl .row { margin-top: 4px; } .wl-chips { flex-wrap: wrap; }
 .tag.type { border-color: var(--accent); color: var(--accent); }
 .list-facet { width: auto; }
+/* Exchange: tags, read-only, import preview */
+.xtag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 99px; font-size: 11px; font-weight: 600; vertical-align: middle;
+  background: color-mix(in srgb, var(--tc, var(--accent)) 22%, transparent); color: var(--tc, var(--accent)); border: 1px solid color-mix(in srgb, var(--tc, var(--accent)) 50%, transparent); }
+.xtag.ro { --tc: var(--ink2); }
+.c-src { display: flex; align-items: center; gap: 4px; margin: 10px 0 0; } .c-src .xtag { margin-left: 0; }
+.xi-opts { margin-bottom: 10px; } .xi-tag { margin: 4px 0 10px; flex-wrap: wrap; } .xi-tag .in { max-width: 200px; }
+.dots { display: flex; gap: 6px; } .dot { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.dot.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--bg2) inset; }
+.xi-list { max-height: 44vh; overflow: auto; } .tbl.xi td { white-space: normal; vertical-align: top; } .tbl.xi tbody tr { cursor: default; }
+.xi-d { font-size: 13px; } .xi-sum { margin-right: auto; }
+.xb { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap; } .xb.new { background: color-mix(in srgb, var(--ok) 25%, transparent); color: var(--ok); }
+.xb.chg { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); } .xb.gone { background: color-mix(in srgb, var(--red) 22%, transparent); color: var(--red); }
+.list-src { width: auto; }
+.li-t small .xtag { margin: 0 6px 0 0; }

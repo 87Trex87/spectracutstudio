@@ -10,13 +10,13 @@ const phoneDigits = (p) => String(p || '').replace(/\D/g, '').slice(-9);
 const CLIENT_LIST = {
   kind: 'clients', table: 'clients', get label() { return P.word('Clients'); },
   newRoute: 'client-edit/new', open: (r) => 'client/' + r.id,
-  row: (r) => ({ title: clientName(r), sub: [r.type, r.first_name || r.last_name ? r.company : '', r.phone, r.email].filter(Boolean).join(' · '), ref: r.photo_ref }),
+  row: (r) => ({ badge: Xchg.badge(r), title: clientName(r), sub: [r.type, r.first_name || r.last_name ? r.company : '', r.phone, r.email].filter(Boolean).join(' · '), ref: r.photo_ref }),
   search: ['first_name', 'last_name', 'company', 'phone', 'email', 'tags', 'notes', 'type'],
   facet: { col: 'type', label: 'Type', all: 'All types', values: clientTypes },
   sorts: [['az', 'A–Z', "lower(coalesce(nullif(first_name, ''), company, '')), lower(last_name)"], ['new', 'Newest', 'id DESC']],
   get empty() { return `No ${P.word('clients')} yet. Tap New to add one.`; },
   remove: (r, redraw) => clientRemove(r, redraw),
-  exportOne: (r) => clientExport([r])
+  exchange: 'clients'
 };
 Pick.add(CLIENT_LIST);
 
@@ -25,11 +25,12 @@ async function clientRemove(r, redraw) {
   await Rec.remove('clients', r.id, { label: `${clientName(r)} deleted`, refs: [r.photo_ref], redraw: redraw || (() => Router.render()) });
   await redraw?.();
 }
-async function clientExport(rows) {
-  rows = rows || await DB.all('SELECT * FROM clients');
-  const o = await JsonFile.make('clients', 1, { data: { rows }, media: await packMedia(rows.map(r => r.photo_ref)) });
-  JsonFile.save(o, 'clients'); toast(`${rows.length} ${P.word(rows.length === 1 ? 'client' : 'clients')} saved.`);
-}
+/* Moving customers between workspaces (whole list, the ones shown, or one), with tag and read-only. */
+Xchg.add({ kind: 'clients', module: 'clients', table: 'clients', ext: 'clients', v: 1, label: () => P.word('Clients'), one: () => P.word('client'),
+  fields: CLIENT_COLS.filter(k => k !== 'extra').concat('extra'), photo: 'photo_ref', name: clientName,
+  labels: { type: 'Type', first_name: 'First name', last_name: 'Last name', company: 'Company', phone: 'Phone', email: 'Email', address: 'Address', notes: 'Notes', tags: 'Tags', photo_ref: 'Photo', extra: 'More' },
+  detail: (r) => [r.type, r.company, r.phone, r.email].filter(Boolean).join(' · '),
+  keys: (r) => [phoneDigits(r.phone).length > 6 && 'p:' + phoneDigits(r.phone), r.email && 'e:' + String(r.email).trim().toLowerCase()].filter(Boolean) });
 
 Modules.define({
   id: 'clients', label: 'Clients', about: 'People and companies you work for', defaultOn: true,
@@ -42,7 +43,11 @@ Modules.define({
        created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')));
      CREATE INDEX idx_clients_name ON clients (last_name COLLATE NOCASE, first_name COLLATE NOCASE);`,
     /* 2: customer type (Trade, Retail, School, Supplier by default; the list is editable in Settings). */
-    `ALTER TABLE clients ADD COLUMN type TEXT;`
+    `ALTER TABLE clients ADD COLUMN type TEXT;`,
+    /* 3: where an imported customer came from, its tag and colour, and read-only (kept out of stats). */
+    `ALTER TABLE clients ADD COLUMN src_uid TEXT; ALTER TABLE clients ADD COLUMN src_ws TEXT; ALTER TABLE clients ADD COLUMN tag TEXT;
+     ALTER TABLE clients ADD COLUMN tag_color TEXT; ALTER TABLE clients ADD COLUMN ghost INTEGER NOT NULL DEFAULT 0;
+     CREATE INDEX idx_clients_src ON clients (src_ws, src_uid);`
   ],
   settings: { group: 'Customers', keys: ['client_types'] },
   settingsUi: { render: () => field('Types', WordList.render('client_types', P.kinds.client || [], 'Shown as a choice on each one and as a filter on the list.')), mount: (root) => WordList.mount(root, 'client_types', P.kinds.client || []) },
@@ -54,13 +59,7 @@ Modules.define({
     'client-edit': { parent: 'clients', title: (id) => id === 'new' ? 'New ' + P.word('client') : 'Edit ' + P.word('client'), render: (id) => clientForm(id), mount: (id, el) => clientFormMount(id, el) }
   },
   home: [{ route: 'clients', group: 'People' }],
-  exportKind: { kind: 'clients', ext: 'clients', v: 1, get label() { return P.word('Clients'); },
-    pack: async () => { const rows = await DB.all('SELECT * FROM clients'); return { data: { rows }, refs: rows.map(r => r.photo_ref) }; },
-    summary: (o) => `${o.data?.rows?.length || 0} ${P.word('clients')}`,
-    import: (o) => importRecords({ table: 'clients', rows: o.data?.rows || [], cols: CLIENT_COLS, label: clientName, title: `Import ${P.word('clients')}`,
-      match: async (r) => (r.uid && await DB.one('SELECT * FROM clients WHERE uid = ?', [r.uid]))
-        || (phoneDigits(r.phone).length > 6 && (await DB.all('SELECT * FROM clients WHERE phone IS NOT NULL')).find(x => phoneDigits(x.phone) === phoneDigits(r.phone)))
-        || (r.email && await DB.one('SELECT * FROM clients WHERE lower(email) = lower(?)', [r.email.trim()])) || null }) },
+  exportKind: Xchg.section('clients'),
   tour: [
     { route: 'clients', el: '.list-bar', title: () => P.word('Clients'), text: 'Search by name, company, phone, email or tag. New adds one.' },
     { route: 'clients', el: '#list-chips', title: 'Folders', text: 'Group them in folders and mark favourites. Tap a folder again to rename it.' }
@@ -88,19 +87,22 @@ async function clientCard(id) {
       <dl class="c-info">${r.phone ? `<dt>Phone</dt><dd>${esc(r.phone)}</dd>` : ''}${r.email ? `<dt>Email</dt><dd>${esc(r.email)}</dd>` : ''}
         ${r.address ? `<dt>Address</dt><dd class="pre">${esc(r.address)}</dd>` : ''}${extra ? `<dt>More</dt><dd>${esc(extra)}</dd>` : ''}
         ${r.notes ? `<dt>Notes</dt><dd class="pre">${esc(r.notes)}</dd>` : ''}</dl>
-      <div class="row end"><button class="btn" id="c-exp">Export</button><button class="btn danger-o" id="c-del">Delete</button><button class="btn primary" id="c-edit">Edit</button></div></div>
+      ${r.src_uid ? `<p class="muted tiny c-src">${Xchg.badge(r)} ${r.ghost ? 'Read-only: imported for reference, kept out of stats.' : 'Imported from another workspace.'}</p>` : ''}
+      <div class="row end">${r.src_uid ? '' : '<button class="btn" id="c-exp">Export</button>'}<button class="btn danger-o" id="c-del">Delete</button>${r.ghost ? '<button class="btn primary" id="c-mine">Make editable</button>' : '<button class="btn primary" id="c-edit">Edit</button>'}</div></div>
     ${hist.map(h => `<div class="card c-hist"><h3>${esc(h.title)}</h3>${h.html}</div>`).join('')}</div>`;
 }
 async function clientCardMount(id, el) {
   fillThumbs(el); const r = await Rec.get('clients', id); if (!r) return;
-  $('#c-edit', el).onclick = () => Router.go('client-edit/' + id);
-  $('#c-exp', el).onclick = () => clientExport([r]);
+  $('#c-edit', el)?.addEventListener('click', () => Router.go('client-edit/' + id));
+  $('#c-exp', el)?.addEventListener('click', () => Xchg.export('clients', null, r));
+  $('#c-mine', el)?.addEventListener('click', async () => { if (await Xchg.makeMine(Xchg.kinds.clients, r)) Router.render(); });
   $('#c-del', el).onclick = () => clientRemove(r, () => Router.go('clients'));
 }
 
 /* ---------- Form (new and edit) ---------- */
 async function clientForm(id) {
   const r = id === 'new' ? {} : await Rec.get('clients', id); if (!r) return `<div class="card">Not found.</div>`;
+  if (r.ghost) return `<div class="card">This one is read-only. Open it and tap Make editable first.</div>`;
   const v = (k) => esc(r[k] ?? '');
   return `<form class="page narrow" id="c-form" autocomplete="off">
     ${fsec('Name', `<div class="photo-pick" data-drop>${r.photo_ref ? `<img data-ref="${esc(r.photo_ref)}" alt="">` : '<span class="li-ph">+</span>'}<button type="button" class="btn small" id="c-photo">Photo</button>${r.photo_ref ? '<button type="button" class="btn small" id="c-photo-x">Remove</button>' : ''}</div>
@@ -148,6 +150,7 @@ Table.add({
     { id: 'first_name', label: 'First name' }, { id: 'last_name', label: 'Last name' }, { id: 'company', label: 'Company' },
     { id: 'phone', label: 'Phone' }, { id: 'email', label: 'Email' }, { id: 'address', label: 'Address' },
     { id: 'tags', label: 'Tags' }, { id: 'notes', label: 'Notes' },
+    { id: 'tag', label: 'Tag' }, { id: 'source', label: 'Source', type: 'pick', get: Xchg.source, options: () => ['Mine', 'Imported', 'Read-only'] },
     { id: 'created_at', label: 'Added', type: 'date' }, { id: 'updated_at', label: 'Changed', type: 'date' }
   ],
   show: ['type', 'name', 'company', 'phone', 'email']

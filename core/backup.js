@@ -159,8 +159,8 @@ const SettingsFile = {
 const Sections = {
   list() { return [...Modules.active().filter(m => m.exportKind).map(m => ({ module: m.id, label: Modules.label(m), ...m.exportKind })), ...(App.exportKinds || [])]; },
   get(kind) { return this.list().find(k => k.kind === kind); },
-  async export(kind) { const k = this.get(kind); const { data, refs } = await k.pack(); const o = await JsonFile.make(kind, k.v || 1, { data, media: await packMedia(refs || []) }); JsonFile.save(o, k.ext || kind); toast(`${k.label} saved.`); },
-  async import(o) { const k = this.get(o.kind); if (!k) return toast('That section is switched off or not in this app.'); await unpackMedia(o.media); await k.import(o); Router.render(); }
+  async export(kind) { const k = this.get(kind); if (k.export) return k.export(); const { data, refs } = await k.pack(); const o = await JsonFile.make(kind, k.v || 1, { data, media: await packMedia(refs || []) }); JsonFile.save(o, k.ext || kind); toast(`${k.label} saved.`); },
+  async import(o) { const k = this.get(o.kind); if (!k) return toast('That section is switched off or not in this app.'); if (!k.export) await unpackMedia(o.media); await k.import(o); Router.render(); }
 };
 
 /* ---------- Open a file: shows what's inside without importing, then Import / Open ---------- */
