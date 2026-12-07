@@ -2,15 +2,17 @@
 /* Module: clients. People and companies the business works for; the picker every other module uses.
    Words come from the profile (customer / client / guest). Extra fields per business: P.fields.clients, kept in `extra`.
    Hooks it calls on others: 'client.history' (id) -> [{ title, html }] for the card's history. */
-const CLIENT_COLS = ['first_name', 'last_name', 'company', 'phone', 'email', 'address', 'notes', 'tags', 'photo_ref', 'extra'];
+const CLIENT_COLS = ['type', 'first_name', 'last_name', 'company', 'phone', 'email', 'address', 'notes', 'tags', 'photo_ref', 'extra'];
 const clientName = (r) => [r?.first_name, r?.last_name].filter(Boolean).join(' ').trim() || r?.company || 'No name';
+const clientTypes = () => WordList.get('client_types', P.kinds.client || []);
 const phoneDigits = (p) => String(p || '').replace(/\D/g, '').slice(-9);
 
 const CLIENT_LIST = {
   kind: 'clients', table: 'clients', get label() { return P.word('Clients'); },
   newRoute: 'client-edit/new', open: (r) => 'client/' + r.id,
-  row: (r) => ({ title: clientName(r), sub: [r.first_name || r.last_name ? r.company : '', r.phone, r.email].filter(Boolean).join(' · '), ref: r.photo_ref }),
-  search: ['first_name', 'last_name', 'company', 'phone', 'email', 'tags', 'notes'],
+  row: (r) => ({ title: clientName(r), sub: [r.type, r.first_name || r.last_name ? r.company : '', r.phone, r.email].filter(Boolean).join(' · '), ref: r.photo_ref }),
+  search: ['first_name', 'last_name', 'company', 'phone', 'email', 'tags', 'notes', 'type'],
+  facet: { col: 'type', label: 'Type', all: 'All types', values: clientTypes },
   sorts: [['az', 'A–Z', "lower(coalesce(nullif(first_name, ''), company, '')), lower(last_name)"], ['new', 'Newest', 'id DESC']],
   get empty() { return `No ${P.word('clients')} yet. Tap New to add one.`; },
   remove: (r, redraw) => clientRemove(r, redraw),
@@ -38,8 +40,12 @@ Modules.define({
        first_name TEXT NOT NULL DEFAULT '', last_name TEXT NOT NULL DEFAULT '', company TEXT,
        phone TEXT, email TEXT, address TEXT, notes TEXT, tags TEXT, photo_ref TEXT, extra TEXT,
        created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')));
-     CREATE INDEX idx_clients_name ON clients (last_name COLLATE NOCASE, first_name COLLATE NOCASE);`
+     CREATE INDEX idx_clients_name ON clients (last_name COLLATE NOCASE, first_name COLLATE NOCASE);`,
+    /* 2: customer type (Trade, Retail, School, Supplier by default; the list is editable in Settings). */
+    `ALTER TABLE clients ADD COLUMN type TEXT;`
   ],
+  settings: { group: 'Customers', keys: ['client_types'] },
+  settingsUi: { render: () => field('Types', WordList.render('client_types', P.kinds.client || [], 'Shown as a choice on each one and as a filter on the list.')), mount: (root) => WordList.mount(root, 'client_types', P.kinds.client || []) },
   tables: { clients: { key: ['uid'], refs: ['photo_ref'] } },
   get mergeNote() { return `${P.word('Clients')} and their photos`; },
   views: {
@@ -60,22 +66,23 @@ Modules.define({
     { route: 'clients', el: '#list-chips', title: 'Folders', text: 'Group them in folders and mark favourites. Tap a folder again to rename it.' }
   ],
   seed: async () => {
-    for (const [f, l, c, p, e, t] of [['Alex', 'Morgan', 'Morgan Signs', '+44 7700 900101', 'alex@example.com', 'trade, signs'],
-      ['Priya', 'Shah', '', '+44 7700 900102', 'priya@example.com', 'wedding'], ['', '', 'Northgate Makerspace', '+44 7700 900103', 'hello@example.com', 'trade']])
-      await Rec.insert('clients', { first_name: f, last_name: l, company: c || null, phone: p, email: e, tags: t });
+    for (const [ty, f, l, c, p, e, t] of [['Trade', 'Thabo', 'Nkosi', 'Nkosi Signs', '+27 82 000 0101', 'thabo@example.com', 'signage'],
+      ['Retail', 'Lerato', 'van Wyk', '', '+27 83 000 0102', 'lerato@example.com', 'wedding'], ['School', '', '', 'Hillcrest High', '+27 21 000 0103', 'office@example.com', 'prize-giving'],
+      ['Supplier', 'Pieter', 'Botha', 'Acrylic Supplies', '+27 11 000 0104', 'sales@example.com', 'acrylic, mdf']])
+      await Rec.insert('clients', { type: ty, first_name: f, last_name: l, company: c || null, phone: p, email: e, tags: t });
   }
 });
 
 /* ---------- Card ---------- */
 async function clientCard(id) {
   const r = await Rec.get('clients', id); if (!r) return `<div class="card">Not found. It may have been deleted.</div>`;
-  const wa = phoneDigits(r.phone) ? String(r.phone).replace(/[^\d]/g, '') : '';
+  const wa = waDigits(r.phone);
   const hist = (await Modules.hook('client.history', r.id)).flat().filter(Boolean);
   const extra = Fields.summary('clients', r.extra);
   return `<div class="page narrow"><div class="card c-card">
       <div class="c-head">${r.photo_ref ? `<img class="c-photo" data-ref="${esc(r.photo_ref)}" alt="">` : `<span class="c-photo li-ph">${esc(clientName(r).slice(0, 1).toUpperCase())}</span>`}
         <div><h2>${esc(clientName(r))}</h2>${r.company && (r.first_name || r.last_name) ? `<p class="muted">${esc(r.company)}</p>` : ''}
-        ${r.tags ? `<div class="tags">${r.tags.split(',').map(t => t.trim()).filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}</div></div>
+        ${r.type ? `<span class="tag type">${esc(r.type)}</span>` : ''}${r.tags ? `<div class="tags">${r.tags.split(',').map(t => t.trim()).filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}</div></div>
       <div class="c-acts">${r.phone ? `<a class="btn" href="tel:${esc(r.phone)}">Call</a><a class="btn" href="sms:${esc(r.phone)}">Text</a>${wa ? `<a class="btn" href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}` : ''}
         ${r.email ? `<a class="btn" href="mailto:${esc(r.email)}">Email</a>` : ''}</div>
       <dl class="c-info">${r.phone ? `<dt>Phone</dt><dd>${esc(r.phone)}</dd>` : ''}${r.email ? `<dt>Email</dt><dd>${esc(r.email)}</dd>` : ''}
@@ -98,7 +105,7 @@ async function clientForm(id) {
   return `<form class="page narrow" id="c-form" autocomplete="off">
     ${fsec('Name', `<div class="photo-pick" data-drop>${r.photo_ref ? `<img data-ref="${esc(r.photo_ref)}" alt="">` : '<span class="li-ph">+</span>'}<button type="button" class="btn small" id="c-photo">Photo</button>${r.photo_ref ? '<button type="button" class="btn small" id="c-photo-x">Remove</button>' : ''}</div>
       <div class="two">${field('First name', `<input class="in" name="first_name" value="${v('first_name')}">`)}${field('Last name', `<input class="in" name="last_name" value="${v('last_name')}">`)}</div>
-      ${field('Company', `<input class="in" name="company" value="${v('company')}">`)}`)}
+      <div class="two">${field('Company', `<input class="in" name="company" value="${v('company')}">`)}${field('Type', `<select class="in" name="type"><option value=""></option>${[...new Set([...clientTypes(), ...(r.type ? [r.type] : [])])].map(t => `<option ${t === r.type ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`)}</div>`)}
     ${fsec('Contact', `<div class="two">${field('Phone', `<input class="in" type="tel" name="phone" value="${v('phone')}">`)}${field('Email', `<input class="in" type="email" name="email" value="${v('email')}">`)}</div>
       ${field('Address', `<textarea class="in" rows="2" name="address">${v('address')}</textarea>`)}`)}
     ${Fields.list('clients').length ? fsec('More', Fields.render('clients', r.extra)) : ''}
@@ -117,7 +124,7 @@ function clientFormMount(id, el) {
   $('.photo-pick', form).addEventListener('drop', (e) => { e.preventDefault(); setPhoto(e.dataTransfer.files[0]); });
   $('#c-cancel', form).onclick = () => history.back();
   const save = async () => {
-    const fd = new FormData(form), o = {}; for (const k of ['first_name', 'last_name', 'company', 'phone', 'email', 'address', 'notes', 'tags']) o[k] = String(fd.get(k) || '').trim() || null;
+    const fd = new FormData(form), o = {}; for (const k of ['type', 'first_name', 'last_name', 'company', 'phone', 'email', 'address', 'notes', 'tags']) o[k] = String(fd.get(k) || '').trim() || null;
     o.first_name ||= ''; o.last_name ||= '';
     if (!o.first_name && !o.last_name && !o.company) { toast('Add a name or company.'); return $('[name=first_name]', form).focus(); }
     const old = id === 'new' ? null : await Rec.get('clients', id);
@@ -131,3 +138,17 @@ function clientFormMount(id, el) {
   form.addEventListener('submit', (e) => { e.preventDefault(); save(); });
   form.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } });
 }
+
+/* ---------- Table view ---------- */
+Table.add({
+  kind: 'clients', module: 'clients', title: () => P.word('Clients'), table: 'clients', open: (r) => 'client/' + r.id,
+  cols: [
+    { id: 'type', label: 'Type', type: 'pick', options: clientTypes },
+    { id: 'name', label: 'Name', get: clientName },
+    { id: 'first_name', label: 'First name' }, { id: 'last_name', label: 'Last name' }, { id: 'company', label: 'Company' },
+    { id: 'phone', label: 'Phone' }, { id: 'email', label: 'Email' }, { id: 'address', label: 'Address' },
+    { id: 'tags', label: 'Tags' }, { id: 'notes', label: 'Notes' },
+    { id: 'created_at', label: 'Added', type: 'date' }, { id: 'updated_at', label: 'Changed', type: 'date' }
+  ],
+  show: ['type', 'name', 'company', 'phone', 'email']
+});

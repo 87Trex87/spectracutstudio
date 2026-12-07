@@ -88,11 +88,13 @@ const Lib = {
            search: [columns], sorts: [[id, label, ORDER BY]], where?, menu?: [[id, label, fn(row)]], remove(row, redraw), exportOne?(row) } */
 const ListState = {};   /* per kind: { q, folder, sort } kept while the app is open */
 function listPage(cfg) {
-  const st = ListState[cfg.kind] ||= { q: '', folder: '', sort: cfg.sorts?.[0]?.[0] || '' };
+  const st = ListState[cfg.kind] ||= { q: '', folder: '', facet: '', sort: cfg.sorts?.[0]?.[0] || '' };
   return {
     render: () => `<div class="page"><div class="list-bar">
         <input class="in list-q" type="search" placeholder="Search" value="${esc(st.q)}" aria-label="Search">
+        ${cfg.facet ? `<select class="in list-facet" aria-label="${esc(cfg.facet.label)}"><option value="">${esc(cfg.facet.all || 'All')}</option>${cfg.facet.values().map(v => `<option ${v === st.facet ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>` : ''}
         ${cfg.sorts?.length > 1 ? seg('list-sort', cfg.sorts.map(s => [s[0], s[1]]), st.sort) : ''}
+        ${Table.kinds[cfg.kind] ? `<button class="tb-btn list-table" data-tip="Table: pick columns and filters, export CSV, print or save as PDF">${ICON.table}</button>` : ''}
         ${cfg.newRoute ? `<button class="btn primary list-new">${ICON.plus}<span>New</span></button>` : ''}</div>
       <div class="chips" id="list-chips"></div><div class="list" id="list-items"></div></div>`,
     async mount(_, el) {
@@ -105,6 +107,7 @@ function listPage(cfg) {
         const q = st.q.trim().toLowerCase();
         if (q) rows = rows.filter(r => cfg.search.some(c => String(r[c] ?? '').toLowerCase().includes(q)) || Fields.summary(cfg.kind, r.extra).toLowerCase().includes(q));
         if (st.folder === '*') rows = rows.filter(r => L.fav[r.uid]); else if (st.folder) rows = rows.filter(r => L.in[r.uid] === st.folder);
+        if (cfg.facet && st.facet) rows = rows.filter(r => (r[cfg.facet.col] || '') === st.facet);
         const box = $('#list-items', el);
         box.innerHTML = rows.length ? rows.map(r => { const v = cfg.row(r);
           return `<div class="li" data-id="${r.id}"><button class="li-open">${v.ref ? `<img data-ref="${esc(v.ref)}" alt="">` : `<span class="li-ph">${esc((v.title || '?').trim().slice(0, 1).toUpperCase())}</span>`}
@@ -119,6 +122,8 @@ function listPage(cfg) {
       $('.list-q', el).oninput = (e) => { st.q = e.target.value; clearTimeout(draw._t); draw._t = setTimeout(draw, 150); };
       el.addEventListener('seg', (e) => { st.sort = e.detail; draw(); });
       $('.list-new', el)?.addEventListener('click', () => Router.go(cfg.newRoute));
+      $('.list-facet', el)?.addEventListener('change', (e) => { st.facet = e.target.value; draw(); });
+      $('.list-table', el)?.addEventListener('click', () => Router.go('table/' + cfg.kind));
       el.addEventListener('click', async (e) => {
         const chip = e.target.closest('[data-folder]');
         if (chip) { const f = chip.dataset.folder;
@@ -194,3 +199,16 @@ async function importRecords({ table, rows, match, label, title, cols }) {
   toast(`${added} added, ${updated} updated.`);
   return { added, updated };
 }
+
+/* ---------- An editable list of words kept in one setting (customer types, payment types...) ----------
+   Stored as a JSON array; an unset setting gives the defaults. */
+const WordList = {
+  get(key, defaults) { const v = Settings.get(key); if (!v) return [...(defaults || [])]; try { const a = JSON.parse(v); return Array.isArray(a) ? a : [...defaults]; } catch { return [...(defaults || [])]; } },
+  render(key, defaults, hint) { return `<div class="wl" data-wl="${key}"><div class="chips wl-chips">${this.get(key, defaults).map(w => `<span class="chip">${esc(w)} <button type="button" class="wl-x" data-w="${esc(w)}" aria-label="Remove">×</button></span>`).join('')}</div>
+    <div class="row"><input class="in wl-in" placeholder="Add another"><button type="button" class="btn small wl-add">Add</button></div>${hint ? `<p class="muted tiny">${esc(hint)}</p>` : ''}</div>`; },
+  mount(root, key, defaults) { const box = $(`[data-wl="${key}"]`, root); if (!box) return;
+    const redraw = () => { const t = document.createElement('div'); t.innerHTML = this.render(key, defaults); box.replaceWith(t.firstElementChild); this.mount(root, key, defaults); };
+    $('.wl-add', box).onclick = async () => { const v = $('.wl-in', box).value.trim(); if (!v) return; const a = this.get(key, defaults); if (!a.includes(v)) a.push(v); await Settings.set(key, JSON.stringify(a)); redraw(); };
+    $('.wl-in', box).onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('.wl-add', box).click(); } };
+    box.onclick = async (e) => { const x = e.target.closest('.wl-x'); if (!x) return; await Settings.set(key, JSON.stringify(this.get(key, defaults).filter(w => w !== x.dataset.w))); redraw(); }; }
+};

@@ -6,7 +6,7 @@ Profile.set({
     client: 'customer', clients: 'customers', booking: 'job', bookings: 'jobs', piece: 'cut', pieces: 'cuts',
     portfolio: 'gallery', product: 'material', products: 'materials', resource: 'machine', resources: 'machines'
   },
-  units: { length: 'mm', money: 'GBP', vat: 0.2 },
+  units: { length: 'mm', money: 'ZAR', vat: 0.15, country: 'ZA' },
   modes: [
     { id: 'shop', label: 'Laser shop', note: 'Everything: customers, jobs, till, gallery, design and build lists.' },
     { id: 'design', label: 'Design only', note: 'Design, parts and materials. No till, jobs or customers.', off: ['till', 'bookings', 'clients', 'quotes', 'stats', 'portfolio'] }
@@ -21,6 +21,7 @@ Profile.set({
   },
   fields: {},
   kinds: {
+    client: ['Trade', 'Retail', 'School', 'Supplier'],
     booking: ['Cut job', 'Engrave job', 'Collection', 'Consultation'],
     product: ['Sheet', 'Finished item', 'Hardware', 'Service']
   },

@@ -6,6 +6,7 @@ const ICON = {
   settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   file: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1"/><path d="M3 7v11a2 2 0 0 0 2 2h13l3-9H7l-3 9"/></svg>',
+  table: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>',
   dots: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>'
 };
 
@@ -118,10 +119,12 @@ CORE_VIEWS.settings = {
       ${fsec('Business', `${field('Name', `<input class="in" data-set="biz_name" value="${S('biz_name')}">`)}
         <div class="two">${field('Phone', `<input class="in" type="tel" data-set="biz_phone" value="${S('biz_phone')}">`)}${field('Email', `<input class="in" type="email" data-set="biz_email" value="${S('biz_email')}">`)}</div>
         ${field('Address', `<textarea class="in" rows="2" data-set="biz_address">${S('biz_address')}</textarea>`)}`, { id: 'set-biz' })}
-      ${fsec('Units and money', `<div class="two">${field('VAT rate %', `<input class="in" inputmode="decimal" data-set="vat_rate" value="${S('vat_rate', String((P.units.vat ?? 0) * 100))}">`)}
-        ${field('Currency', `<input class="in" data-set="currency" value="${S('currency', P.units.money || '')}">`)}</div>
+      ${fsec('Country and money', `${field('Country', `<select class="in" id="set-country">${COUNTRIES.map(c => `<option value="${c.id}" ${c.id === Region.country().id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`, 'Picking a country sets its dialling code, currency and VAT. You can still change each below.')}
+        <div class="two">${field('Dialling code', `<input class="in" inputmode="numeric" data-set="country_code" value="${S('country_code')}">`, 'Added to phone numbers that start with 0.')}${field('VAT rate %', `<input class="in" inputmode="decimal" data-set="vat_rate" value="${S('vat_rate')}">`)}</div>
+        <div class="two">${field('Currency', `<input class="in" data-set="currency" value="${S('currency')}">`)}${field('Money sign', `<input class="in" data-set="currency_symbol" value="${S('currency_symbol')}">`)}</div>
         ${P.units.length === 'mm' ? toggle('set-inch', 'Show inches as well as mm', Settings.get('units_inch') === '1', 'Measurements are kept in mm; this only adds inches on screen.') : ''}`, { id: 'set-units' })}
       ${fsec('Modules', `<p class="muted tiny">Switched-off sections are hidden. Their data is kept.</p>${mods.map(m => toggle('mod-' + m.id, Modules.label(m), Modules.on(m.id), Modules.about(m))).join('')}`, { id: 'set-modules', hint: 'Turn whole sections of the app on or off for this workspace.' })}
+      ${Modules.active().filter(m => m.settingsUi).map(m => fsec(Modules.label(m), m.settingsUi.render(), { id: 'set-m-' + m.id, fold: true })).join('')}
       ${fsec('Backup', `<p class="muted tiny">${lastBk ? 'Last backup ' + esc(fmtDate(lastBk)) : 'No backup saved yet.'}</p>
         <div class="col"><button class="btn primary" id="bk-save">Save a backup file</button>
         <button class="btn" id="bk-open">Open a backup (merge, replace or new)…</button>
@@ -136,8 +139,10 @@ CORE_VIEWS.settings = {
   async mount(_, el) {
     el.addEventListener('change', async (e) => { const i = e.target;
       if (i.dataset.set) { await Settings.set(i.dataset.set, i.value.trim()); if (i.dataset.set === 'biz_name') UI.wsBadge(); toast('Saved.', 1200); }
+      if (i.id === 'set-country') { await Region.apply(i.value); toast(`Set to ${Region.country().name}.`, 1600); return Router.render(); }
       if (i.id === 'set-inch') await Settings.set('units_inch', i.checked ? '1' : '0');
       if (i.id?.startsWith('mod-')) { await Modules.set(i.id.slice(4), i.checked); toast(i.checked ? 'Switched on.' : 'Switched off. Data kept.', 1600); } });
+    for (const m of Modules.active()) if (m.settingsUi?.mount) m.settingsUi.mount($('#set-m-' + m.id, el));
     $('#bk-save', el).onclick = () => Backup.save();
     $('#bk-open', el).onclick = async () => { const f = await pickFile(`.${P.app.ext},.sqlite,.db`); if (f) Files.open(f); };
     $('#sx-save', el).onclick = () => SettingsFile.save();

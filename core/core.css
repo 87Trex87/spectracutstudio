@@ -169,3 +169,16 @@ details.sub > summary { cursor: pointer; padding: 8px 0; color: var(--ink2); }
 .pre { white-space: pre-line; }
 .c-hist { margin-top: 12px; }
 .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } .tag { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--bg3); border: 1px solid var(--line); }
+/* Table view */
+.wide-page { max-width: none; }
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg2); }
+.tbl { border-collapse: collapse; width: 100%; font-size: 14px; }
+.tbl th, .tbl td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.tbl th { position: sticky; top: 0; background: var(--bg3); font-weight: 600; cursor: pointer; user-select: none; font-size: 13px; }
+.tbl td.n, .tbl th.n { text-align: right; }
+.tbl tbody tr { cursor: pointer; } .tbl tbody tr:hover { background: var(--bg3); }
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.wl-x { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 0 0 4px; font-size: 15px; line-height: 1; }
+.wl .row { margin-top: 4px; } .wl-chips { flex-wrap: wrap; }
+.tag.type { border-color: var(--accent); color: var(--accent); }
+.list-facet { width: auto; }

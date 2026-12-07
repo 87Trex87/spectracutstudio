@@ -337,6 +337,7 @@ const Boot = {
       if (w.fresh) { delete w.fresh; await WS.save(); }
       await migrate();
       await Settings.load();
+      await Region.ensure();
       if (opts.mode || !Settings.get('ws_mode')) await Modules.applyMode(opts.mode || w.mode);
       if (!Settings.get('biz_name') && !w.practice) await Settings.set('biz_name', w.name);
       await wsUid();

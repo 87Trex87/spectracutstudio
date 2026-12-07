@@ -37,7 +37,8 @@ estimate feeding the quote, Blueprint (FORMA's assembly step cards, camera, thum
 (stand-alone viewer), trace (from FORMAtrace), the 3D assembled view.
 
 ## Units and words
-Millimetres everywhere (inch display optional in settings). Money GBP, VAT 20% default. Words from
+Millimetres everywhere (inch display optional in settings). Country defaults to South Africa: money ZAR (R), VAT 15%, phones +27; Settings › Country switches
+to another country's standards. Words from
 `app/profile.js`: customer, job, cut, gallery, material, machine.
 
 ## Rules
