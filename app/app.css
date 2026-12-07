@@ -1,0 +1,6 @@
+/* SpectraCutStudio look: brand tokens only; layout and components come from core/core.css. */
+:root {
+  --accent: #ff7a1a; --accent2: #e3630a; --accent-ink: #160a02;
+  --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+}
+:root { --app-build: 1; }

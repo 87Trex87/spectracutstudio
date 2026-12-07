@@ -1,0 +1,152 @@
+'use strict';
+/* Spectra start screen (choose or make a workspace), workspace switcher, Home and Settings pages. */
+
+const ICON = {
+  home: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+  settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  file: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1"/><path d="M3 7v11a2 2 0 0 0 2 2h13l3-9H7l-3 9"/></svg>',
+  dots: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>'
+};
+
+const Start = {
+  el: null,
+  hide() { this.el?.remove(); this.el = null; document.body.classList.remove('on-start'); },
+  show(err) {
+    this.hide(); document.body.classList.add('on-start');
+    const o = document.createElement('div'); o.id = 'start'; this.el = o; document.body.appendChild(o);
+    const list = WS.own().sort((a, b) => (b.opened || b.created || '').localeCompare(a.opened || a.created || ''));
+    const modeName = (id) => P.mode(id)?.label || '';
+    o.innerHTML = `<div class="start-in">
+      <div class="start-brand"><img src="icon.svg" alt=""><div><h1>${esc(P.app.name)}</h1><p class="muted">${esc(P.app.tagline || '')}</p></div></div>
+      ${err ? `<p class="warn">${esc(err)}</p>` : ''}
+      <div class="start-acts">
+        <button class="btn primary big" id="st-new">${ICON.plus}<span>New workspace</span></button>
+        <button class="btn big" id="st-file">${ICON.file}<span>Open a backup</span></button>
+        <button class="btn big" id="st-tour">${ICON.home}<span>Take the tour</span></button>
+      </div>
+      <h3 class="start-h">Your workspaces</h3>
+      <div class="ws-list">${list.length ? list.map(w => `<div class="ws-row" data-id="${w.id}">
+          <button class="ws-open" data-act="open"><b>${esc(w.name)}</b><small class="muted">${esc(modeName(w.mode))}${w.opened ? ' · opened ' + esc(fmtDate(w.opened)) : ''}</small></button>
+          <button class="tb-btn" data-act="more" aria-label="More" data-tip="Rename, copy, back up or delete">${ICON.dots}</button></div>`).join('')
+        : '<p class="muted">None yet. Make one to get started.</p>'}</div>
+      <label class="toggle"><span>Open the last one automatically</span><input type="checkbox" id="st-auto" ${WS.auto ? 'checked' : ''}><i></i></label>
+      <p class="muted tiny">Build ${App.build} · your data stays on this device</p></div>`;
+    $('#st-new', o).onclick = () => this.newDlg();
+    $('#st-file', o).onclick = async () => { const f = await pickFile(`.${P.app.ext},.sqlite,.db`); if (!f) return;
+      try { if (!await Backup.isBackup(f)) return toast('That file is not a workspace backup.');
+        const B = await Backup.parse(f), name = await askText('Name for the restored workspace', B.man.name || 'Restored'); if (name === null) return;
+        const w = await Backup.openAsNew(f, name.trim() || 'Restored'); Boot.start(w); } catch (e) { toast(e.message, 5000); } };
+    $('#st-tour', o).onclick = () => Practice.start();
+    $('#st-auto', o).onchange = async (e) => { WS.auto = e.target.checked; await WS.save(); };
+    o.addEventListener('click', (e) => { const row = e.target.closest('.ws-row'); const act = e.target.closest('[data-act]')?.dataset.act; if (!row || !act) return;
+      const w = WS.get(row.dataset.id); if (act === 'open') Boot.start(w); else this.wsMenu(w, () => this.show()); });
+  },
+  /* New workspace: a name and a mode (a preset of which modules are on). */
+  newDlg() {
+    const modes = P.modes.map(m => [m.id, m.label]);
+    const d = dialog(`<h2>New workspace</h2>${field('Name', '<input class="in" id="nw-name" placeholder="My shop">')}
+      ${modes.length > 1 ? field('Type', seg('nw-mode', modes, modes[0][0])) + `<p class="muted tiny" id="nw-note">${esc(P.modes[0].note || '')}</p>` : ''}
+      <div class="row end"><button class="btn" data-a="0">Cancel</button><button class="btn primary" data-a="1">Create</button></div>`);
+    setTimeout(() => $('#nw-name', d.el).focus(), 30);
+    d.el.addEventListener('seg', (e) => { const n = $('#nw-note', d.el); if (n) n.textContent = P.mode(e.detail)?.note || ''; });
+    const go = async () => { const name = $('#nw-name', d.el).value.trim(); if (!name) return $('#nw-name', d.el).focus(); const mode = segVal(d.el, 'nw-mode') || P.modes[0]?.id;
+      d.close(); const w = await WS.create(name, mode); if (Boot.booted) WS.switchTo(w.id); else Boot.start(w, { mode }); };
+    d.el.addEventListener('click', (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === '0') d.close(); if (a === '1') go(); });
+    d.el.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  },
+  wsMenu(w, redraw) {
+    const cur = w === WS.cur;
+    const d = dialog(`<h2>${esc(w.name)}</h2><div class="col">
+      <button class="btn" data-a="ren">Rename</button><button class="btn" data-a="dup">Make a copy</button><button class="btn" data-a="bak">Save a backup file</button>
+      ${cur ? '' : '<button class="btn danger-o" data-a="del">Delete…</button>'}<button class="btn" data-a="x">Close</button></div>`);
+    d.el.addEventListener('click', async (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; d.close();
+      try {
+        if (a === 'ren') { const n = await askText('New name', w.name); if (n?.trim()) { await WS.rename(w, n.trim()); if (cur) { UI.wsBadge(); await Settings.set('biz_name', Settings.get('biz_name') || n.trim()); } } }
+        if (a === 'dup') { const n = await askText('Name for the copy', w.name + ' copy'); if (n?.trim()) { await WS.duplicate(w, n.trim()); toast('Copy made.'); } }
+        if (a === 'bak') await Backup.save(w);
+        if (a === 'del') { if (!await ask(`Delete "${w.name}"?\n\nIts records and files on this device are deleted for good. Save a backup first if you may want it back.`)) return;
+          await WS.remove(w); toast('Deleted.'); }
+      } catch (err) { toast(err.message, 5000); }
+      redraw?.(); });
+  },
+  /* The workspace badge: switch, make a new one, or go to the start screen. */
+  switcher() {
+    const others = WS.own().filter(w => w !== WS.cur);
+    const d = dialog(`<h2>Workspaces</h2><div class="col">
+      ${others.map(w => `<button class="btn" data-id="${w.id}">${esc(w.name)}</button>`).join('') || '<p class="muted">No other workspaces.</p>'}
+      <button class="btn primary" data-a="new">${ICON.plus} New workspace</button><button class="btn" data-a="start">Start screen</button><button class="btn" data-a="x">Close</button></div>`);
+    d.el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; d.close();
+      if (b.dataset.id) WS.switchTo(b.dataset.id); if (b.dataset.a === 'new') this.newDlg(); if (b.dataset.a === 'start') WS.toStart(); });
+  }
+};
+
+/* ---------- Home: tiles from switched-on modules, grouped in the profile's order, plus What's new ---------- */
+CORE_VIEWS.home = {
+  title: 'Home', nav: true, navOrder: 0, icon: ICON.home, tip: 'Home',
+  render() {
+    const tiles = Modules.active().flatMap(m => (m.home || []).map(h => ({ ...h, m })));
+    const V = Router.views(), groups = [...(P.home || [])]; for (const t of tiles) if (!groups.includes(t.group || 'More')) groups.push(t.group || 'More');
+    const news = News.note();
+    return `${news}<div class="home">${groups.map(g => { const ts = tiles.filter(t => (t.group || 'More') === g && V[t.route]); if (!ts.length) return '';
+      return `<h3 class="home-g">${esc(g)}</h3><div class="tiles">${ts.map(t => `<button class="tile" data-go="${t.route}">${t.m.icon || ''}<span>${esc(t.label || Router.title(V[t.route]))}</span></button>`).join('')}</div>`; }).join('')
+      || '<div class="card"><p class="muted">Everything is switched off. Turn sections on in Settings › Modules.</p></div>'}</div>`;
+  },
+  mount(_, el) { el.addEventListener('click', (e) => { const t = e.target.closest('[data-go]'); if (t) Router.go(t.dataset.go); }); News.mount(el); }
+};
+
+/* Page of a module that isn't built yet. */
+function modulePlaceholder(id) { const m = Modules.get(id);
+  return `<div class="page narrow"><div class="card center"><div class="ph-icon">${m.icon}</div><h2>${esc(Modules.label(m))}</h2><p class="muted">${esc(Modules.about(m))}</p><p class="muted tiny">This section is being built.</p></div></div>`; }
+
+/* ---------- What's new: one note on Home until it's closed; entries come from app/news.js ---------- */
+const News = {
+  note() { const n = (App.news || [])[0]; if (!n || Settings.get('news_seen') === String(n.build)) return '';
+    return `<div class="card news" id="news"><div class="row"><b>What's new · build ${n.build}</b><button class="tb-btn" id="news-x" aria-label="Close" data-tip="Hide until the next update">×</button></div>
+      <ul>${n.added.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>`; },
+  mount(el) { const x = $('#news-x', el); if (x) x.onclick = async () => { await Settings.set('news_seen', String(App.news[0].build)); $('#news', el).remove(); }; }
+};
+
+/* ---------- Settings ---------- */
+CORE_VIEWS.settings = {
+  title: 'Settings', nav: true, navOrder: 99, icon: ICON.settings, tip: 'Settings, modules and backups',
+  render() {
+    const S = (k, d) => esc(Settings.get(k, d));
+    const mods = Modules.list();
+    const lastBk = Settings.get('last_backup');
+    return `<div class="page narrow">
+      ${fsec('Business', `${field('Name', `<input class="in" data-set="biz_name" value="${S('biz_name')}">`)}
+        <div class="two">${field('Phone', `<input class="in" type="tel" data-set="biz_phone" value="${S('biz_phone')}">`)}${field('Email', `<input class="in" type="email" data-set="biz_email" value="${S('biz_email')}">`)}</div>
+        ${field('Address', `<textarea class="in" rows="2" data-set="biz_address">${S('biz_address')}</textarea>`)}`, { id: 'set-biz' })}
+      ${fsec('Units and money', `<div class="two">${field('VAT rate %', `<input class="in" inputmode="decimal" data-set="vat_rate" value="${S('vat_rate', String((P.units.vat ?? 0) * 100))}">`)}
+        ${field('Currency', `<input class="in" data-set="currency" value="${S('currency', P.units.money || '')}">`)}</div>
+        ${P.units.length === 'mm' ? toggle('set-inch', 'Show inches as well as mm', Settings.get('units_inch') === '1', 'Measurements are kept in mm; this only adds inches on screen.') : ''}`, { id: 'set-units' })}
+      ${fsec('Modules', `<p class="muted tiny">Switched-off sections are hidden. Their data is kept.</p>${mods.map(m => toggle('mod-' + m.id, Modules.label(m), Modules.on(m.id), Modules.about(m))).join('')}`, { id: 'set-modules', hint: 'Turn whole sections of the app on or off for this workspace.' })}
+      ${fsec('Backup', `<p class="muted tiny">${lastBk ? 'Last backup ' + esc(fmtDate(lastBk)) : 'No backup saved yet.'}</p>
+        <div class="col"><button class="btn primary" id="bk-save">Save a backup file</button>
+        <button class="btn" id="bk-open">Open a backup (merge, replace or new)…</button>
+        <div class="two"><button class="btn" id="sx-save">Save settings…</button><button class="btn" id="sx-load">Load settings…</button></div>
+        ${Sections.list().length ? `<details class="sub"><summary>Export a section</summary><div class="col">${Sections.list().map(k => `<button class="btn" data-sx="${k.kind}">${esc(k.label)}</button>`).join('')}</div></details>` : ''}
+        </div>`, { id: 'set-backup', hint: 'A backup is one file with everything in this workspace, photos too. Keep it somewhere safe.' })}
+      ${fsec('Workspaces', `<div class="col"><button class="btn" id="ws-sw">Switch or make a workspace</button><button class="btn" id="ws-menu">Rename, copy or back up "${esc(WS.cur.name)}"</button>
+        <button class="btn" id="ws-tour">Take the tour</button></div>`, { id: 'set-ws' })}
+      ${fsec('Storage', `<p class="muted tiny" id="st-info">Checking…</p><button class="btn" id="st-sweep">Tidy unused files</button>`, { fold: true, id: 'set-storage' })}
+      <p class="muted tiny center">${esc(P.app.name)} · build ${App.build}</p></div>`;
+  },
+  async mount(_, el) {
+    el.addEventListener('change', async (e) => { const i = e.target;
+      if (i.dataset.set) { await Settings.set(i.dataset.set, i.value.trim()); if (i.dataset.set === 'biz_name') UI.wsBadge(); toast('Saved.', 1200); }
+      if (i.id === 'set-inch') await Settings.set('units_inch', i.checked ? '1' : '0');
+      if (i.id?.startsWith('mod-')) { await Modules.set(i.id.slice(4), i.checked); toast(i.checked ? 'Switched on.' : 'Switched off. Data kept.', 1600); } });
+    $('#bk-save', el).onclick = () => Backup.save();
+    $('#bk-open', el).onclick = async () => { const f = await pickFile(`.${P.app.ext},.sqlite,.db`); if (f) Files.open(f); };
+    $('#sx-save', el).onclick = () => SettingsFile.save();
+    $('#sx-load', el).onclick = async () => { const f = await pickFile(`.${P.app.ext}settings`); if (!f) return; const o = await JsonFile.read(f); if (o?.kind === 'settings') SettingsFile.load(o); else toast('That is not a settings file.'); };
+    el.addEventListener('click', (e) => { const b = e.target.closest('[data-sx]'); if (b) Sections.export(b.dataset.sx); });
+    $('#ws-sw', el).onclick = () => Start.switcher();
+    $('#ws-menu', el).onclick = () => Start.wsMenu(WS.cur, () => Router.render());
+    $('#ws-tour', el).onclick = () => Tour.full();
+    $('#st-sweep', el).onclick = async () => { const r = await Media.sweep(); toast(r.n ? `Removed ${r.n} files (${fmtBytes(r.bytes)}).` : 'Nothing to tidy.'); };
+    try { const est = await navigator.storage.estimate(); $('#st-info', el).textContent = `Using ${fmtBytes(est.usage || 0)} of about ${fmtBytes(est.quota || 0)} on this device.`; } catch { $('#st-info', el).textContent = ''; }
+  }
+};
