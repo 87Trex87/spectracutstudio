@@ -13,6 +13,7 @@ const DZ_TOOLS = [['select', 'Select and move', '<path d="M5 3l14 8-6 2-3 6z"/>'
   ['node', 'Node: move anchors and handles (A)', '<path d="M4 18C8 6 16 18 20 6"/><rect x="2.5" y="16.5" width="3" height="3"/><rect x="18.5" y="4.5" width="3" height="3"/>'],
   ['pencil', 'Pencil: draw freehand; hold still at the end to snap to a shape (N)', '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M3 21c3-2 5 0 8-2"/>'],
   ['corner', 'Corners: round, chamfer or notch picked corners (C)', '<path d="M4 20V10a6 6 0 0 1 6-6h10"/><circle cx="4" cy="20" r="1.5"/>'],
+  ['joint', 'Joints: tap an edge for a tab or socket, or the panel for a slot (J)', '<path d="M3 15h6v-4h6v4h6"/><path d="M3 19h18"/>'],
   ['measure', 'Measure a distance (M)', '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>']];
 const DZ_FONTS = ['Inter', 'Arial', 'Georgia', 'Times New Roman', 'Courier New', 'Impact', 'Comic Sans MS', 'Brush Script MT'];
 const DZ_HAIR = 0.1;   /* mm: export stroke width */

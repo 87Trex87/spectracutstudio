@@ -102,9 +102,10 @@ async function dzClean(S, L) {
       if (s.z && p.length > 2) { const a = p[0], z = p.at(-1); if (Math.hypot(a[0] - z[0], a[1] - z[1]) < min) { p.pop(); nodes++; } }
       const box = dzSubsBox([{ z: s.z, p }]); if (p.length < 2 || Math.max(box.w, box.h) < min) { bits++; continue; } subs.push({ z: s.z, p }); }
     if (!subs.length) { S.doc.objs.splice(S.doc.objs.indexOf(o), 1); bits++; } else dzSetSubs(o, subs); }
-  if (!nodes && !bits && !dupes) { S.undo.pop(); return toast('Nothing needed cleaning.'); }
+  const lines = dzMergeLines(S, L.filter(o => S.doc.objs.includes(o)));
+  if (!nodes && !bits && !dupes && !lines) { S.undo.pop(); return toast('Nothing needed cleaning.'); }
   S.sel = S.sel.filter(id => S.doc.objs.some(o => o.id === id)); dzChanged(S);
-  toast([nodes && `${nodes} tiny segment${nodes === 1 ? '' : 's'}`, bits && `${bits} leftover bit${bits === 1 ? '' : 's'}`, dupes && `${dupes} stacked cop${dupes === 1 ? 'y' : 'ies'}`].filter(Boolean).join(', ') + ' removed.', 3500);
+  toast([nodes && `${nodes} tiny segment${nodes === 1 ? '' : 's'}`, bits && `${bits} leftover bit${bits === 1 ? '' : 's'}`, dupes && `${dupes} stacked cop${dupes === 1 ? 'y' : 'ies'}`, lines && `${lines} overlapping line${lines === 1 ? '' : 's'}`].filter(Boolean).join(', ') + ' removed.', 3500);
 }
 /* Check: islands inside holes drop out when cut (like the middle of an O); places narrower than the minimum may snap or burn. */
 async function dzCheck(S, L) {
@@ -126,6 +127,6 @@ async function dzCheck(S, L) {
   toast(msg.length ? msg.join(', ') + '. Marked in red.' : 'All clear: nothing drops out and nothing is too thin.', 4000);
 }
 function dzPartAct(S, a) {
-  const L = dzObjs(S); if (!L.length) return; if (typeof ClipperLib === 'undefined' && ['p-kerf', 'p-check'].includes(a)) return toast('The shape tools didn\'t load. Reload the app.');
-  return ({ 'p-kerf': dzKerf, 'p-repeat': dzRepeat, 'p-nest': dzNest, 'p-flex': dzFlex, 'p-fingers': dzFingers, 'p-labels': dzLabels, 'p-clean': dzClean, 'p-check': dzCheck })[a]?.(S, L);
+  const L = dzObjs(S); if (!L.length) return; if (typeof ClipperLib === 'undefined' && ['p-kerf', 'p-check', 'p-split'].includes(a)) return toast('The shape tools didn\'t load. Reload the app.');
+  return ({ 'p-kerf': dzKerf, 'p-repeat': dzRepeat, 'p-nest': dzNest, 'p-flex': dzFlex, 'p-fingers': dzFingers, 'p-labels': dzLabels, 'p-clean': dzClean, 'p-check': dzCheck, 'p-split': dzSplit })[a]?.(S, L);
 }

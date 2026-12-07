@@ -1,6 +1,13 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 11, when: '2026-12-07', added: [
+    'Joint tool (J): tap the edge of a shape for a tab or a socket, or tap anywhere for a slot across or up and down. Set the width and material thickness in the panel.',
+    'Kerf test: a comb of slots, each narrower by your kerf steps and numbered, with a tab to try in each.',
+    'Waffle grid: slotted strips that lock together, from the width, depth, height and number of cells.',
+    'Split: select a shape and a straight line across it to cut it in two, straight or with a dovetail or jigsaw key.',
+    'Clean now also merges straight lines lying on top of each other, so nothing is cut twice.'
+  ], test: 'Draw a rectangle, pick the Joint tool and tap its top edge for a tab.' },
   { build: 10, when: '2026-12-07', added: [
     'Design Studio part tools, in the panel under Parts when something is selected.',
     'Kerf grows outlines by half the beam width and shrinks holes, so parts come out the size you drew.',

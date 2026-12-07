@@ -223,22 +223,25 @@ function dzPanel(S) {
     <div class="dz-acts"><span class="muted tiny">Parts</span><button class="btn small" data-a="p-kerf" data-tip="Grow outlines by half the kerf">Kerf</button><button class="btn small" data-a="p-repeat" data-tip="Copies in a row or grid">Repeat</button>
       <button class="btn small" data-a="p-nest" data-tip="Pack the parts close together on the sheet">Pack</button><button class="btn small" data-a="p-flex" data-tip="Living hinge cuts over the selected box">Flex</button>
       <button class="btn small" data-a="p-fingers" data-tip="Finger joint along a straight line">Fingers</button><button class="btn small" data-a="p-labels" data-tip="Number the parts in reading order">Labels</button>
-      <button class="btn small" data-a="p-clean" data-tip="Remove tiny segments and stacked copies">Clean</button><button class="btn small" data-a="p-check" data-tip="Find pieces that drop out and places too thin">Check</button></div>`;
+      <button class="btn small" data-a="p-clean" data-tip="Remove tiny segments and stacked copies">Clean</button><button class="btn small" data-a="p-check" data-tip="Find pieces that drop out and places too thin">Check</button>
+      ${L.length > 1 ? '<button class="btn small" data-a="p-split" data-tip="Cut the shape in two along the line selected with it">Split</button>' : ''}</div>`;
   const m = S.meas, measBar = S.tool === 'measure' ? `<div class="dz-acts dz-measbar"><span class="muted tiny">Measure</span><b>${m ? r2(Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y)) + ' mm' : 'Drag across the sheet'}</b>
       ${m && L.length ? '<button class="btn small" data-a="measfit" data-tip="Scale the selection so this distance becomes a length you type">Scale to…</button>' : ''}</div>` : '';
+  const J = dzJoint(S), jointBar = S.tool === 'joint' ? `<div class="dz-acts"><span class="muted tiny">Joint</span><select class="in sm" id="jt-type">${[['tab', 'Tab on an edge'], ['socket', 'Socket in an edge'], ['slot', 'Slot across'], ['slotv', 'Slot up and down']].map(([k, l]) => `<option value="${k}" ${k === J.type ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <div class="unit-in sm" data-tip="Width along the edge"><input class="in" inputmode="decimal" id="jt-w" value="${J.w}"><span>mm</span></div><div class="unit-in sm" data-tip="Material thickness"><input class="in" inputmode="decimal" id="jt-t" value="${J.t}"><span>mm</span></div></div>` : '';
   const cornerBar = S.tool === 'corner' ? `<div class="dz-acts"><span class="muted tiny">Corners</span><select class="in sm" id="dz-ctype">${[['round', 'Round'], ['chamfer', 'Chamfer'], ['notch', 'Notch']].map(([k, l]) => `<option value="${k}" ${k === (S.ctype || 'round') ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <div class="unit-in sm"><input class="in" inputmode="decimal" id="dz-crad" value="${S.crad ?? 3}"><span>mm</span></div>
       <button class="btn small" data-a="cpall" data-tip="Pick every corner">All</button><button class="btn small primary" data-a="capply">Apply${S.cpick?.size ? ' to ' + S.cpick.size : ''}</button></div>` : '';
   if (!L.length) { p.innerHTML = `<div class="dz-pg"><label class="wide"><span>Name</span><input class="in" data-s="name" value="${esc(S.rec.name)}"></label>
       ${n('sheet_w', S.rec.sheet_w, 'Sheet width').replace('data-p', 'data-s')}${n('sheet_h', S.rec.sheet_h, 'Sheet height').replace('data-p', 'data-s')}
       ${Modules.on('machines') ? `<label class="wide"><span>Machine</span><select class="in" data-s="machine_id" id="dz-mach"><option value="">None</option></select></label>` : ''}</div>
-      ${measBar}<div class="dz-acts"><button class="btn small" data-a="board" data-tip="Grid, snapping and symmetry">Grid and snapping…</button>
+      ${measBar}${jointBar}<div class="dz-acts"><button class="btn small" data-a="kerftest" data-tip="A comb of slots to find your kerf">Kerf test</button><button class="btn small" data-a="waffle" data-tip="Slotted strips for a lattice">Waffle grid</button><button class="btn small" data-a="board" data-tip="Grid, snapping and symmetry">Grid and snapping…</button>
       ${S.doc.objs.some(x => x.lock) ? '<button class="btn small" data-a="unlock">Unlock all</button>' : ''}</div>
       <p class="muted tiny">${S.doc.objs.length} object${S.doc.objs.length === 1 ? '' : 's'}. Pick a tool, then tap or drag on the sheet. Drag on empty space with a mouse to select several; Shift adds to the selection.</p>`;
     if ($('#dz-mach', p)) DB.all('SELECT id, name, bed_w, bed_h FROM machines WHERE ghost = 0 ORDER BY is_default DESC, name').then(ms => { const s = $('#dz-mach', p); if (!s) return;
       s.innerHTML += ms.map(m => `<option value="${m.id}" ${m.id === S.rec.machine_id ? 'selected' : ''}>${esc(m.name)} (${r2(m.bed_w || 0)} × ${r2(m.bed_h || 0)})</option>`).join(''); });
     return; }
-  if (!o) { const b = dzBoxOf(L); p.innerHTML = `<div class="dz-ph"><b>${L.length} selected</b><span class="muted tiny">${r2(b.w)} × ${r2(b.h)} mm</span></div>${measBar}${tools}`; return; }
+  if (!o) { const b = dzBoxOf(L); p.innerHTML = `<div class="dz-ph"><b>${L.length} selected</b><span class="muted tiny">${r2(b.w)} × ${r2(b.h)} mm</span></div>${measBar}${jointBar}${tools}`; return; }
   const kind = { rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', poly: o.star ? 'Star' : 'Polygon', text: 'Text', image: 'Picture', svg: o.name || 'Imported SVG', path: 'Path' }[o.t];
   const nodeBar = S.tool === 'node' && o.t === 'path' ? `<div class="dz-acts"><span class="muted tiny">Node</span>
       <button class="btn small" data-a="n-add" data-tip="Add a node in the middle of the next segment">Add</button><button class="btn small" data-a="n-del" data-tip="Delete the node (Del)">Delete</button>
@@ -246,7 +249,7 @@ function dzPanel(S) {
       <button class="btn small" data-a="n-smooth" data-tip="Smooth: the two handles stay in line">Smooth</button><button class="btn small" data-a="n-break" data-tip="Open the path at this node">Break</button>
       <button class="btn small" data-a="n-close" data-tip="Close or open the path">${o.subs?.[S.node?.si ?? 0]?.z ? 'Open' : 'Close'}</button></div>` : '';
   p.innerHTML = `<div class="dz-ph"><b>${esc(kind)}</b>${o.g ? '<small class="muted">in a group</small>' : ''}<span class="dz-sw" style="background:${esc(o.c)}"></span><small class="muted">${esc(mchName(o.c))}</small></div>
-    ${nodeBar}${cornerBar}${measBar}<div class="dz-pg">${n('x', o.x, 'X')}${n('y', o.y, 'Y')}${n('w', o.w, 'Width')}${n('h', o.h, 'Height')}${o.t === 'path' ? '' : n('rot', o.rot, 'Rotate', '°')}
+    ${nodeBar}${cornerBar}${measBar}${jointBar}<div class="dz-pg">${n('x', o.x, 'X')}${n('y', o.y, 'Y')}${n('w', o.w, 'Width')}${n('h', o.h, 'Height')}${o.t === 'path' ? '' : n('rot', o.rot, 'Rotate', '°')}
       ${o.t === 'rect' ? n('rx', o.rx, 'Corners') : ''}${o.t === 'poly' ? n('n', o.n || (o.star ? 5 : 6), o.star ? 'Points' : 'Sides', '') : ''}${o.t === 'poly' && o.star ? n('inner', (o.inner || 0.45) * 100, 'Inner', '%') : ''}
       ${o.t === 'text' ? `<label class="wide"><span>Text</span><input class="in" data-p="text" value="${esc(o.text)}"></label>
         <label><span>Font</span><select class="in" data-p="font">${DZ_FONTS.map(f => `<option ${f === o.font ? 'selected' : ''}>${f}</option>`).join('')}</select></label>${n('size', o.size, 'Size')}` : ''}
@@ -295,6 +298,8 @@ function dzWire(S) {
     if (a === 'col') { S.colour = b.dataset.c; dzColours(S); if (L.length && !ro) { dzPush(S); for (const o of L) o.c = S.colour; dzChanged(S); } }
     if (a === 'keys') { dzKeysBar(S); b?.classList?.toggle('on', !!$('.dz-keys', st)); }
     if (a === 'board' && !ro) dzBoardDlg(S);
+    if (a === 'kerftest' && !ro) dzKerfTest(S);
+    if (a === 'waffle' && !ro) dzWaffle(S);
     if (a === 'unlock' && !ro) { dzPush(S); for (const o of S.doc.objs) delete o.lock; dzChanged(S); }
     if (!L.length || ro) return;
     if (a === 'lock') { dzPush(S); for (const o of L) o.lock = 1; S.sel = []; dzChanged(S); toast('Locked. Unlock from the sheet panel.'); }
@@ -326,6 +331,8 @@ function dzWire(S) {
   const panel = $('#dz-panel', el);
   panel.addEventListener('change', async (e) => {
     if (e.target.id === 'dz-lock') { S.lock = e.target.checked; return; }
+    if (/^jt-/.test(e.target.id)) { const J = dzJoint(S); if (e.target.id === 'jt-type') J.type = e.target.value; else { const v = matNum(e.target.value); if (v > 0) J[e.target.id === 'jt-w' ? 'w' : 't'] = v; }
+      S.doc.board = { ...(S.doc.board || {}), joint: J }; return dzSave(S); }
     const s = e.target.dataset.s, p = e.target.dataset.p, o = dzOne(S); if (ro) return;
     if (s) { if (s === 'name') S.rec.name = e.target.value.trim() || 'Untitled';
       else if (s === 'machine_id') { S.rec.machine_id = +e.target.value || null; S.mach = await dzMachine(S.rec.machine_id); const m = S.mach;
@@ -372,6 +379,7 @@ function dzWire(S) {
       if (nd) { const [si, ni] = nd.dataset.n.split(',').map(Number), k = si + ',' + ni; S.cpick.has(k) ? S.cpick.delete(k) : S.cpick.add(k); dzHandles(S); dzPanel(S); return; }
       if (g) { const o = S.doc.objs.find(x => x.id === g.dataset.id); S.cpick = new Set(); select([o.id]); if (o.t !== 'path') toast('Tap To path in the panel, then pick its corners.', 2500); return; }
       drag = { pan: true, sx: e.clientX, sy: e.clientY, v: { ...S.view } }; return; }
+    if (S.tool === 'joint') { dzJointAt(S, raw); return; }
     if (S.tool === 'measure') { S.meas = { a: p, b: p }; drag = { meas: true, p0: p }; dzMeasureDraw(S); return; }
     if (S.tool === 'pencil') { drag = { pencil: true, p0: p, pts: [[p.x, p.y]] }; return; }
     if (h && S.sel.length) { const L = snapL(), b = dzOne(S) && dzOne(S).t !== 'path' ? null : dzBoxOf(dzObjs(S)); drag = { h: h.dataset.h, L0: L, box: b, p0: p, snap: JSON.stringify(S.doc) }; return; }
@@ -447,7 +455,7 @@ function dzWire(S) {
     else if (k === 'delete' || k === 'backspace') { if (S.tool === 'node' && S.node) { e.preventDefault(); act('n-del'); } else if (any) { e.preventDefault(); act('del'); } }
     else if (k === 'escape') { setTool('select'); select([]); }
     else if (e.shiftKey && k === 'h') act('fliph'); else if (e.shiftKey && k === 'v') act('flipv');
-    else if (!c && !e.shiftKey && k === 'v') setTool('select'); else if (!c && k === 'p') setTool('pen'); else if (!c && k === 'a') setTool('node'); else if (!c && k === 'n') setTool('pencil'); else if (!c && k === 'm') setTool('measure'); else if (!c && k === 'c') setTool('corner'); else if (!c && k === 'o' && any) act('contour');
+    else if (!c && !e.shiftKey && k === 'v') setTool('select'); else if (!c && k === 'p') setTool('pen'); else if (!c && k === 'a') setTool('node'); else if (!c && k === 'n') setTool('pencil'); else if (!c && k === 'm') setTool('measure'); else if (!c && k === 'c') setTool('corner'); else if (!c && k === 'j') setTool('joint'); else if (!c && k === 'o' && any) act('contour');
     else if (any && !ro && k.startsWith('arrow')) { e.preventDefault(); const s = e.shiftKey ? 10 : 1; dzPush(S); const dx = k === 'arrowleft' ? -s : k === 'arrowright' ? s : 0, dy = k === 'arrowup' ? -s : k === 'arrowdown' ? s : 0;
       for (const o of dzObjs(S)) dzMoveObj(o, JSON.parse(JSON.stringify(o)), dx, dy); dzChanged(S); } };
   addEventListener('keydown', key);
