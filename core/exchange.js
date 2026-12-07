@@ -93,7 +93,7 @@ const Xchg = {
     draw();
     if (!await d.done) return 0;
     const g = gone.filter(i => !st.skip.has(i.h.src_uid));
-    if (g.length && !await ask(`Remove ${g.length} deleted in ${P0.ws.name}?\n\nThey're removed here for good.`)) return 0;
+    if (g.length && !await ask(`Remove ${g.length} deleted in ${P0.ws.name}?\n\nThey're removed here; you can undo for a few seconds.`)) return 0;
     const tag = st.tagOn && st.tag.trim() ? st.tag.trim() : null, col = tag ? st.col : null, ghost = !self && st.ghost ? 1 : 0, ops = [];
     /* Required columns (NOT NULL with a default, e.g. a name) get an empty string rather than null. */
     const req = new Set((await DB.all(`PRAGMA table_info("${X.table}")`)).filter(c => c.notnull && c.dflt_value != null).map(c => c.name));
@@ -105,10 +105,12 @@ const Xchg = {
       else if (it.st === 'match') ops.push({ sql: `UPDATE "${X.table}" SET ${it.diff.map(f => f + ' = ?, ').join('')}tag = COALESCE(tag, ?), tag_color = COALESCE(tag_color, ?), updated_at = datetime('now') WHERE id = ?`, params: [...it.diff.map(v), tag, col, it.h.id] });
     }
     for (const r of g) ops.push({ sql: `DELETE FROM "${X.table}" WHERE id = ?`, params: [r.h.id] });
+    const snap = g.length ? await Undel.snap(g.map(r => [X.table, 'id = ?', [r.h.id]])) : null;   /* removed ones can be put back */
     if (ops.length) await DB.tx(ops);
     await unpackMedia(P0.media);
-    for (const r of g) if (X.photo) await Media.release(r.h[X.photo]);
-    toast(`Imported: ${ops.length} change${ops.length === 1 ? '' : 's'}.`, 3000);
+    const msg = `Imported: ${ops.length} change${ops.length === 1 ? '' : 's'}.`;
+    if (snap) Undel.offer(`${msg} ${g.length} removed.`, snap, X.photo ? g.map(r => r.h[X.photo]) : [], () => Router.render());
+    else toast(msg, 3000);
     return ops.length;
   },
 

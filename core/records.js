@@ -5,7 +5,7 @@
    Lib     - folders and favourites for any list of saved work (kept by uid in settings lib_<kind>).
    ListPage - one list page: search, folders, favourites, sort, + New, tap to open, row menu.
    Pick    - the one picker for choosing saved work (folders + search), from any registered kind.
-   importRecords - section-file import with a preview of what's new, changed or already here. */
+   Section import between workspaces is Xchg.import (core/exchange.js). */
 
 /* ---------- Profile fields ---------- */
 const Fields = {
@@ -176,7 +176,7 @@ const Pick = {
     const draw = () => {
       $('#pk-chips', d.el).innerHTML = [['', 'All'], ['*', '★ Favourites'], ...L.folders.map(f => [f.id, f.name])].map(([id, n]) => `<button class="chip ${folder === id ? 'on' : ''}" data-folder="${id}">${esc(n)}</button>`).join('');
       let rows = all; const s = q.trim().toLowerCase();
-      if (s) rows = rows.filter(r => cfg.search.some(c => String(r[c] ?? '').toLowerCase().includes(s)));
+      if (s) rows = rows.filter(r => cfg.search.some(c => String(r[c] ?? '').toLowerCase().includes(s)) || Fields.summary(kind, r.extra).toLowerCase().includes(s));
       if (folder === '*') rows = rows.filter(r => L.fav[r.uid]); else if (folder) rows = rows.filter(r => L.in[r.uid] === folder);
       $('#pk-list', d.el).innerHTML = rows.map(r => { const v = cfg.row(r); return `<div class="li"><button class="li-open" data-id="${r.id}">${v.ref ? `<img data-ref="${esc(v.ref)}" alt="">` : `<span class="li-ph">${esc((v.title || '?').slice(0, 1).toUpperCase())}</span>`}<span class="li-t"><b>${esc(v.title || 'Untitled')}</b>${v.sub ? `<small class="muted">${esc(v.sub)}</small>` : ''}</span></button></div>`; }).join('') || '<p class="muted center">Nothing matches.</p>';
       fillThumbs($('#pk-list', d.el));
@@ -188,27 +188,6 @@ const Pick = {
     return (await d.done) || null;
   }
 };
-
-/* ---------- Section import with a preview ----------
-   rows: records from a file (with uid). match(row) -> the local row that is the same record (by uid, or a module's own
-   rule such as phone or email), or null. Shows new / changed / already here, imports what's ticked: new rows are added,
-   changed ones are updated. Returns { added, updated }. */
-async function importRecords({ table, rows, match, label, title, cols }) {
-  const items = [];
-  for (const r of rows) {
-    const here = await match(r), same = here && cols.every(c => String(here[c] ?? '') === String(r[c] ?? ''));
-    items.push({ r, here, status: !here ? 'new' : same ? 'same' : 'changed' });
-  }
-  const todo = items.filter(i => i.status !== 'same');
-  if (!todo.length) { await ask(`Nothing new\n\nAll ${rows.length} are already here.`); return { added: 0, updated: 0 }; }
-  const picked = await tickList(title || 'Import', todo.map((it, i) => ({ id: String(i), label: label(it.r), note: it.status === 'new' ? 'New' : 'Changed: replaces the one here' })), 'Import');
-  if (!picked) return { added: 0, updated: 0 };
-  let added = 0, updated = 0;
-  for (const i of picked.map(Number)) { const it = todo[i], o = {}; for (const c of cols) o[c] = it.r[c] ?? null;
-    if (it.here) { await Rec.update(table, it.here.id, o); updated++; } else { await Rec.insert(table, { ...o, uid: it.r.uid || newUid() }); added++; } }
-  toast(`${added} added, ${updated} updated.`);
-  return { added, updated };
-}
 
 /* ---------- An editable list of words kept in one setting (customer types, payment types...) ----------
    Stored as a JSON array; an unset setting gives the defaults. */
