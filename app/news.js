@@ -1,6 +1,12 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 15, when: '2026-12-07', added: [
+    'Pencil hold to snap: once it snaps, keep holding and drag away from the middle to make the shape bigger, or toward it to make it smaller, then let go.',
+    'After a snap a bar sits under the shape with a slider. Left follows what you drew more closely, right makes it plainer (an ellipse toward a circle, a box toward a square, a triangle toward an even one).',
+    'Tap Accept to keep it, or Reset to go back to the shape it snapped to. Enter accepts and Esc resets.',
+    'If no shape fits, holding still still gives a much smoother curve, and the slider sets how smooth.',
+  ], test: 'Pencil: draw a rough oval, hold still, drag outwards, let go, then slide the bar right and tap Accept.' },
   { build: 14, when: '2026-12-07', added: [
     'Pen: click for a corner, drag for a curve. While dragging, Shift turns the handle in 45 degree steps, Alt makes a sharp turn, and Space moves the node.',
     'Pen: Shift and click keeps the next node at 45 degree steps. Click the node you just laid to start the next segment straight. A dotted line shows where the next segment goes.',

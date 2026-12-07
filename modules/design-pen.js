@@ -64,6 +64,7 @@ function dzPenFinish(S, close) {
 }
 function dzPenHover(S, e, p) { if (S.pen) { S._penHover = { p, shift: dzMod(S, e, 'shift') }; dzPenDraw(S); } }
 function dzPenKey(S, e, k) {
+  if (S.qs && (k === 'escape' || k === 'enter')) { dzQsDone(S, k === 'enter'); return true; }
   if (S.tool !== 'pen' || !S.pen) return false;
   if (k === 'enter' || k === 'escape') { dzPenFinish(S, false); return true; }
   if (k === 'backspace' || k === 'delete') { S.pen.p.pop(); if (!S.pen.p.length) S.pen = null; dzPenDraw(S); return true; }
@@ -86,18 +87,18 @@ function dzPenDraw(S, cur, closing) {
 }
 
 /* ---------- Pencil ---------- */
-function dzPclDown(S, e, p) { return { pencil: true, p0: p, pts: [[p.x, p.y]], lp: p, from: dzOpenEndAt(S, p) }; }
+function dzPclDown(S, e, p) { if (S.qs) dzQsDone(S, true); return { pencil: true, p0: p, pts: [[p.x, p.y]], lp: p, from: dzOpenEndAt(S, p) }; }
 function dzPclMove(S, e, p, d) {
-  if (d.shape) { if (Math.hypot(p.x - d.cur.x, p.y - d.cur.y) < 4 * dzPx(S)) return; d.shape = null; }
+  if (d.base) { d.cur = p; dzQsDrag(S, d, p); return dzPencilDraw(S, d); }
   d.cur = p; d.line = dzMod(S, e, 'shift');
   if (!d.line) { const L = DZ_STEADY[dzPenOpt().steady] * dzPx(S), dx = p.x - d.lp.x, dy = p.y - d.lp.y, dist = Math.hypot(dx, dy);
     if (dist > L) { const t = L ? (dist - L) / dist : 1; d.lp = { x: d.lp.x + dx * t, y: d.lp.y + dy * t }; const l = d.pts.at(-1); if (Math.hypot(d.lp.x - l[0], d.lp.y - l[1]) > 0.8 * dzPx(S)) d.pts.push([d.lp.x, d.lp.y]); } }
-  clearTimeout(d.hold); if (!dzMod(S, e, 'alt') && !d.line && !d.from) d.hold = setTimeout(() => { if (d.done) return; d.shape = dzRecognise(S, d.pts); dzPencilDraw(S, d); }, 550);
+  clearTimeout(d.hold); if (!dzMod(S, e, 'alt') && !d.line && !d.from) d.hold = setTimeout(() => { if (d.done) return; dzQsFire(S, d); dzPencilDraw(S, d); }, 550);
   dzPencilDraw(S, d);
 }
 function dzPclUp(S, d) {
   d.done = true; clearTimeout(d.hold); $('#dz-pen', S.el).innerHTML = '';
-  if (d.shape) return S._addDrawn(d.shape);
+  if (d.shape) return dzQsCommit(S, d);
   const k = dzPx(S), O = dzPenOpt();
   if (d.line) { if (!d.cur || Math.hypot(d.cur.x - d.p0.x, d.cur.y - d.p0.y) < 3 * k) return; return dzPclLay(S, d, { z: false, p: [N(r2(d.p0.x), r2(d.p0.y)), N(r2(d.cur.x), r2(d.cur.y))] }); }
   const pts = d.pts; if (d.cur) pts.push([d.cur.x, d.cur.y]); if (pts.length < 3) return;
@@ -132,4 +133,98 @@ function dzPenBar(S) {
       <label class="dz-chk" data-tip="A stroke that comes back to its start closes"><input type="checkbox" id="pcl-close" ${O.close ? 'checked' : ''}><span>Close loops</span></label>
       <span class="dz-hint">Shift: straight line. Hold still: snap to a shape (Alt: don't). Start on a path's end to carry it on.</span>`; }
   return '';
+}
+
+/* ---------- Hold to snap (FormaThing's quick shapes) ----------
+   Hold still at the end of a stroke and it becomes the shape it was aiming at (a line, circle, box or polygon; if
+   none fits, a much smoother curve). The kind is then fixed and, still holding, moving away from or toward its
+   middle makes it bigger or smaller. On letting go a bar under the shape has a slider: the middle is the snap as
+   it is, left follows what was drawn more closely, right makes it plainer (an ellipse toward a circle, a box
+   toward a square, a polygon toward a regular one). Accept keeps it; Reset goes back to the snap. */
+const dzQsLabel = (o) => o.kind === 'smooth' ? 'Smoothed' : o.t === 'ellipse' ? (Math.abs(o.w - o.h) < Math.max(o.w, o.h) * 0.01 ? 'Circle' : 'Ellipse')
+  : o.t === 'rect' ? (Math.abs(o.w - o.h) < Math.max(o.w, o.h) * 0.01 ? 'Square' : 'Rectangle')
+  : !o.subs[0].z ? 'Line' : ({ 3: 'Triangle', 4: 'Four-sided shape', 5: 'Pentagon', 6: 'Hexagon' })[o.subs[0].p.length] || o.subs[0].p.length + '-sided shape';
+const dzQsMid = (o) => ({ x: o.x + o.w / 2, y: o.y + o.h / 2 });
+/* The stroke smoothed into curves, tol times the pencil's own smoothing (the shape of last resort, and the left of the slider). */
+function dzQsSmooth(S, pts, mul) {
+  if (pts.length < 3) return null; const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]), D = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  const loop = dzPenOpt().close && Math.hypot(pts.at(-1)[0] - pts[0][0], pts.at(-1)[1] - pts[0][1]) < D * 0.25 && len > D * 1.6;
+  const nodes = dzFitPts(pts, loop, Math.max(0.005, (0.3 + dzPenOpt().smooth * 0.45) * dzPx(S) * mul)); if (nodes.length < 2) return null;
+  const o = { id: dzId(), t: 'path', c: S.colour, kind: 'smooth' }; dzSetSubs(o, [{ z: loop && nodes.length > 2, p: nodes }]); return o;
+}
+/* A shape scaled about its own middle. */
+function dzQsScale(o, k) {
+  const c = JSON.parse(JSON.stringify(o)); if (Math.abs(k - 1) < 1e-6) return c; const m = dzQsMid(o);
+  if (c.t === 'path') dzSetSubs(c, dzMapSubs(c.subs, (x, y) => [r2(m.x + (x - m.x) * k), r2(m.y + (y - m.y) * k)]));
+  else { c.w = r2(c.w * k); c.h = r2(c.h * k); c.x = r2(m.x - c.w / 2); c.y = r2(m.y - c.h / 2); }
+  c.kind = o.kind; return c;
+}
+/* Plainer by u (0 to 1): toward equal width and height, or a polygon toward its regular form. */
+function dzQsPlainer(o, u) {
+  const c = JSON.parse(JSON.stringify(o)); u = Math.min(1, Math.max(0, u));
+  if (c.t === 'ellipse' || c.t === 'rect') { const m = dzQsMid(c), a = (c.w + c.h) / 2; c.w = r2(c.w + (a - c.w) * u); c.h = r2(c.h + (a - c.h) * u); c.x = r2(m.x - c.w / 2); c.y = r2(m.y - c.h / 2); return c; }
+  const n = c.subs[0].p; if (!c.subs[0].z || n.length < 3) return c;
+  let cx = 0, cy = 0; for (const q of n) { cx += q[0]; cy += q[1]; } cx /= n.length; cy /= n.length;
+  let R = 0, ar = 0; for (const q of n) R += Math.hypot(q[0] - cx, q[1] - cy); R /= n.length;
+  n.forEach((p, i) => { const q = n[(i + 1) % n.length]; ar += p[0] * q[1] - q[0] * p[1]; });
+  const st = (ar < 0 ? -1 : 1) * 2 * Math.PI / n.length, a0 = Math.atan2(n[0][1] - cy, n[0][0] - cx);
+  dzSetSubs(c, [{ z: true, p: n.map((q, i) => { const a = a0 + st * i, x = r2(q[0] + (cx + Math.cos(a) * R - q[0]) * u), y = r2(q[1] + (cy + Math.sin(a) * R - q[1]) * u); return N(x, y); }) }]);
+  return c;
+}
+/* The hold fires: read the stroke, fix the kind, and size from where the pointer stands. */
+function dzQsFire(S, d) {
+  const g = dzRecognise(S, d.pts) || dzQsSmooth(S, d.pts, 2.5); if (!g) return;
+  const m = dzQsMid(g), here = d.cur || d.p0, d0 = Math.hypot(here.x - m.x, here.y - m.y);
+  d.base = { g, d0, lock: !(d0 > Math.hypot(g.w, g.h) * 0.08) }; d.k = 1; d.shape = g;
+  toast(dzQsLabel(g) + ': keep holding and drag to resize, then let go.', 2200);
+}
+function dzQsDrag(S, d, p) {
+  const b = d.base; if (b.lock) return; const m = dzQsMid(b.g);
+  d.k = Math.max(0.12, Math.min(10, Math.hypot(p.x - m.x, p.y - m.y) / b.d0)); d.shape = dzQsScale(b.g, d.k);
+}
+/* Let go: the shape goes down and the bar comes up under it (not with symmetry on, which makes copies). */
+function dzQsCommit(S, d) {
+  const o = d.shape; o.name = dzQsLabel(o); const raw = d.pts.slice(), kind = o.kind; delete o.kind; S._addDrawn(o);
+  if (dzGrid(S).sym !== 'none') return;
+  S.qs = { id: o.id, raw, base: { ...d.base.g, kind }, snap: JSON.parse(JSON.stringify(o)), k: d.k, t: 0.5 }; dzQsBar(S);
+}
+/* The shape at slider position t (0 to 1; 0.5 is the snap). */
+function dzQsAt(S, t) {
+  const Q = S.qs; if (Math.abs(t - 0.5) < 1e-9) return JSON.parse(JSON.stringify(Q.snap));
+  const tol = Math.exp((t - 0.5) * 4.4); let g;
+  if (t < 0.5 || Q.base.kind === 'smooth') g = dzQsSmooth(S, Q.raw, Q.base.kind === 'smooth' ? 2.5 * tol : tol * 1.4);
+  else g = dzQsPlainer(Q.base, (t - 0.5) * 2);
+  return g ? dzQsScale(g, Q.k) : null;
+}
+function dzQsApply(S, t) {
+  const Q = S.qs, i = S.doc.objs.findIndex(x => x.id === Q?.id); if (i < 0) return dzQsHide(S); const g = dzQsAt(S, t); if (!g) return;
+  const old = S.doc.objs[i]; g.name = dzQsLabel(g); delete g.kind; g.id = old.id; g.c = old.c; if (old.g) g.g = old.g; else delete g.g; g.rot = 0;
+  S.doc.objs[i] = g; Q.t = t; dzDraw(S); dzPanel(S); dzSave(S); dzQsBar(S);
+}
+function dzQsDone(S, keep) {
+  const Q = S.qs; if (!Q) return; if (!keep && Math.abs(Q.t - 0.5) > 1e-9) dzQsApply(S, 0.5);
+  const o = S.doc.objs.find(x => x.id === Q.id); dzQsHide(S); if (o) toast(keep ? (o.name || 'Shape') + ' kept.' : 'Back to the shape it snapped to.', 1400);
+}
+function dzQsHide(S) { S.qs = null; const b = $('#dz-qs', S.el); if (b) b.hidden = true; }
+function dzQsBar(S) {
+  const st = $('#dz-stage', S.el); if (!st || !S.qs) return; let b = $('#dz-qs', st);
+  if (!b) { b = document.createElement('div'); b.id = 'dz-qs'; b.className = 'dz-qs';
+    b.innerHTML = `<b id="dz-qs-what"></b><span class="dz-qs-l">As drawn</span><input type="range" id="dz-qs-r" min="0" max="100" value="50" data-tip="Left follows what you drew; right makes it plainer. The middle is the snap."><span class="dz-qs-l">Plainer</span>
+      <button type="button" class="dz-tb" data-qs="no" data-tip="Back to the shape it snapped to">Reset</button><button type="button" class="dz-tb on" data-qs="ok" data-tip="Keep the shape as it is now">Accept</button>`;
+    st.appendChild(b);
+    b.addEventListener('input', (e) => { if (e.target.id === 'dz-qs-r' && S.qs) dzQsApply(S, +e.target.value / 100); });
+    b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    b.addEventListener('click', (e) => { const q = e.target.closest('[data-qs]'); if (q) dzQsDone(S, q.dataset.qs === 'ok'); }); }
+  b.hidden = false; const r = $('#dz-qs-r', b); if (document.activeElement !== r) r.value = Math.round(S.qs.t * 100);
+  const o = S.doc.objs.find(x => x.id === S.qs.id), n = o?.subs ? o.subs.reduce((k, x) => k + x.p.length, 0) : 0;
+  $('#dz-qs-what', b).textContent = (o?.name || '') + (o?.subs ? ' · ' + n + ' node' + (n === 1 ? '' : 's') : ''); dzQsPos(S);
+}
+/* Under the shape, wherever the view puts it. */
+function dzQsPos(S) {
+  const b = $('#dz-qs', S.el); if (!b || b.hidden) return; const st = $('#dz-stage', S.el), g = $(`.dz-o[data-id="${S.qs?.id}"]`, S.el);
+  if (!S.qs || !g || S.tool !== 'pencil') return dzQsHide(S);
+  const r = g.getBoundingClientRect(), sr = st.getBoundingClientRect(), w = b.offsetWidth || 320, h = b.offsetHeight || 34;
+  b.style.left = Math.round(Math.max(6, Math.min(sr.width - w - 6, r.left - sr.left + r.width / 2 - w / 2))) + 'px';
+  b.style.top = Math.round(Math.max(6, Math.min(sr.height - h - 6, r.bottom - sr.top + 12))) + 'px';
 }

@@ -111,6 +111,7 @@ function dzDraw(S) {
 function dzRedrawObj(S, o) { const g = $(`.dz-o[data-id="${o.id}"]`, S.el); if (g) g.outerHTML = dzOG(S, o); }
 /* Handles: a turned box for one plain shape; a level box round paths and multiple shapes; nodes in the node tool. */
 function dzHandles(S) {
+  if (S.qs) dzQsPos(S);
   const h = $('#dz-h', S.el); if (!h) return; const L = dzObjs(S); if (!L.length) { h.innerHTML = ''; h.removeAttribute('transform'); return; }
   const k = dzPx(S), hs = 7 * k, one = L.length === 1 && L[0].t !== 'path' ? L[0] : null;
   if ((S.tool === 'node' || S.tool === 'corner') && L.length === 1 && L[0].t === 'path') { h.removeAttribute('transform'); h.innerHTML = dzNodeHandles(S, L[0], k); return; }

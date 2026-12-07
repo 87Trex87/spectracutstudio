@@ -349,6 +349,9 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-hl { stroke: var(--accent); stroke-width: 1px; pointer-events: none; }
 .dz-hd.hnd { fill: var(--accent); stroke: #fff; cursor: move; }
 .dz-hd.node { cursor: move; } .dz-hd.node.on { fill: var(--accent); } .dz-chk { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--ink2); white-space: nowrap; text-transform: uppercase; letter-spacing: .04em; } .dz-chk input { width: auto; margin: 0; accent-color: var(--accent); }
+.dz-qs { position: absolute; z-index: 6; display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 10px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 3px; box-shadow: 0 6px 20px rgba(0,0,0,.45); white-space: nowrap; }
+.dz-qs b { font-size: 12px; color: var(--ink); font-weight: 600; margin-right: 4px; } .dz-qs-l { font-size: 10px; color: var(--ink3); text-transform: uppercase; letter-spacing: .05em; } .dz-qs input[type=range] { width: 130px; accent-color: var(--accent); }
+@media (max-width: 699px) { .dz-qs-l { display: none; } .dz-qs input[type=range] { width: 100px; } }
 .dz-end { fill: none; stroke: #ff8a3d; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; } .dz-marq { fill: rgba(232,154,69,.08); stroke: var(--accent); stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; } .dz-hd.node.first { fill: var(--accent); }
 .dz-axis { stroke: #d33; stroke-opacity: .35; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; fill: none; }
 .dz-meas { stroke: #0a7; stroke-width: 1.5; vector-effect: non-scaling-stroke; } .dz-meas-p { fill: #0a7; }
