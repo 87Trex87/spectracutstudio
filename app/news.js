@@ -4,7 +4,7 @@ const NEWS = [
   { build: 18, when: '2026-12-07', added: [
     'Contour is now a tool on the left (O): select a shape and drag across the board, right to grow and left to shrink (Shift for whole millimetres), or type the width.',
     'Contour: a dashed outline shows the result before you tap Apply (or press Enter). The bar shows the new size, and warns if a shape would shrink to nothing.',
-    'Contour: Round, Miter (with a limit) or Bevel corners, plus to swap between growing and shrinking, and Keep original to add the contour as a new shape.',
+    'Contour: Round, Miter (with a limit) or Bevel corners, the ± button to swap between growing and shrinking, and Keep original to add the contour as a new shape.',
     'Contour: holes shrink as the outline grows, open lines get the width either side, and it works on several shapes at once.',
   ], test: 'Draw a rectangle, press O, drag right across it, then tick Keep original and press Enter.' },
   { build: 17, when: '2026-12-07', added: [
