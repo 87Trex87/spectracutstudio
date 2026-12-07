@@ -72,8 +72,7 @@ function dzCtx(S) {
   if (S.tool === 'measure') tool = `<span class="dz-lbl">Measure</span><b class="dz-measbar"><b>${m ? r2(Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y)) + ' mm' : 'Drag across the sheet'}</b></b>
     ${m && L.length ? '<button class="dz-tb" data-a="measfit" data-tip="Scale the selection so this distance becomes a length you type">Scale to…</button>' : ''}`;
   if (S.tool === 'joint') tool = dzJointBar(S);
-  if (S.tool === 'corner') tool = `<span class="dz-lbl">Corners</span><select class="dz-in" id="dz-ctype">${[['round', 'Round'], ['chamfer', 'Chamfer'], ['notch', 'Notch']].map(([k, l]) => `<option value="${k}" ${k === (S.ctype || 'round') ? 'selected' : ''}>${l}</option>`).join('')}</select>
-    <label class="dz-num"><span>mm</span><input inputmode="decimal" id="dz-crad" value="${S.crad ?? 3}"></label><button class="dz-tb" data-a="cpall" data-tip="Pick every corner">All</button><button class="dz-tb on" data-a="capply">Apply${S.cpick?.size ? ' to ' + S.cpick.size : ''}</button>`;
+  if (S.tool === 'corner') tool = dzCnBar(S);
   if (S.tool === 'node' && o?.t === 'path') tool = `<span class="dz-lbl">Nodes</span>${dzB('n-corner', 'nCorner', 'Corner: the handles move on their own')}${dzB('n-smooth', 'nSmooth', 'Smooth: the handles stay in line')}${dzB('n-even', 'nEven', 'Even: in line and the same length')}
     ${dzB('n-line', 'nLine', 'Straight: no handles')}${dzB('n-all', 'nAll', 'Pick every node (Ctrl+A)')}${sep}${dzB('n-add', 'nAdd', 'Add a node in the middle of the next segment')}${dzB('n-del', 'nDel', 'Delete the node (Del)')}
     ${dzB('n-simp', 'nSimp', 'Simplify: fewer nodes, the same shape (tap again for simpler)')}${dzB('n-break', 'nBreak', 'Break the path at this node')}${dzB('n-close', 'nClose', 'Close the path (K)')}

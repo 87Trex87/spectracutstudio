@@ -1,6 +1,13 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 17, when: '2026-12-07', added: [
+    'Corner tool: four kinds, Rounded, Concave, Straight (a chamfer) and Inset (a notch), with the radius or size in the bar above.',
+    'Corner tool: pick nothing and every corner of the selected shapes is cut, or click a corner and Shift and click more. Ctrl+A picks them all, Esc lets go.',
+    'Corner tool: a dashed outline shows the result before you tap Apply (or press Enter), and it changes as you type the size.',
+    'Corner tool: drag a corner inwards to size it by eye; it cuts when you let go (half millimetre steps, Alt for finer).',
+    'Corner tool: works on several shapes at once and straight on rectangles, polygons and stars. Cuts never run past half way along an edge (the bar says when one was made smaller), and corners beside a curve are left alone.',
+  ], test: 'Draw a rectangle, Corner tool, set Radius 8 and watch the dashed outline, then drag one corner inwards.' },
   { build: 16, when: '2026-12-07', added: [
     'Joint tool: Row cuts a row of fingers along a whole straight edge, evenly spaced to fit it exactly. Single puts one tab, socket or slot where you click.',
     'Joint tool: Tabs, Sockets or Slots, with Depth, Finger width, Fit and Inset (for slots) in the bar above. Tab first or Gap first sets how an edge starts.',

@@ -94,27 +94,6 @@ function dzRecognise(S, pts) {
   const o = { ...base, t: 'path' }; dzSetSubs(o, [{ z: true, p: q.map(([x, y]) => N(r2(x), r2(y))) }]); return o;
 }
 
-/* ---------- Corner tool: round, chamfer or notch the picked corners of a path ---------- */
-function dzCornerApply(S, o, picks, type, r) {
-  let done = 0; const bySub = new Map();
-  for (const k of picks) { const [si, ni] = k.split(',').map(Number); if (!bySub.has(si)) bySub.set(si, []); bySub.get(si).push(ni); }
-  for (const [si, list] of bySub) { const s = o.subs[si]; if (!s) continue;
-    for (const i of list.sort((a, b) => b - a)) { const n = s.p[i], cnt = s.p.length; if (!s.z && (i === 0 || i === cnt - 1)) continue;
-      const pv = s.p[(i - 1 + cnt) % cnt], nx = s.p[(i + 1) % cnt];
-      const d1 = n[2] !== n[0] || n[3] !== n[1] ? [n[2] - n[0], n[3] - n[1]] : [pv[0] - n[0], pv[1] - n[1]], d2 = n[4] !== n[0] || n[5] !== n[1] ? [n[4] - n[0], n[5] - n[1]] : [nx[0] - n[0], nx[1] - n[1]];
-      const l1 = Math.hypot(...d1), l2 = Math.hypot(...d2); if (!l1 || !l2) continue; const u1 = [d1[0] / l1, d1[1] / l1], u2 = [d2[0] / l2, d2[1] / l2];
-      const th = Math.acos(Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1]))); if (th < 0.02 || th > Math.PI - 0.02) continue;
-      const room = 0.49 * Math.min(Math.hypot(pv[0] - n[0], pv[1] - n[1]), Math.hypot(nx[0] - n[0], nx[1] - n[1]));
-      let dd = type === 'round' ? r / Math.tan(th / 2) : r; dd = Math.min(dd, room);
-      const A = [n[0] + u1[0] * dd, n[1] + u1[1] * dd], B = [n[0] + u2[0] * dd, n[1] + u2[1] * dd]; let rep;
-      if (type === 'round') { const rad = dd * Math.tan(th / 2), hl = 4 / 3 * Math.tan((Math.PI - th) / 4) * rad;
-        rep = [[A[0], A[1], A[0], A[1], A[0] - u1[0] * hl, A[1] - u1[1] * hl, 0], [B[0], B[1], B[0] - u2[0] * hl, B[1] - u2[1] * hl, B[0], B[1], 0]]; }
-      else if (type === 'chamfer') rep = [N(A[0], A[1]), N(B[0], B[1])];
-      else { const C = [A[0] + u2[0] * dd, A[1] + u2[1] * dd]; rep = [N(A[0], A[1]), N(C[0], C[1]), N(B[0], B[1])]; }
-      s.p.splice(i, 1, ...rep.map(q => q.map((v, j) => j < 6 ? r2(v) : v))); done++; } }
-  dzSetSubs(o, o.subs); return done;
-}
-
 /* ---------- Measure ---------- */
 function dzMeasureDraw(S) {
   const g = $('#dz-pen', S.el), m = S.meas; if (!g) return; if (!m) { g.innerHTML = ''; return; }

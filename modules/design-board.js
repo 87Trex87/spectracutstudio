@@ -114,7 +114,8 @@ function dzHandles(S) {
   if (S.qs) dzQsPos(S);
   const h = $('#dz-h', S.el); if (!h) return; const L = dzObjs(S); if (!L.length) { h.innerHTML = ''; h.removeAttribute('transform'); return; }
   const k = dzPx(S), hs = 7 * k, one = L.length === 1 && L[0].t !== 'path' ? L[0] : null;
-  if ((S.tool === 'node' || S.tool === 'corner') && L.length === 1 && L[0].t === 'path') { h.removeAttribute('transform'); h.innerHTML = dzNodeHandles(S, L[0], k); return; }
+  if (S.tool === 'corner') { h.removeAttribute('transform'); h.innerHTML = dzCnHandles(S, k); dzCnDraw(S); return; }
+  if (S.tool === 'node' && L.length === 1 && L[0].t === 'path') { h.removeAttribute('transform'); h.innerHTML = dzNodeHandles(S, L[0], k); return; }
   const b = one ? { x: 0, y: 0, w: one.w, h: one.h } : dzBoxOf(L);
   if (one) h.setAttribute('transform', dzTf(one)); else h.removeAttribute('transform');
   const groups = !one ? L.map(dzBounds).map(q => `<rect class="dz-sel thin" x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}"/>`).join('') : '';
@@ -241,10 +242,9 @@ function dzWire(S) {
       S.jhover = null; dzJtDraw(S); dzSave(S); return dzPanel(S); }
     if (a === 'pen-done' || a === 'pen-close') return dzPenFinish(S, a === 'pen-close');
     if (a === 'pen-back') return dzPenKey(S, { }, 'backspace'), dzPanel(S);
-    if (a === 'cpall') { const o = dzOne(S); if (o?.t !== 'path') return toast('Tap To path first.'); S.cpick = new Set(o.subs.flatMap((s, si) => s.p.map((_, ni) => si + ',' + ni))); dzHandles(S); dzPanel(S); }
-    if (a === 'capply') { const o = dzOne(S); if (o?.t !== 'path') return toast('Corners work on paths. Tap To path first.'); if (!S.cpick?.size) return toast('Tap the corners to change first.');
-      const r = matNum($('#dz-crad', el)?.value); if (!(r > 0)) return toast('Check the size.'); S.crad = r; S.ctype = $('#dz-ctype', el)?.value || 'round';
-      dzPush(S); const n = dzCornerApply(S, o, S.cpick, S.ctype, r); if (!n) { S.undo.pop(); return toast('No sharp corners there.'); } S.cpick = new Set(); dzChanged(S); }
+    if (/^cn-/.test(a)) { const k = a.slice(3), O = dzCnOpt(S);
+      if (DZ_CN_TYPES.some(t => t[0] === k)) O.type = k; else if (k === 'apply') return dzCnApply(S); else if (k === 'none') S.cpick = new Set(); else if (k === 'all') return dzCnKeyDown(S, { ctrlKey: true }, 'a');
+      dzSave(S); dzHandles(S); return dzPanel(S); }
     if (a.startsWith('n-')) return dzNodeAct(S, a);
     if (a.startsWith('p-')) { $$('.dz-menu[open]', el).forEach(m => m.open = false); return dzPartAct(S, a); }
     if (a === 'copy' || a === 'cutclip') { dzClip = JSON.parse(JSON.stringify(L)); dzClipN = 1; if (a === 'copy') return toast(`Copied ${L.length}.`); dzPush(S); S.doc.objs = S.doc.objs.filter(x => !L.includes(x)); S.sel = []; return dzChanged(S); }
@@ -285,6 +285,7 @@ function dzWire(S) {
     const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b); });
   /* Panel edits: sheet settings (data-s) or the one selected object (data-p). */
   const panel = $('#dz-panel', el);
+  el.addEventListener('input', (e) => { if (e.target.id !== 'cn-r') return; const v = matNum(e.target.value); if (v > 0) { dzCnOpt(S).r = v; dzCnDraw(S); dzSave(S); } });
   el.addEventListener('change', async (e) => {
     if (e.target.id === 'dz-lock') { S.lock = e.target.checked; return; }
     if (/^pcl-/.test(e.target.id)) { const k = e.target.id.slice(4); dzPenOptSet(k, k === 'close' ? e.target.checked : +e.target.value); return; }
@@ -333,9 +334,7 @@ function dzWire(S) {
     if (S.tool === 'pen') { drag = dzPenDown(S, e, p, raw); return; }
     if (S.tool === 'node') { drag = dzNodeDown(S, e, raw, { g, select }); return; }
     if (S.tool === 'corner') {
-      if (nd) { const [si, ni] = nd.dataset.n.split(',').map(Number), k = si + ',' + ni; S.cpick.has(k) ? S.cpick.delete(k) : S.cpick.add(k); dzHandles(S); dzPanel(S); return; }
-      if (g) { const o = S.doc.objs.find(x => x.id === g.dataset.id); S.cpick = new Set(); select([o.id]); if (o.t !== 'path') toast('Tap To path in the panel, then pick its corners.', 2500); return; }
-      drag = { pan: true, sx: e.clientX, sy: e.clientY, v: { ...S.view } }; return; }
+      drag = dzCnDown(S, e, raw, { g, select }); return; }
     if (S.tool === 'joint') { dzJointAt(S, raw); return; }
     if (S.tool === 'measure') { S.meas = { a: p, b: p }; drag = { meas: true, p0: p }; dzMeasureDraw(S); return; }
     if (S.tool === 'pencil') { drag = dzPclDown(S, e, raw); return; }
@@ -363,6 +362,7 @@ function dzWire(S) {
     drag.moved = drag.moved || Math.hypot(p.x - drag.p0.x, p.y - drag.p0.y) > 2 * dzPx(S); if (!drag.moved) return;
     if (drag.meas) { S.meas.b = dzSnapPt(S, p, null, e); if (dzMod(S, e, 'shift')) { const dx = S.meas.b.x - S.meas.a.x, dy = S.meas.b.y - S.meas.a.y; Math.abs(dx) > Math.abs(dy) ? S.meas.b.y = S.meas.a.y : S.meas.b.x = S.meas.a.x; }
       dzMeasureDraw(S); const t = $('.dz-measbar b', el); if (t) t.textContent = r2(Math.hypot(S.meas.b.x - S.meas.a.x, S.meas.b.y - S.meas.a.y)) + ' mm'; return; }
+    if (drag.corner) return dzCnMove(S, e, p, drag);
     if (drag.pencil) return dzPclMove(S, e, p, drag);
     if (drag.pen) return dzPenMove(S, e, p, drag);
     if (drag.make || drag.box === true) { drag.cur = drag.make ? dzSnapPt(S, p, null, e) : p; dzGhost(S, drag); return; }
@@ -391,6 +391,7 @@ function dzWire(S) {
   });
   const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size) return; const d = drag; drag = null; if (!d || d.pinch || d.pan) return;
     if (d.pen) return dzPenUp(S, d);
+    if (d.corner) return dzCnUp(S, d);
     if (d.meas) { dzPanel(S); return; }
     if (d.nbox || d.nn || d.nh || d.nseg) return dzNodeUp(S, d);
     if (d.pencil) return dzPclUp(S, d);
@@ -408,7 +409,7 @@ function dzWire(S) {
     const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), any = S.sel.length > 0;
     if (!c || !['z', 'y'].includes(k)) if (dzNodeKey(S, e, k)) { e.preventDefault(); return; }
     if (k === ' ' && S.tool === 'pen') { S._space = true; e.preventDefault(); return; }
-    if (dzPenKey(S, e, k)) { e.preventDefault(); return; }
+    if (dzPenKey(S, e, k) || dzCnKeyDown(S, e, k)) { e.preventDefault(); return; }
     if (c && k === 'z') { e.preventDefault(); act(e.shiftKey ? 'redo' : 'undo'); } else if (c && k === 'y') { e.preventDefault(); act('redo'); }
     else if (c && k === 'd') { e.preventDefault(); act('dup'); }
     else if (c && k === 'c' && any) { e.preventDefault(); act('copy'); } else if (c && k === 'x' && any) { e.preventDefault(); act('cutclip'); } else if (c && k === 'v') { e.preventDefault(); act('paste'); }
