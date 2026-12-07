@@ -1,6 +1,13 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 7, when: '2026-12-07', added: [
+    'Design Studio: draw for the laser in millimetres on a sheet the size of your machine bed.',
+    'Shapes (rectangle, circle, line, polygon, star), text, pictures and SVG import at true size. Drag to move, corner handles to resize, the top handle to rotate.',
+    'Colour bar with your machine colours: Cut, Engrave and Score. Engrave colours show filled; More opens all 30 LightBurn colours.',
+    'Exact sizes, rotation, corners, points and fonts in the panel. Undo and redo, duplicate, front and back, and it saves as you go.',
+    'Export an SVG for LightBurn (true mm, 0.1 mm hairline cuts) or a 300 dpi PNG. Designs have a list with previews, the table, and workspace export and import.'
+  ], test: 'Start a design, draw a few shapes in different colours, import an SVG, then export the SVG and open it in LightBurn.' },
   { build: 6, when: '2026-12-07', added: [
     'Machines: add your lasers with type, power, bed size, speed unit (mm/s or mm/min), acceleration, rapid, calibration and fast whitespace.',
     'Rates per machine: cut and engrave per minute, and a set-up charge per job.',
