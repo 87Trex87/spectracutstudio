@@ -233,3 +233,18 @@ details.sub > summary { cursor: pointer; padding: 8px 0; color: var(--ink2); }
 .gal-tile { display: flex; flex-direction: column; gap: 4px; background: var(--bg3); border-radius: 10px; padding: 6px; }
 .gal-tile img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
 .gal-tile .row { justify-content: space-between; gap: 2px; }
+/* Phone bottom bar: four sections plus More (desktop side bar shows everything) */
+.nav-more { display: none; }
+.nav-sheet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 12px; }
+.nav-sheet-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg3); color: var(--ink); cursor: pointer; font-size: 13px; }
+.nav-sheet-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nav-sheet-btn.on { color: var(--accent); border-color: var(--accent); }
+@media (max-width: 700px) {
+  #nav { overflow-x: hidden; }
+  #nav .nav-x { display: none; }
+  .nav-more { display: flex; }
+  .nav-btn { flex: 1 1 0; min-width: 0; }
+}
+/* Dialogs: fit the visible screen on phones (100vh runs under the browser bars) and scroll inside */
+.dlg-cover { overflow-y: auto; overscroll-behavior: contain; }
+.dlg-card { max-height: calc(100dvh - 32px); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }

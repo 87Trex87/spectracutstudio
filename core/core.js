@@ -287,11 +287,18 @@ const Router = {
     const nav = $('#nav'); if (!nav) return; const V = this.views();
     const items = Object.entries(V).filter(([, d]) => d.nav && this.allowed(d)).sort((a, b) => (a[1].navOrder ?? 50) - (b[1].navOrder ?? 50));
     nav.innerHTML = `<div class="brand"><img src="icon.svg" alt=""><span>${esc(P.app.name)}</span></div>` +
-      items.map(([k, d]) => { const t = d.navLabel || this.title(d);
-        return `<button class="nav-btn" data-view="${k}" data-tip="${esc(d.tip || t)}">${d.icon || ''}<span>${esc(t)}</span></button>`; }).join('');
+      items.map(([k, d], i) => { const t = d.navLabel || this.title(d), x = items.length > 5 && i >= 4;
+        return `<button class="nav-btn ${x ? 'nav-x' : ''}" data-view="${k}" data-tip="${esc(d.tip || t)}">${d.icon || ''}<span>${esc(t)}</span></button>`; }).join('') +
+      (items.length > 5 ? `<button class="nav-btn nav-more" data-tip="Everything else">${ICON.dots}<span>More</span></button>` : '');
     this.mark();
   },
-  mark() { const V = this.views(), k = this.navKey(this.parse()[0], V); $$('#nav .nav-btn').forEach(b => b.classList.toggle('on', b.dataset.view === k)); },
+  mark() { const V = this.views(), k = this.navKey(this.parse()[0], V); $$('#nav .nav-btn').forEach(b => b.classList.toggle('on', b.dataset.view === k));
+    $('#nav .nav-more')?.classList.toggle('on', !!$(`#nav .nav-x[data-view="${k}"]`)); },
+  /* Phones: the bottom bar holds the first four sections; More lists the rest in a sheet that scrolls when long. */
+  more() { const list = $$('#nav .nav-x');
+    const d = dialog(`<h2>More</h2><div class="nav-sheet">${list.map(b => `<button class="nav-sheet-btn ${b.classList.contains('on') ? 'on' : ''}" data-view="${b.dataset.view}">${b.innerHTML}</button>`).join('')}</div>
+      <div class="row end"><button class="btn" data-x>Close</button></div>`);
+    d.el.addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) { d.close(); setTimeout(() => this.go(b.dataset.view), 0); } else if (e.target.closest('[data-x]')) d.close(); }); },
   go(route) { if (location.hash === '#' + route) this.render(); else location.hash = route; },
   async render() {
     if (!Boot.booted) return;
@@ -308,7 +315,7 @@ const Router = {
   }
 };
 addEventListener('hashchange', () => { if (Dirty.guard()) Router.render(); });
-document.addEventListener('click', (e) => { const b = e.target.closest('#nav .nav-btn'); if (b) Router.go(b.dataset.view); });
+document.addEventListener('click', (e) => { const b = e.target.closest('#nav .nav-btn'); if (!b) return; if (b.classList.contains('nav-more')) Router.more(); else Router.go(b.dataset.view); });
 
 /* ---------- Boot ---------- */
 const Boot = {

@@ -6,7 +6,8 @@ const NEWS = [
     'Add several photos at once, label them, reorder them (the first is the cover), and tap one to see it full size.',
     'Gallery has search, a kind filter, folders, favourites, and the table with CSV and Print / PDF.',
     'Export gallery entries to another workspace, photos and all (prices and customer names can be left out), and import them with a tag or read-only.',
-    'Settings › Gallery: change the list of kinds.'
+    'Settings › Gallery: change the list of kinds.',
+    'Phones: the bottom bar now shows four sections and a More button for the rest (Settings included), instead of a bar you had to swipe sideways. Menus fit the screen and scroll inside.'
   ], test: 'Add a gallery entry with two photos, swap their order, then open it and tap a photo.' },
   { build: 4, when: '2026-12-07', added: [
     'Materials: everything you stock, from sheets (material, thickness, size, cost per m²) to varnish, wood stain, glue, screws, hinges and tape, each with its own unit (sheet, ml, L, piece, pair, roll…).',
