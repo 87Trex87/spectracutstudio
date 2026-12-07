@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 3, when: '2026-12-07', added: [
+    'Importing customers: ones deleted in the other workspace can now be put back with Undo after you remove them.',
+    'Choosing a customer from a list now also searches their extra details.'
+  ], test: 'Import a customer file where one was deleted, tick it to remove, then tap Undo.' },
   { build: 2, when: '2026-12-07', added: [
     'Customers: add, edit and delete, with a photo, type (Trade, Retail, School, Supplier), tags and notes. Call, text, WhatsApp or email from their card.',
     'Customer lists have search, folders, favourites, and a type filter.',
