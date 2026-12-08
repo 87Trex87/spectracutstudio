@@ -478,7 +478,7 @@ function dzAsmSort(S, A) { const parts = dzAsmParts(S), by = new Map(parts.map(p
   const ly = Math.max(10, ...parts.filter(p => !loose.includes(p)).map(p => (A.cards[p.id]?.y ?? 0) + Hc + 60));
   loose.forEach((p, k) => { const c = A.cards[p.id] ||= {}; c.x = 10 + (k % 6) * (W + 30); c.y = ly + Math.floor(k / 6) * (Hc + 30); }); }
 function dzAsmSplit(ov, r) { r = Math.max(0.15, Math.min(0.85, r || 0.5)); ov._split = Math.round(r * 1000) / 1000; ov.style.setProperty('--asm-a', r + 'fr'); ov.style.setProperty('--asm-b', (1 - r) + 'fr'); ov._3d?.draw?.(); }
-function dzAsmClose(S) { S._asmEl?.remove(); S._asmEl = null; S.asmUI = null; }
+function dzAsmClose(S) { const ov = S._asmEl; if (ov) { (ov._off || []).forEach(f => { try { f(); } catch {} }); dz3dFree(ov); ov.remove(); } S._asmEl = null; S.asmUI = null; }
 /* The whole of it again: the map, the panel and the 3D view. */
 function dzAsmDraw(S, only) { const ov = S._asmEl; if (!ov) return; if (!only && dzAsmSync(S)) dzSave(S);
   if (only !== '3d') dzAsmMapDraw(S); if (!only) dzAsmProps(S);
@@ -553,7 +553,8 @@ function dzAsmMapDraw(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(
         <g class="dz-asmtool ${c.flip ? 'on' : ''}" data-cardflip="${p.id}" transform="translate(32 0)"><title>Turn it over, so the other side faces out</title><rect width="26" height="24" rx="5"/><path d="M13 4v16"/><path d="M10 8l-5 4 5 4zM16 8l5 4-5 4z"/></g></g>` : ''}</g>`; }).join('');
   svg.innerHTML = `<g>${links}${grips}${rides}${sits}</g>${cards}${SL ? `<g class="dz-asmtoplink">${links.match(/<g data-link="\d+" class="dz-beltj top">.*?<\/g>/)?.[0] || ''}</g>` : ''}<path id="dz-asmrub" class="dz-asmlink dz-asmrub" d=""/>`; }
 /* The panel under the map: what the picked card, edge or link is, and how to change it. */
-function dzAsmProps(S) { dzAsmProps0(S); dzAsmIsoDraw(S); }
+function dzAsmProps(S) { const box = S._asmEl && $('#dz-asmprops', S._asmEl), sel = S.asmUI.sel || {}, k = sel.link != null ? 'l' + sel.link : sel.card ? 'c' + sel.card : '', top = box?.scrollTop || 0;
+  dzAsmProps0(S); dzAsmIsoDraw(S); if (box) box.scrollTop = k === S.asmUI.pk ? top : 0; S.asmUI.pk = k; }
 /* Top left of the 3D view, for the picked part: the little box to click its place on, and Y to lift it. */
 function dzAsmIsoDraw(S) { const ov = S._asmEl, el = ov && $('#dz-asmiso', ov); if (!el) return; const A = dzAsmDoc(S), id = S.asmUI.sel?.card, p = id && dzAsmParts(S).find(x => x.id === id);
   if (!p) { el.hidden = true; el.innerHTML = ''; return; }
@@ -814,4 +815,10 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
     else if (c && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); $('[data-a="asm-redo"]', ov).click(); }
     else if ((k === 'delete' || k === 'backspace') && U().sel?.link != null) { e.preventDefault(); $('[data-as="unlink"]', ov)?.click(); } };
   addEventListener('keydown', key, true);
-  new ResizeObserver(() => { if (ov.isConnected && U()?.view) { const v = U().view, r = svg.getBoundingClientRect(); if (r.width && r.height) { v.h = v.w * r.height / r.width; vbSet(); } } }).observe(svg); }
+  const ro = new ResizeObserver(() => { if (ov.isConnected && U()?.view) { const v = U().view, r = svg.getBoundingClientRect(); if (r.width && r.height) { v.h = v.w * r.height / r.width; vbSet(); } } }); ro.observe(svg);
+  /* on a phone or tablet the screen keyboard covers the bottom: the overlay keeps to the part still showing, and the box
+     being typed in is scrolled into it */
+  const vv = window.visualViewport, fit = () => { if (!vv) return; const kb = innerHeight - vv.height > 80; ov.style.height = kb ? vv.height + 'px' : ''; ov.style.top = kb ? vv.offsetTop + 'px' : ''; };
+  vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
+  ov.addEventListener('focusin', (e) => { if (e.target.matches('input:not([type=range]), select, textarea')) setTimeout(() => e.target.isConnected && e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }), 350); });
+  ov._off = [() => removeEventListener('keydown', key, true), () => ro.disconnect(), () => { vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); }]; }

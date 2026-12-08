@@ -1,6 +1,12 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 63, when: '2026-12-08', added: [
+    'Assemble: the 3D view no longer piles up a new graphics context each time Assemble opens, so long sessions stay fast.',
+    'Assemble: the side panel keeps its scroll spot while you change the same part, and goes back to the top when you pick another one.',
+    'Assemble: on phones and tablets the panel and mini map share the space so both stay usable, and a box you type in stays above the on-screen keyboard.',
+    'Full screen comes back on your next tap after a file picker or download, or after the app went to the background.'
+  ], test: 'Open and close Assemble many times, then check the 3D view still turns smoothly.' },
   { build: 62, when: '2026-12-08', added: [
     'Assemble: changing a part on the board (cutting a hole or notch with Subtract, Weld, Combine, Separate, or editing its nodes) no longer drops it from Assemble. It keeps its card, place and joins, each join moved to the edge most like the one it was on.',
     'Assemble: Swap, under the Type of a card, puts another shape in the place of that part. The two trade cards and joins.',

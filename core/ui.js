@@ -66,10 +66,10 @@ document.addEventListener('focusout', (e) => { const i = e.target; if (!i.matche
   try { const n = Function('"use strict";return (' + v + ')')(); if (isFinite(n)) { i.value = String(Math.round(n * 1000) / 1000); i.dispatchEvent(new Event('change', { bubbles: true })); } } catch {} }, true);
 
 /* Saves a blob through the browser's download (or the share sheet when the browser can't download). */
-function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
+function download(blob, name) { UI.away(); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
 /* Opens the file chooser; resolves a File or null. */
 /* many: resolves an array of files (empty when cancelled). */
-function pickFile(accept, many) { return new Promise((res) => { const i = document.createElement('input'); i.type = 'file'; if (accept) i.accept = accept; i.multiple = !!many;
+function pickFile(accept, many) { UI.away(); return new Promise((res) => { const i = document.createElement('input'); i.type = 'file'; if (accept) i.accept = accept; i.multiple = !!many;
   i.onchange = () => res(many ? [...i.files] : i.files[0] || null); addEventListener('focus', () => setTimeout(() => { if (!i.files.length) res(many ? [] : null); }, 800), { once: true }); i.click(); }); }
 /* A tick list in a dialog. items [{ id, label, note, on }]. Resolves the ticked ids, or null. */
 async function tickList(title, items, okLabel = 'OK') {
@@ -120,6 +120,13 @@ const UI = {
     document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-fs]'); if (b && document.fullscreenEnabled) fs.onclick(); });
     const fsOn = () => document.querySelectorAll('#fs-btn, [data-fs]').forEach(b => b.classList.toggle('fs-on', !!document.fullscreenElement));
     document.addEventListener('fullscreenchange', fsOn);
+    /* Full screen lost to something else (a file chooser, a share sheet, the app put in the background) comes back with
+       the next tap. Leaving it with the button or Esc, while the app is in front, stays left. */
+    let want = false, back = false;
+    document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) { want = true; back = false; } else if (want) { back = document.hidden || Date.now() - (UI._away || 0) < 4000; if (!back) want = false; } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) UI._away = Date.now(); });
+    const again = () => { if (!back || document.fullscreenElement || !document.fullscreenEnabled) return; back = false; document.documentElement.requestFullscreen().catch(() => { back = true; }); };
+    addEventListener('pointerup', again, true); addEventListener('keyup', again, true);
     $('#open-btn').onclick = () => Files.open();
     $('#help-btn').onclick = () => Tour.page();
     $('#ws-badge').onclick = () => Start.switcher();
@@ -130,6 +137,7 @@ const UI = {
     document.addEventListener('dragover', (e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); });
     document.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (!f || e.target.closest('[data-drop]')) return; e.preventDefault(); if (Boot.booted) Files.open(f); });
   },
+  away() { UI._away = Date.now(); },
   wsBadge() { const b = $('#ws-badge'); if (b && WS.cur) { b.textContent = WS.cur.practice ? 'Practice' : WS.cur.name; b.classList.toggle('practice', !!WS.cur.practice); } },
   /* Tooltips: hover with a mouse or pen, press and hold on touch. */
   tips() {

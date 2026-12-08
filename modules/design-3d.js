@@ -39,12 +39,15 @@ function dz3dParts(model) { if (model.parts) { const out = model.parts.slice(); 
   return out; }
 
 /* The view itself, made once per app screen and rebuilt into whenever the settings change. */
+/* every 3D view made; one whose page has gone is let go of when the next is made */
+const DZ_3D_LIVE = new Set();
 function dz3dShow(el, model) { const st = $('#dz-appstage', el); let V = el._3d;
+  for (const W of DZ_3D_LIVE) if (!W.box.isConnected && W.el !== el) dz3dFree(W.el);
   if (!V) { st.insertAdjacentHTML('beforeend', `<div class="dz-3d" id="dz-3d"><div class="dz-3dmsg muted">Loading the 3D view…</div>
       <div class="dz-3dbar"><button type="button" class="dz-tb" data-3d="open" data-tip="Open or close the lid, doors and drawers">Open</button><button type="button" class="dz-tb" data-3d="tray" data-tip="Lift the tray out, or put it back" hidden>Tray</button><button type="button" class="dz-tb" data-3d="reset" data-tip="Close everything and frame it again">Reset</button>
         <span class="dz-3dsw">${DZ_3D_COLS.map(c => `<button type="button" data-3dc="${c}" style="background:${c}" data-tip="Colour of the preview" aria-label="Colour ${c}"></button>`).join('')}</span></div>
       <div class="dz-3dinfo muted tiny"></div></div>`);
-    V = el._3d = { box: $('#dz-3d', st), open: 0, openT: 0, tray: 0, trayT: 0 }; dz3dWire(el, V); }
+    V = el._3d = { box: $('#dz-3d', st), el, open: 0, openT: 0, tray: 0, trayT: 0 }; DZ_3D_LIVE.add(V); dz3dWire(el, V); }
   V.box.hidden = false; V.model = model;
   if (model.error) { $('.dz-3dmsg', V.box).textContent = model.error; $('.dz-3dmsg', V.box).hidden = false; if (V.group) V.group.visible = false; V.draw?.(); return; }
   dz3dLoad().then(() => { if (!V.scene) dz3dInit(V); if (V.model === model) dz3dBuild(V, model); })
@@ -56,6 +59,10 @@ function dz3dBox(g) { const bb = new THREE.Box3(), v = new THREE.Vector3();
     for (let i = 0; i < P.count; i++) bb.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld)); });
   return bb; }
 function dz3dHide(el) { if (el._3d) el._3d.box.hidden = true; }
+/* Lets go of a 3D view for good: its frame, observer, meshes and the WebGL context (a page may only hold a few). */
+function dz3dFree(el) { const V = el?._3d; if (!V) return; el._3d = null; DZ_3D_LIVE.delete(V); if (V.raf) cancelAnimationFrame(V.raf); V.raf = 1; V.ro?.disconnect();
+  V.scene?.traverse(o => { o.geometry?.dispose(); }); V.mat?.dispose(); V.line?.dispose(); V.matHi?.dispose();
+  if (V.renderer) { V.renderer.dispose(); V.renderer.forceContextLoss?.(); V.renderer.domElement.remove(); } }
 function dz3dInit(V) {
   const R = V.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); V.box.prepend(R.domElement);
   V.scene = new THREE.Scene(); V.cam = new THREE.PerspectiveCamera(35, 1, 1, 100000);
@@ -63,7 +70,7 @@ function dz3dInit(V) {
   const fill = new THREE.DirectionalLight(0xffffff, 0.25); fill.position.set(-0.8, 0.4, -0.6); V.scene.add(fill);
   V.orb = { th: -0.6, ph: 1.05, d: 800, tx: 0, ty: 0, tz: 0 };
   V.draw = () => { if (V.raf) return; V.raf = requestAnimationFrame(() => { V.raf = 0; dz3dFrameDraw(V); }); };
-  new ResizeObserver(() => V.draw()).observe(V.box); }
+  (V.ro = new ResizeObserver(() => V.draw())).observe(V.box); }
 function dz3dBuild(V, model) { $('.dz-3dmsg', V.box).hidden = true;
   const parts = dz3dParts(model); if (parts.error) { $('.dz-3dmsg', V.box).textContent = parts.error; $('.dz-3dmsg', V.box).hidden = false; return; }
   if (V.group) { V.scene.remove(V.group); V.group.traverse(o => { o.geometry?.dispose(); }); }
