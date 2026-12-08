@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 48, when: '2026-12-08', added: [
+    'Assemble: Sits on. A part can sit over another, centred on it and turned the same way, like a lid on the Bottom. By default it rests on top of the walls, so it follows their height; On the part rests it right on that part. Across and Back slide it, Y lifts it, and anything riding on it comes along.',
+    'Assemble: set it in the panel, or drag the new sit tool above a picked card onto the card it sits on. It shows on the map as a grey double line with an arrow at the part sat on.',
+    'Assemble: in a Box or Poly project, a Lift-off or Slide lid put in the Lid place now sits on the Bottom; a Hinged lid still hinges off the back wall.' ], test: 'Pick a Lid, set Sits on to Bottom: it lands on top of the walls, centred. Try On the part, Across, and switching the lid between Lift-off and Hinged.' },
   { build: 47, when: '2026-12-08', added: [
     'Box maker: a box sent with a Key handle now brings the key into Assemble as a Handle on the Lid. The lid gets its two key holes as slots, the key stands in them exactly where the Box maker puts it, and it lifts off with the lid. Before, the key came over as a loose part.' ], test: 'Send a Box or Poly box with a Lift-off lid and a Key handle, open Assemble: the Lid card has two purple slots, the Key handle is a Handle joined to one, and in 3D the key stands on the lid and lifts with it.' },
   { build: 46, when: '2026-12-08', added: [
