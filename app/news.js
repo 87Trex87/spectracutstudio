@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 42, when: '2026-12-08', added: [
+    'Assemble: a Lid attachment is tied to its lid on the map by a dotted string, bowing out from the right of the two cards, so it reads apart from the edge links.',
+    'Box maker: a box sent with a Lift-off lid now arrives with the lid rim as a Lid attachment of the Lid, so they lift off together.' ], test: 'Send a Box with a Lift-off lid and open Assemble: the Lid rim card is a Lid attachment with a dotted string to the Lid, and Open lifts both together.' },
   { build: 41, when: '2026-12-08', added: [
     'Assemble: a new part type, Lid attachment. It rides on a lid and lifts, slides or swings with it in the 3D view. It goes on the first lid by itself, and when there is more than one lid a Moves with list picks which.' ], test: 'Make one part a Lid (try Lift-off, then Hinged) and another a Lid attachment: press Open in 3D and both should move together. With two lids, switch the attachment between them.' },
   { build: 40, when: '2026-12-08', added: [

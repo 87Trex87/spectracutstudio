@@ -168,11 +168,13 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
     const type = p.door ? 'door' : /^(Lid|Top)$/.test(p.name) && p.role === 'lid' ? 'lid' : /(^| )(Bottom|Base|Floor)$/.test(p.name) ? 'floor' : /Shelf|Divider/.test(p.name) ? 'divider' : 'wall';
     const v = (x) => [r2(x.x), r2(x.y), r2(x.z)], anim = p.role ? (p.turn ? { role: p.role, turn: { o: v(p.turn.o), ax: v(p.turn.ax), a: p.turn.a } } : p.move ? { role: p.role, move: v(p.move) } : null) : null;
     const E3 = g.edges.map(E => { const a = V3(E.a.x, E.a.y, 0).applyMatrix4(m), b = V3(E.b.x, E.b.y, 0).applyMatrix4(m); return { a, b, dir: b.clone().sub(a).normalize(), L: a.distanceTo(b) }; });
-    L.push({ id: o.id, name: o.name, g, m, ec, type, anim, E3 }); }
+    L.push({ id: o.id, name: o.name, g, m, ec, type, anim, E3, lidg: p.role === 'lid' }); }
+  /* the other pieces that come off with a lift-off or sliding lid ride on it as Lid attachments */
+  const mainLid = L.find(P => P.type === 'lid'); if (mainLid) for (const P of L) if (P.lidg && P !== mainLid && P.type !== 'door') { P.type = 'lidpart'; P.to = mainLid.id; }
   /* edges that lie along each other, nearest first; an edge joins one other */
   const cand = [];
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const P = L[i], Q = L[j];
-    if (Math.abs(P.ec.dot(Q.ec)) > 0.9 || P.type === 'door' || Q.type === 'door') continue;
+    if (Math.abs(P.ec.dot(Q.ec)) > 0.9 || P.type === 'door' || Q.type === 'door' || (mainLid && P.lidg !== Q.lidg)) continue;
     P.E3.forEach((a, x) => Q.E3.forEach((b, y) => { if (Math.abs(a.dir.dot(b.dir)) < 0.995) return;
       const mid = b.a.clone().add(b.b).multiplyScalar(0.5).sub(a.a), dist = mid.clone().addScaledVector(a.dir, -mid.dot(a.dir)).length(); if (dist > T * 1.6) return;
       const t1 = b.a.clone().sub(a.a).dot(a.dir), t2 = b.b.clone().sub(a.a).dot(a.dir), ov = Math.min(Math.max(t1, t2), a.L) - Math.max(Math.min(t1, t2), 0);
@@ -205,7 +207,7 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
   for (let gi = 0; gi <= grp; gi++) { const col = new Map(); for (const id of order) if (grpOf.get(id) === gi) { const d = depth.get(id), k = col.get(d) || 0; col.set(d, k + 1); pos.set(id, { x: k * 180 + 10, y: y0 + d * 160 }); }
     y0 += col.size * 160 + 30; }
   objs.map(o => o.id).filter(id => !placed.has(id)).forEach((id, k) => pos.set(id, { x: (k % 5) * 190 + 10, y: y0 + Math.floor(k / 5) * 150 }));
-  objs.forEach(({ id }) => { const P = by.get(id); cards[id] = { ...pos.get(id), ...(P ? { type: P.type, m: P.m.toArray().map(x => Math.round(x * 1e5) / 1e5), ...(P.anim ? { anim: P.anim } : {}) } : {}) };
+  objs.forEach(({ id }) => { const P = by.get(id); cards[id] = { ...pos.get(id), ...(P ? { type: P.type, m: P.m.toArray().map(x => Math.round(x * 1e5) / 1e5), ...(P.anim ? { anim: P.anim } : {}), ...(P.to ? { to: P.to } : {}) } : {}) };
     if (place.has(id)) cards[id].pos = place.get(id);
     if (P?.type === 'lid' && model.lid) cards[id].opens = model.lid === 'hinged' || model.lid === 'lift' || model.lid === 'slide' ? model.lid : 'lift'; });
   return { T, cards, links, kind: opts.kind || 'custom', ...(opts.kind === 'poly' ? { sides: opts.sides } : {}) }; }
@@ -331,6 +333,12 @@ function dzAsmMapDraw(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(
   const links = (A.links || []).map((l, i) => { const pa = by.get(l.a[0]), pb = by.get(l.b[0]); const a = pa && dzAsmEdgePt(A, pa, l.a[1]), b = pb && dzAsmEdgePt(A, pb, l.b[1]); if (!a || !b) return '';
     const k = Math.max(40, Math.hypot(b.x - a.x, b.y - a.y) * 0.35), d = `M${r2(a.x)} ${r2(a.y)}C${r2(a.x + a.nx * k)} ${r2(a.y + a.ny * k)} ${r2(b.x + b.nx * k)} ${r2(b.y + b.ny * k)} ${r2(b.x)} ${r2(b.y)}`;
     return `<g data-link="${i}" class="${SL ? sel.link === i ? 'top' : 'dim' : ''}"><path class="dz-asmlhit" d="${d}"/><path class="dz-asmlink ${sel.link === i ? 'on' : ''}" d="${d}"/><circle class="dz-asmldot" cx="${r2(a.x)}" cy="${r2(a.y)}" r="4"/><circle class="dz-asmldot" cx="${r2(b.x)}" cy="${r2(b.y)}" r="4"/></g>`; }).join('');
+  /* a Lid attachment's own string to its lid: dashed, card to card, so it reads apart from edge links */
+  const lidIds = P.filter(p => dzAsmCard(A, p).type === 'lid').map(p => p.id);
+  const rides = P.map(p => { const c = dzAsmCard(A, p); if (c.type !== 'lidpart' || !lidIds.length) return ''; const L = dzAsmCard(A, by.get(lidIds.includes(c.to) ? c.to : lidIds[0]));
+    /* out of each card's right side and round in a bow, so it shows even when the cards are stacked */
+    const ax = c.x + DZ_ASM_CW, ay = c.y + DZ_ASM_CH / 2, bx = L.x + DZ_ASM_CW, by2 = L.y + DZ_ASM_CH / 2, k = 40 + Math.abs(by2 - ay) * 0.2;
+    return `<path class="dz-asmride" d="M${r2(ax)} ${r2(ay)}C${r2(ax + k)} ${r2(ay)} ${r2(bx + k)} ${r2(by2)} ${r2(bx)} ${r2(by2)}"/><circle class="dz-asmridedot" cx="${r2(ax)}" cy="${r2(ay)}" r="3.5"/><circle class="dz-asmridedot" cx="${r2(bx)}" cy="${r2(by2)}" r="3.5"/>`; }).join('');
   const cards = P.map(p => { const c = dzAsmCard(A, p), f = dzAsmFit(p.g), on = sel.card === p.id, X = (q) => r2(f.ox + q.x * f.k), Y = (q) => r2(f.oy + q.y * f.k);
     const d = p.g.rings.map(r => 'M' + r.map(q => X(q) + ' ' + Y(q)).join('L') + 'Z').join('');
     const edges = p.g.edges.map((E, i) => { const key = p.id + ':' + i, j = c.j[i], isOn = (on && sel.edge === i) || ends.has(key), col = isOn ? 'var(--accent)' : linked.has(key) ? '#1fb5a8' : j ? DZ_ASM_JCOL[j] : 'var(--ink3)';
@@ -344,7 +352,7 @@ function dzAsmMapDraw(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(
       <path class="dz-asmshape" d="${d}" fill-rule="evenodd"/>${edges}
       ${on ? `<g transform="translate(${DZ_ASM_CW - 58} -30)"><g class="dz-asmtool" data-cardrot="${p.id}"><title>Turn it 15°. Drag to turn it round in 15° steps, Shift-click to turn it back</title><rect width="26" height="24" rx="5"/><path d="M8.5 15.5a5.5 5.5 0 1 0 1.6-6.4"/><path d="M8.5 5.5v4h4"/></g>
         <g class="dz-asmtool ${c.flip ? 'on' : ''}" data-cardflip="${p.id}" transform="translate(32 0)"><title>Turn it over, so the other side faces out</title><rect width="26" height="24" rx="5"/><path d="M13 4v16"/><path d="M10 8l-5 4 5 4zM16 8l5 4-5 4z"/></g></g>` : ''}</g>`; }).join('');
-  svg.innerHTML = `<g>${links}</g>${cards}${SL ? `<g class="dz-asmtoplink">${links.match(/<g data-link="\d+" class="top">.*?<\/g>/)?.[0] || ''}</g>` : ''}<path id="dz-asmrub" class="dz-asmlink dz-asmrub" d=""/>`; }
+  svg.innerHTML = `<g>${links}</g>${cards}<g>${rides}</g>${SL ? `<g class="dz-asmtoplink">${links.match(/<g data-link="\d+" class="top">.*?<\/g>/)?.[0] || ''}</g>` : ''}<path id="dz-asmrub" class="dz-asmlink dz-asmrub" d=""/>`; }
 /* The panel under the map: what the picked card, edge or link is, and how to change it. */
 function dzAsmProps(S) { dzAsmProps0(S); dzAsmIsoDraw(S); }
 /* Top left of the 3D view, for the picked part: the little box to click its place on, and Y to lift it. */
