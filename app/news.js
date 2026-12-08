@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 27, when: '2026-12-08', added: [
+    'Apps has its own place in the main strip on the left, under Design, so Box maker and the cupboard and cabinet maker are one tap away. The Apps section in the Design side panel is gone.'],
+    test: 'Tap Apps in the left strip and open Box maker: Apps stays lit while you are in it.' },
   { build: 26, when: '2026-12-08', added: [
     'Pen and pencil: Own, Add and Subtract in the bar. Add welds a closed shape or pencil stroke into whatever it overlaps (same colour), so an outline can be drawn in several goes. Subtract cuts it out of what is under it, then it disappears. Own keeps each shape separate, as before.'],
     test: 'Pick the pencil, choose Add, draw two overlapping loops: they become one outline. Choose Subtract and draw a loop inside it: a hole is cut.' },
