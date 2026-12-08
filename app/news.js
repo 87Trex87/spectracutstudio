@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 58, when: '2026-12-08', added: [
+    'Assemble: the settings now sit in a column beside the map instead of under it, so the map keeps its full height. They are grouped into cards (Type, Sits on, Slots, Edge joints; for a link Fold and Move) that fold away, and stay as you left them.',
+    'Assemble: a new button on the map strip hides or shows the settings column.',
+  ], test: 'Open Assemble, pick a part and a link, fold a card, and hide the column from the strip.' },
   { build: 57, when: '2026-12-08', added: [
     'Board panel: a picked shape moves with an arrow pad (Shift for 10 mm) and the middle centres it on the sheet. Width, height, rotate, corners, sides, points and text size step with arrows, with a reset where there is a default.',
     'Board panel: Kerf test, Waffle grid, Grid and snapping, Unlock, Simplify and Edit nodes are icons, and the notes sit behind the little i and the tooltips.',

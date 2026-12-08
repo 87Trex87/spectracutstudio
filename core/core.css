@@ -552,3 +552,15 @@ body[data-view="design-edit"] #topbar { display: none; }
 #dz-panel .dz-apv input { height:24px; } .dz-bdpad { grid-template-columns:repeat(3, 22px); grid-template-rows:repeat(3, 22px); }
 .dz-icacts .dz-ib { width:32px; height:30px; } .dz-icacts .dz-ib svg { width:18px; height:18px; stroke-width:1.7; }
 #dz-panel summary .dz-apinfo, .dz-lh .dz-apinfo { margin-left:6px; vertical-align:middle; }
+/* Assemble: the settings panel is a column beside the map, in folding cards */
+.dz-asmleft { grid-template-rows: 1fr; grid-template-columns: minmax(0, 1fr) 256px; }
+.dz-asm[data-insp="0"] .dz-asmleft { grid-template-columns: minmax(0, 1fr); } .dz-asm[data-insp="0"] .dz-asmprops { display:none; }
+.dz-asmprops { max-height:none; border-top:0; border-left:1px solid var(--line); padding:8px; display:flex; flex-direction:column; gap:6px; }
+.dz-asmprops .dz-asmhd { position:sticky; top:-8px; z-index:1; background:var(--bg2); margin:-8px -8px 0; padding:8px; border-bottom:1px solid var(--line); flex-wrap:wrap; } .dz-apname { max-width:none; min-width:0; }
+.dz-apcard { border:1px solid var(--line); border-radius:6px; background:var(--bg); }
+.dz-apcard > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:5px; padding:6px 8px; font:600 10px var(--cond); letter-spacing:.08em; text-transform:uppercase; color:var(--ink2); }
+.dz-apcard > summary::-webkit-details-marker { display:none; } .dz-apcard > summary::after { content:''; margin-left:auto; width:6px; height:6px; border-right:1.5px solid var(--ink3); border-bottom:1.5px solid var(--ink3); transform:rotate(-45deg); transition:transform .15s; }
+.dz-apcard[open] > summary::after { transform:rotate(45deg); } .dz-apcb { padding:0 8px 8px; } .dz-apcb > .dz-seg:first-child { margin-top:0; }
+.dz-asmprops .dz-segic { flex-wrap:wrap; } .dz-asmprops .dz-segic .dz-tb { flex:1 0 38px; }
+.dz-asmprops .dz-apstp { grid-template-columns:44px 24px minmax(0,1fr) 24px 24px; }
+@media (max-aspect-ratio: 1/1) { .dz-asmleft { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; } .dz-asmprops { border-left:0; border-top:1px solid var(--line); max-height:34vh; } }
