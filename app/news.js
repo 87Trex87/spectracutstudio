@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 52, when: '2026-12-08', added: [
+    'Assemble: belt bridges now lie across the belt they pass over, and small arrows on each belt show its direction in place of the moving surface.',
+  ], test: 'Open a box map in Assemble and look where two belts cross.' },
   { build: 51, when: '2026-12-08', added: [
     'Assemble: the map connections are now belts. Each runs round the cards in straight runs and square turns, never across a card, and goes over a little bridge where it has to cross another.',
     'Assemble: edge joins are teal belts with a moving surface, handles are gold belts, Lid attachments a dotted teal string and Sits on a grey double string, all routed the same way. While a card is dragged they draw straight, and route again when it is let go.',

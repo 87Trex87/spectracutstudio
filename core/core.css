@@ -514,3 +514,7 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-isof text { font-size: .085px; fill: var(--ink); pointer-events: none; font-weight: 600; }
 .dz-isobar { display: flex; align-items: center; gap: 4px; } .dz-isobar .dz-sp { flex: 1; } .dz-isobar .dz-tb { height: 24px; padding: 0 9px; font-size: 10.5px; } .dz-isobar .dz-tb.on { border-color: var(--accent); color: var(--ink); }
 @media (max-aspect-ratio: 1/1) { .dz-asmbody { grid-template-columns: 1fr; grid-template-rows: minmax(0, var(--asm-a, 1fr)) 8px minmax(0, var(--asm-b, 1fr)); } .dz-asmsplit { cursor: row-resize; } .dz-asmsplit::after { width: 28px; height: 2px; } .dz-asmprops { max-height: 24vh; } .dz-asmtop .dz-asmtip { display: none; } }
+
+.dz-belt-run { display:none; }
+.dz-belt-arr { fill:none; stroke:#06201d; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
+[data-link].dim .dz-belt-arr { opacity:.2; }
