@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 21, when: '2026-12-08', added: [
+    'Box maker is open in Apps: Box, Slope and Poly in one section, with FORMAthing finger joints, a live preview of the flat parts, and Send to a design.',
+    'Box maker lids: closed, open, hinged, lift-off and sliding. Book is a lid choice too: the cover bends at the spine with a flex cut, with a round or square spine, a latch and five cut patterns.',
+    'Box maker: Poly offers a closed, open or lift-off top and leaves out the hinged wall doors. Boxes can have compartments and a lift-out tray. Parts are drawn without kerf; Export adds it.'
+  ], test: 'Open Apps, then Box maker. Try each lid, then Slope and Poly, then pick Book and tap Send to a design.' },
   { build: 20, when: '2026-12-08', added: [
     'Kerf now lives in one place: Export. Draw without kerf, then Export adds it to a copy of every cut outline (holes shrink by half). Your drawing never changes.',
     'Kerf: Export can bake it into selected shapes instead. Those shapes show a K tag with the amount, and Export never adds kerf to them twice. Kerf has left the Laser menu.',

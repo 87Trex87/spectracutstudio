@@ -62,7 +62,7 @@ Modules.define({
     design: { nav: true, navOrder: 40, title: () => Modules.label(Modules.get('design')), get icon() { return Modules.get('design').icon; }, ...listPage(DZ_LIST) },
     'design-edit': { parent: 'design', title: () => 'Design', render: () => '<div class="dz" id="dz"></div>', mount: (id, el) => dzOpen(id, el) },
     'design-apps': { parent: 'design', title: () => 'Apps', render: () => dzAppsPage() },
-    'design-app': { parent: 'design-apps', title: () => 'App', render: () => '<div id="dz-appbox"></div>', mount: (id, el) => { $('#dz-appbox', el).innerHTML = dzAppPage(id); dzAppMount(el); } }
+    'design-app': { parent: 'design-apps', title: () => 'App', render: () => '<div id="dz-appbox"></div>', mount: (id, el) => { $('#dz-appbox', el).innerHTML = dzAppPage(id); dzAppMount(el, id); } }
   },
   home: [{ route: 'design', group: 'Work' }],
   exportKind: Xchg.section('designs'),
