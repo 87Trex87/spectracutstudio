@@ -2,7 +2,7 @@
 /* SpectraCutStudio app layer: the build number and the app's own migrations, tables, views, settings,
    section files, tour stops and seed data. Laser tools (Phase 3+) register here. */
 const App = {
-  build: 42,
+  build: 43,
   news: NEWS,
   migrations: [],          /* append-only, tracked as mig:app */
   tables: {},              /* the app's own tables for merge: { table: { section, fk, refs, scan, key } } */

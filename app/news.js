@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 43, when: '2026-12-08', added: [
+    'Assemble: a new part type, Top support, with its own place on the little box. A Box or Poly box now has two tops there: the Top support across the walls and the Lid above it, which sits a sheet higher when both are placed.',
+    'Assemble: the little box shows each Lid attachment as a small plate hung under the lid. Click it to pick that part.',
+    'Box maker: a box sent with a Support top arrives with it placed as the Top support, and the Front and Back places on the little box now match the Front and Back parts.' ], test: 'Send a Box with a Lift-off lid and a Support top, open Assemble and pick the Lid: the little box shows the Lid, the rim plate under it and the Top support. Re-place a part: the lid should stay a sheet above the support.' },
   { build: 42, when: '2026-12-08', added: [
     'Assemble: a Lid attachment is tied to its lid on the map by a dotted string, bowing out from the right of the two cards, so it reads apart from the edge links.',
     'Box maker: a box sent with a Lift-off lid now arrives with the lid rim as a Lid attachment of the Lid, so they lift off together.' ], test: 'Send a Box with a Lift-off lid and open Assemble: the Lid rim card is a Lid attachment with a dotted string to the Lid, and Open lifts both together.' },
