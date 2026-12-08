@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 71, when: '2026-12-08', added: [
+    'Assemble: rebuilt so every part stands only where its belts fold it from the Floor, the same way you would join it by hand. A part is never shown mirrored, and Turn it over on a card is what puts its other side inside.',
+    'Assemble: Box maker and Cabinet maker designs now arrive joined up exactly as if you had joined them by hand, so unhooking and rejoining a belt leaves every part where it was.',
+    'Assemble: assemblies from before this build are changed over once when opened, and still look the same.'
+  ], test: 'Make a Cabinet in the Cabinet maker, unhook the Back from the Bottom, drag it back on, and check nothing turns or moves.' },
   { build: 70, when: '2026-12-08', added: [
     'Assemble: unhooking a belt from a Box maker box and joining it again now leaves every part where it was. A side held on by its other belts stays put, and a part you fully unhooked goes back to its own place.'
   ], test: 'In a Poly box, remove the belt between the Bottom and one side, check it stays put, then drag it back on.' },
