@@ -519,3 +519,21 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-belt-arr { fill:none; stroke:#06201d; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
 [data-link].dim .dz-belt-arr { opacity:.2; }
 .dz-bridge-gap { fill:none; stroke:rgb(21,18,14); stroke-width:14; stroke-linecap:butt; pointer-events:none; }
+/* Assemble: tool strip and panel */
+.dz-asmzoom { display:none; }
+.dz-asmstrip { position:absolute; left:8px; top:8px; display:flex; flex-direction:column; gap:2px; padding:3px; background:var(--bg2); border:1px solid var(--line2); border-radius:6px; z-index:2; }
+.dz-asmstrip .dz-ib { width:28px; height:28px; } .dz-asmstrip .dz-ib svg, .dz-asmprops .dz-ib svg, .dz-asmiso .dz-ib svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.dz-asmstrip .dz-ib.on { border-color:var(--accent); color:var(--accent); } .dz-asmstripd { height:1px; background:var(--line2); margin:3px 2px; }
+.dz-asmprops { padding:6px 10px 8px; } .dz-asmprops .dz-asmhd { display:flex; align-items:center; gap:8px; } .dz-apname { flex:1; height:26px; font-weight:600; max-width:260px; }
+.dz-apgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:4px 18px; }
+.dz-aphd { display:flex; align-items:center; gap:4px; } .dz-apinfo { display:inline-flex; color:var(--ink3); cursor:help; } .dz-apinfo svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+.dz-asmtop .dz-apinfo svg { width:16px; height:16px; }
+.dz-asmprops .dz-segic .dz-tb { height:28px; flex:1 1 0; min-width:28px; } .dz-asmprops .dz-segic .dz-tb svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.dz-asmprops .dz-seg .dz-tb.on { background:color-mix(in srgb, var(--accent) 18%, transparent); color:var(--accent); }
+.dz-apstp { display:grid; grid-template-columns:46px 24px 1fr 24px 24px; align-items:center; gap:3px; margin:3px 0; font-size:11px; color:var(--ink2); }
+.dz-asmprops .dz-ib { width:24px; height:24px; } .dz-apv { display:flex; align-items:center; gap:3px; } .dz-apv input { width:100%; height:24px; text-align:center; padding:0 3px; font-size:11.5px; } .dz-apv em { font-style:normal; font-size:10px; color:var(--ink3); }
+.dz-apdef.off { opacity:.3; }
+.dz-appad { display:flex; align-items:center; gap:10px; margin:4px 0; } .dz-appadg { display:grid; grid-template-columns:repeat(4, 24px); grid-template-rows:repeat(3, 24px); gap:2px; } .dz-appadg i { display:block; }
+.dz-appadv { display:flex; flex-direction:column; gap:3px; flex:1; } .dz-appadv label { display:grid; grid-template-columns:46px 1fr; align-items:center; gap:4px; font-size:11px; color:var(--ink2); } .dz-appadv input { height:22px; text-align:center; font-size:11.5px; padding:0 3px; }
+.dz-asmslots { display:flex; align-items:center; gap:3px; flex-wrap:wrap; } .dz-asmslots .dz-seg { flex:0 0 auto; margin:0; } .dz-apchip { width:26px; height:26px; justify-content:center; padding:0; }
+.dz-asmiso .dz-ib { width:26px; height:26px; } .dz-asmiso .dz-ib.on { border-color:var(--accent); color:var(--accent); }

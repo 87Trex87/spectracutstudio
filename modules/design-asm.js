@@ -388,16 +388,15 @@ function dzAsmOpen(S) { if ($('#dz-asm', S.el)) return;
   S.asmUI = { sel: null, full: localStorage.getItem('scs_asm_full') || 'split', view: null };
   const ov = document.createElement('div'); ov.className = 'dz-asm'; ov.id = 'dz-asm'; ov.dataset.full = S.asmUI.full;
   const vb = (f, tip, ic) => `<button type="button" class="dz-ib" data-asv="${f}" data-tip="${tip}" aria-label="${tip}"><svg viewBox="0 0 24 24">${ic}</svg></button>`;
-  ov.innerHTML = `<div class="dz-asmtop"><b>Assemble</b><span class="muted tiny dz-asmtip">Drag from an edge of one part to an edge of another to join them</span><span class="dz-sp"></span>
+  ov.innerHTML = `<div class="dz-asmtop"><b>Assemble</b><span class="dz-apinfo" data-tip="Drag from an edge of one part to an edge of another to join them">${dzAsmI('info')}</span><span class="dz-sp"></span>
       ${dzB('asm-undo', 'undo', 'Undo (Ctrl+Z)')}${dzB('asm-redo', 'redo', 'Redo (Ctrl+Y)')}<span class="dz-div"></span>
-      <button type="button" class="dz-ib" data-a="asm-sort" data-tip="Sort: lay the map out like an unfolded box, each part turned to face the part it joins, so the links run short" aria-label="Sort the map"><svg viewBox="0 0 24 24">${DZ_ASM_IC.sort}</svg></button><span class="dz-div"></span>
       ${vb('map', 'The map only', '<rect x="3" y="4" width="18" height="16" rx="1"/><rect x="6" y="8" width="5" height="4"/><rect x="13" y="12" width="5" height="4"/><path d="M11 10h2v4"/>')}
       ${vb('split', 'Map and 3D side by side', '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16"/>')}
       ${vb('3d', 'The 3D view only', '<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>')}<span class="dz-div"></span>
       <button type="button" class="dz-ib" data-fs aria-label="Full screen" data-tip="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button type="button" class="btn small" data-a="asm-close" data-tip="Back to the board (Esc)">Done</button></div>
     <div class="dz-asmbody"><div class="dz-asmleft"><div class="dz-asmmap"><svg id="dz-asmsvg" xmlns="http://www.w3.org/2000/svg"></svg>
-        <div class="dz-asmzoom"><button type="button" class="dz-ib" data-asz="0.8" data-tip="Zoom in">+</button><button type="button" class="dz-ib" data-asz="1.25" data-tip="Zoom out">−</button><button type="button" class="dz-ib" data-asz="0" data-tip="Fit every card">⤢</button></div><div class="dz-asmpop" id="dz-asmpop" hidden></div></div>
+        <div class="dz-asmstrip" id="dz-asmstrip"></div><div class="dz-asmpop" id="dz-asmpop" hidden></div></div>
       <div class="dz-apppanel dz-asmprops" id="dz-asmprops"></div></div>
       <div class="dz-asmsplit" id="dz-asmsplit" data-tip="Drag to share the room between the map and the 3D view. Double-click for half and half"></div>
       <div class="dz-asmright"><div class="dz-asm3d" id="dz-appstage"></div><div class="dz-asmiso" id="dz-asmiso" hidden></div></div></div>`;
@@ -511,53 +510,93 @@ function dzAsmIsoDraw(S) { const ov = S._asmEl, el = ov && $('#dz-asmiso', ov); 
   const places = dzAsmPlaces(A), cur = A.cards[id]?.pos, nm = places.find(x => x[0] === cur)?.[1], y = +A.cards[id]?.lift || 0;
   el.hidden = false;
   el.innerHTML = (places.length ? `<div class="dz-asmisol"><div class="dz-isobox">${dzAsmIso(A, S, id)}</div><div class="dz-isobar"><span class="muted tiny">${nm ? esc(nm) : A.cards[id]?.type === 'lidpart' ? 'Rides on the lid' : 'Click its place'}</span><span class="dz-sp"></span>`
-    + `<button type="button" class="dz-tb" data-as="posnext" data-v="1" data-tip="Put it in the next place round">Next</button><button type="button" class="dz-tb ${cur ? '' : 'on'}" data-as="poscustom" data-v="1" data-tip="No set place: join it by hand, and its joins stay as they are">Custom</button></div></div>` : '')
+    + `${dzAp.btn('posnext', '1', 'next', 'Put it in the next place round')}${dzAp.btn('poscustom', '1', 'hand', 'Custom: no set place, join it by hand and its joins stay as they are', cur ? '' : 'on')}</div></div>` : '')
     + `<div class="dz-af dz-asmy" data-tip="Y: lift this part up or down in mm, on its own (the parts joined to it stay put). For a top or bottom that has to sit up level with slots"><span>Y</span>`
-    + `<input type="range" data-asn="lift" min="-100" max="100" step="0.5" value="${y}" aria-label="Lift"><input class="in" type="number" data-asn="lift" step="0.5" value="${y}" aria-label="Lift in mm"><span class="muted tiny">mm</span></div>`; }
-function dzAsmProps0(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S), by = new Map(P.map(p => [p.id, p])), sel = S.asmUI.sel || {}, box = $('#dz-asmprops', ov), { sec, seg, num } = dzAf;
-  const T = num('asn', 'T', 'Thick', +A.T || 3, 'The sheet thickness every part is made from', 1, 12, 0.5);
+    + `<input type="range" data-asn="lift" min="-100" max="100" step="0.5" value="${y}" aria-label="Lift"><input class="in" type="number" data-asn="lift" step="0.5" value="${y}" aria-label="Lift in mm"><span class="muted tiny">mm</span><button type="button" class="dz-ib dz-apdef ${y ? '' : 'off'}" data-asmr="lift" data-v="0" data-tip="Back to 0" aria-label="Y back to 0">${dzAsmI('reset')}</button></div>`; }
+/* Panel icons, by setting:value. A button with no icon shows its short label. */
+const DZ_ASM_SIC = {
+  'type:floor': '<path d="M3 15l6-4h12l-6 4z"/>', 'type:wall': '<rect x="8" y="4" width="8" height="16"/>', 'type:lid': '<path d="M4 13h16v7H4z"/><path d="M4 9l15-4" />',
+  'type:support': '<path d="M3 8h18M6 8v12M18 8v12"/>', 'type:lidpart': '<path d="M3 11h18v4H3z"/><rect x="8" y="5" width="8" height="5"/>', 'type:handle': '<path d="M5 17V12a7 7 0 0 1 14 0v5"/><path d="M3 17h4M17 17h4"/>',
+  'type:door': '<rect x="6" y="3" width="12" height="18"/><circle cx="15" cy="12" r="1"/>', 'type:divider': '<rect x="3" y="5" width="18" height="14"/><path d="M12 5v14"/>', 'type:other': '<path d="M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.5V14M12 17.5v.5"/>',
+  'opens:hinged': '<path d="M4 20h16"/><path d="M4 20L16 8"/><path d="M14 17a10 10 0 0 0-3-6"/>', 'opens:lift': '<path d="M4 20h16M6 12h12"/><path d="M12 9V3M9 6l3-3 3 3"/>', 'opens:slide': '<path d="M3 16h18M3 12h10"/><path d="M15 12h6M18 9l3 3-3 3"/>',
+  'flip:0': '<path d="M5 18L12 6l7 12z"/>', 'flip:1': '<path d="M5 6l7 12 7-12z"/>',
+  'sitauto:1': '<path d="M4 7h16"/><path d="M6 10v10M18 10v10M6 20h12"/>', 'sitauto:0': '<path d="M4 16h16"/><path d="M4 20h16"/>',
+  'hride:1': '<path d="M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2M9 12h6"/>', 'hride:0': '<path d="M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2"/><path d="M4 4l16 16"/>',
+  'hasslots:0': '<rect x="3" y="5" width="18" height="14"/>', 'hasslots:1': '<rect x="3" y="5" width="18" height="14"/><rect x="7" y="10" width="10" height="3"/>',
+  'slside:out': '<path d="M3 16h18"/><path d="M12 15V4M9 7l3-3 3 3"/>', 'slside:in': '<path d="M3 8h18"/><path d="M12 9v11M9 17l3 3 3-3"/>',
+  'akind:cube': '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>', 'akind:poly': '<path d="M12 3l8 6-3 11H7L4 9z"/>', 'akind:custom': '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><path d="M10 7h4v7"/>',
+  turnl: '<path d="M4 9a8 8 0 1 1 1 7"/><path d="M4 4v5h5"/>', turnr: '<path d="M20 9a8 8 0 1 0-1 7"/><path d="M20 4v5h-5"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  reset: '<path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  next: '<path d="M5 12h12M13 7l5 5-5 5"/>', hand: '<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1a5 5 0 0 1-4.2-2.3L4 15a1.5 1.5 0 0 1 2.5-1.6L8 15"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', unsit: '<path d="M4 9h16M4 13h16"/><path d="M5 4l14 16"/>',
+  au: '<path d="M6 15l6-6 6 6"/>', ad: '<path d="M6 9l6 6 6-6"/>', al: '<path d="M15 6l-6 6 6 6"/>', ar: '<path d="M9 6l6 6-6 6"/>' };
+const dzAsmI = (k) => `<svg viewBox="0 0 24 24">${DZ_ASM_SIC[k] || DZ_ASM_IC[k] || ''}</svg>`;
+/* the panel's little parts: icon choice rows, a heading with its help behind a tooltip, steppers and move pads */
+const dzAp = {
+  seg: (k, v, opts, ic = (id) => DZ_ASM_SIC[k + ':' + id] || (k === 'joint' && DZ_ASM_IC[id]) || (k === 'hon' && DZ_ASM_SIC['type:' + id])) => `<div class="dz-seg dz-segic">${opts.map(([id, l, t]) => { const i = ic(id);
+    return `<button type="button" class="dz-tb ${String(v) === String(id) ? 'on' : ''}" data-as="${k}" data-v="${id}" data-tip="${esc(l + ': ' + t)}" aria-label="${esc(l)}">${i ? `<svg viewBox="0 0 24 24">${i}</svg>` : esc(l)}</button>`; }).join('')}</div>`,
+  hd: (t, tip) => `<div class="dz-shg dz-aphd">${t}${tip ? `<span class="dz-apinfo" data-tip="${esc(tip)}">${dzAsmI('info')}</span>` : ''}</div>`,
+  btn: (as, v, ic, tip, cls = '') => `<button type="button" class="dz-ib ${cls}" data-as="${as}" data-v="${v}" data-tip="${esc(tip)}" aria-label="${esc(tip)}">${dzAsmI(ic)}</button>`,
+  /* one value: its name, arrows either side of the box, and back to its default */
+  stp: (k, l, v, tip, min, max, st, def, u = 'mm') => `<div class="dz-apstp" data-tip="${esc(tip + '. The arrows step ' + st + (u === '°' ? '°' : ' ' + u) + ', with Shift ten times that')}"><span>${l}</span>`
+    + `<button type="button" class="dz-ib" data-asmv="${k}" data-d="${-st}" data-min="${min}" data-max="${max}" aria-label="Less">${dzAsmI('al')}</button><span class="dz-apv"><input class="in" inputmode="decimal" data-asn="${k}" value="${v ?? def}" aria-label="${esc(l)}"><em>${u}</em></span>`
+    + `<button type="button" class="dz-ib" data-asmv="${k}" data-d="${st}" data-min="${min}" data-max="${max}" aria-label="More">${dzAsmI('ar')}</button>`
+    + `<button type="button" class="dz-ib dz-apdef ${+v === +def ? 'off' : ''}" data-asmr="${k}" data-v="${def}" data-tip="Back to ${def}${u === '°' ? '°' : ' ' + u}" aria-label="Default">${dzAsmI('reset')}</button></div>`,
+  /* a move: arrow pad (left/right for kx, up/down for ky, the side pair for kz), the values, and the middle puts all back to 0 */
+  pad: (tip, X, Y, Z) => { const ar = (k, d, ic, t) => k ? `<button type="button" class="dz-ib" data-asmv="${k[0]}" data-d="${d}" data-min="${k[3]}" data-max="${k[4]}" data-tip="${esc(t)}" aria-label="${esc(t)}">${dzAsmI(ic)}</button>` : '<i></i>', all = [X, Y, Z].filter(Boolean);
+    return `<div class="dz-appad" data-tip="${esc(tip + '. Each arrow moves 1 mm, with Shift 10 mm. The middle puts it back')}"><div class="dz-appadg">${ar(Z, 1, 'au', Z && Z[1] + ' +')}${ar(Y, Y && Y[5] ? -1 : 1, 'au', Y && Y[1] + (Y[5] ? ' -' : ' +'))}${ar(Z, -1, 'ad', Z && Z[1] + ' -')}${ar(X, -1, 'al', X && X[1] + ' -')}`
+      + `<button type="button" class="dz-ib dz-apdef" data-asmr="${all.map(k => k[0]).join(',')}" data-v="0" data-tip="Back to the middle" aria-label="Reset">${dzAsmI('reset')}</button>${ar(X, 1, 'ar', X && X[1] + ' +')}<i></i>${ar(Y, Y && Y[5] ? 1 : -1, 'ad', Y && Y[1] + (Y[5] ? ' +' : ' -'))}<i></i></div>`
+      + `<div class="dz-appadv">${all.map(k => `<label><span>${k[1]}</span><input class="in" inputmode="decimal" data-asn="${k[0]}" value="${k[2]}" aria-label="${esc(k[1])}"></label>`).join('')}</div></div>`; } };
+/* The tool strip on the map: always the map tools, then the tools for what is picked. */
+function dzAsmStrip(S) { const ov = S._asmEl, el = ov && $('#dz-asmstrip', ov); if (!el) return; const A = dzAsmDoc(S), sel = S.asmUI.sel || {}, b = dzAp.btn;
+  let h = `<button type="button" class="dz-ib" data-a="asm-sort" data-tip="Sort: lay the map out like an unfolded box, each part turned to face the part it joins" aria-label="Sort the map">${dzAsmI('sort')}</button>`
+    + `<button type="button" class="dz-ib" data-asz="0.8" data-tip="Zoom in" aria-label="Zoom in">${dzAsmI('plus')}</button><button type="button" class="dz-ib" data-asz="1.25" data-tip="Zoom out" aria-label="Zoom out">${dzAsmI('minus')}</button><button type="button" class="dz-ib" data-asz="0" data-tip="Fit every card" aria-label="Fit">${dzAsmI('fit')}</button>`;
+  const l = sel.link != null && A.links?.[sel.link], c = sel.card && A.cards?.[sel.card];
+  if (l) h += `<span class="dz-asmstripd"></span>` + b('flip', l.flip ? '0' : '1', 'flip:' + (l.flip ? '0' : '1'), l.flip ? 'Flipped: click to turn it back as drawn' : 'Flip: turn the part over, end for end along the edge', l.flip ? 'on' : '') + b('unlink', '1', 'trash', 'Remove the link (Delete). Undo brings it back');
+  else if (sel.card) h += `<span class="dz-asmstripd"></span>` + b('crot', '-15', 'turnl', 'Turn the card 15° left on the map (nothing moves in 3D)') + b('crot', '15', 'turnr', 'Turn the card 15° right on the map (nothing moves in 3D)') + (c?.sit ? b('sit', '', 'unsit', 'Stop it sitting on the other part') : '');
+  el.innerHTML = h; }
+function dzAsmProps0(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S), by = new Map(P.map(p => [p.id, p])), sel = S.asmUI.sel || {}, box = $('#dz-asmprops', ov), { seg, hd, stp, pad } = dzAp;
+  dzAsmStrip(S);
+  const T = stp('T', 'Thick', +A.T || 3, 'The sheet thickness every part is made from', 1, 12, 0.5, 3);
   if (sel.link != null && A.links?.[sel.link]) { const l = A.links[sel.link], pa = by.get(l.a[0]), pb = by.get(l.b[0]);
-    const nm = (p, e) => p ? `${esc(dzAsmName(S, p.o, p.i))} edge ${e + 1}` : '?';
-    box.innerHTML = `<div class="dz-asmhd"><b>Link</b><span class="muted tiny">${nm(pa, l.a[1])} to ${nm(pb, l.b[1])}</span></div>`
-      + num('asn', 'ang', 'Angle', l.ang ?? 90, 'How far the second part folds up off the first: 90 stands it square, 0 lays it flat beside it', 0, 180, 1, '°')
-      + num('asn', 'ox', 'Along', l.ox || 0, 'Slide it along the edge', -100, 100, 0.5) + num('asn', 'oy', 'Up', l.oy || 0, 'Move it up or down, away from the edge', -100, 100, 0.5)
-      + num('asn', 'oz', 'In', l.oz || 0, 'Move it in or out, through its thickness', -50, 50, 0.5)
-      + seg('as', 'flip', l.flip ? '1' : '0', [['0', 'As drawn', 'The part faces the way it was drawn'], ['1', 'Flipped', 'Turn the part over, end for end along the edge']])
-      + `<div class="dz-asmact"><button type="button" class="btn small" data-as="unlink" data-v="1" data-tip="Take this link away (Undo brings it back)">Remove the link</button></div>`; return; }
+    const nm = (p, e) => p ? `${esc(dzAsmName(S, p.o, p.i))} ${e + 1}` : '?';
+    box.innerHTML = `<div class="dz-asmhd"><b>Link</b><span class="muted tiny" data-tip="From this part and edge to that one">${nm(pa, l.a[1])} → ${nm(pb, l.b[1])}</span></div>`
+      + `<div class="dz-apgrid"><div>` + hd('Fold', 'How far the second part folds up off the first: 90 stands it square, 0 lays it flat beside it') + stp('ang', 'Angle', l.ang ?? 90, 'The fold angle', 0, 180, 15, 90, '°')
+      + hd('Facing') + seg('flip', l.flip ? '1' : '0', [['0', 'As drawn', 'The part faces the way it was drawn'], ['1', 'Flipped', 'Turned over, end for end along the edge']]) + `</div><div>`
+      + hd('Move', 'Nudge the joined part: along the edge, up or down off it, and in or out through its thickness') + pad('Move the joined part', ['ox', 'Along', l.ox || 0, -100, 100], ['oy', 'Up', l.oy || 0, -100, 100], ['oz', 'In', l.oz || 0, -50, 50]) + `</div></div>`; return; }
   const p = by.get(sel.card);
   if (p) { const c = dzAsmCard(A, p);
-    let h = `<div class="dz-asmhd"><b>${esc(dzAsmName(S, p.o, p.i))}</b><span class="muted tiny">${r2(p.g.w)} × ${r2(p.g.h)} mm · ${p.g.edges.length} edges</span></div>`
-      + `<label class="dz-af dz-aftxt" data-tip="The part's name, on the board too"><span>Name</span><input class="in" data-astxt="name" value="${esc(p.o.name || '')}" placeholder="${esc(dzAsmName(S, p.o, p.i))}"></label>`
-      + seg('as', 'type', c.type, DZ_ASM_TYPES);
-    if (c.type === 'lid') h += `<div class="dz-shg">Opens</div>` + seg('as', 'opens', c.opens, DZ_ASM_OPENS);
+    let h = `<div class="dz-asmhd"><input class="in dz-apname" data-astxt="name" value="${esc(p.o.name || '')}" placeholder="${esc(dzAsmName(S, p.o, p.i))}" data-tip="The part's name, on the board too" aria-label="Name"><span class="muted tiny">${r2(p.g.w)} × ${r2(p.g.h)} mm</span></div>`
+      + hd('Type', 'What the part is: it sets how it stands when joined') + seg('type', c.type, DZ_ASM_TYPES);
+    let L = '', R = '';
+    if (c.type === 'lid') L += hd('Opens') + seg('opens', c.opens, DZ_ASM_OPENS);
+    const pick = (k, list, cur, tip) => `<select class="in dz-segsel dz-asmlidto" data-segattr="as" data-segk="${k}" data-tip="${esc(tip)}">${list}</select>`;
     if (c.type === 'lidpart') { const lids = P.filter(x => dzAsmCard(A, x).type === 'lid'), to = lids.some(x => x.id === c.to) ? c.to : lids[0]?.id;
-      h += `<div class="dz-shg">Moves with</div>` + (lids.length ? `<select class="in dz-segsel dz-asmlidto" data-segattr="as" data-segk="lidto" data-tip="The lid this part rides on: it lifts, slides or swings with it">${lids.map(x => `<option value="${x.id}" ${x.id === to ? 'selected' : ''}>${esc(dzAsmName(S, x.o, x.i))}</option>`).join('')}</select>`
-        : `<p class="muted tiny">There is no Lid yet: make a part a Lid and this one moves with it.</p>`); }
+      L += hd('Moves with', lids.length ? '' : 'There is no Lid yet: make a part a Lid and this one moves with it') + (lids.length ? pick('lidto', lids.map(x => `<option value="${x.id}" ${x.id === to ? 'selected' : ''}>${esc(dzAsmName(S, x.o, x.i))}</option>`).join(''), to, 'The lid this part rides on: it lifts, slides or swings with it') : `<p class="muted tiny">No lid yet</p>`); }
     if (c.type === 'handle') { const on = c.on || 'lid', hs = P.filter(x => x.id !== p.id && dzAsmCard(A, x).type === on), to = dzAsmHost(A, P, c), nm = DZ_ASM_HON.find(x => x[0] === on)[1];
-      h += `<div class="dz-shg">Goes on</div>` + seg('as', 'hon', on, DZ_ASM_HON)
-        + (hs.length ? `<select class="in dz-segsel dz-asmlidto" data-segattr="as" data-segk="hto" data-tip="Which ${nm.toLowerCase()} the handle is on">${hs.map(x => `<option value="${x.id}" ${x.id === to ? 'selected' : ''}>${esc(dzAsmName(S, x.o, x.i))}</option>`).join('')}</select>`
-          : `<p class="muted tiny">There is no ${nm} yet: make a part a ${nm} and the handle goes on it.</p>`)
-        + (on === 'lid' || on === 'door' ? `<div class="dz-shg">Moves with the ${nm.toLowerCase()}</div>` + seg('as', 'hride', c.ride === false ? '0' : '1', [['1', 'Yes', 'It opens with the ' + nm.toLowerCase()], ['0', 'No', 'It stays put when the ' + nm.toLowerCase() + ' opens']]) : ''); }
+      L += hd('Goes on') + seg('hon', on, DZ_ASM_HON)
+        + (hs.length ? pick('hto', hs.map(x => `<option value="${x.id}" ${x.id === to ? 'selected' : ''}>${esc(dzAsmName(S, x.o, x.i))}</option>`).join(''), to, 'Which ' + nm.toLowerCase() + ' the handle is on') : `<p class="muted tiny" data-tip="Make a part a ${nm} and the handle goes on it">No ${nm.toLowerCase()} yet</p>`)
+        + (on === 'lid' || on === 'door' ? seg('hride', c.ride === false ? '0' : '1', [['1', 'Moves with it', 'It opens with the ' + nm.toLowerCase()], ['0', 'Stays put', 'It stays put when the ' + nm.toLowerCase() + ' opens']]) : ''); }
     { const others = P.filter(x => x.id !== p.id);
-      h += `<div class="dz-shg">Sits on</div><select class="in dz-segsel dz-asmlidto" data-segattr="as" data-segk="sit" data-tip="Lay this part over another, centred on it and turned the same way, like a lid on the Bottom"><option value="">Nothing: joined by its edges</option>${others.map(x => `<option value="${x.id}" ${x.id === c.sit ? 'selected' : ''}>${esc(dzAsmName(S, x.o, x.i))}</option>`).join('')}</select>`;
-      if (c.sit) h += seg('as', 'sitauto', c.sitAuto ? '1' : '0', [['1', 'On the walls', 'Rests on the top of everything joined to that part, so it follows the wall height'], ['0', 'On the part', 'Rests right on that part']])
-        + num('asn', 'sx', 'Across', c.sx, 'Slide it left or right from the middle', -200, 200, 0.5) + num('asn', 'sz', 'Back', c.sz, 'Slide it forward or back from the middle', -200, 200, 0.5)
-        + `<p class="muted tiny">Y, beside the little box, lifts it up or down from there.</p>`; }
+      L += hd('Sits on', 'Lay this part over another, centred on it and turned the same way, like a lid on the Bottom. Y, beside the little box, lifts it from there')
+        + pick('sit', `<option value="">Nothing: joined by its edges</option>${others.map(x => `<option value="${x.id}" ${x.id === c.sit ? 'selected' : ''}>${esc(dzAsmName(S, x.o, x.i))}</option>`).join('')}`, c.sit, 'The part it sits on');
+      if (c.sit) L += seg('sitauto', c.sitAuto ? '1' : '0', [['1', 'On the walls', 'Rests on the top of everything joined to that part, so it follows the wall height'], ['0', 'On the part', 'Rests right on that part']])
+        + pad('Slide it from the middle', ['sx', 'Across', c.sx, -200, 200], ['sz', 'Back', c.sz, -200, 200]); }
     { const sl = A.cards[p.id]?.slots || [], k = Math.min(S.asmUI.slot || 0, sl.length - 1), raw = S._asmGeo?.get(p.o) || p.g, s = sl[k];
-      h += `<div class="dz-shg">Slots</div>` + seg('as', 'hasslots', sl.length ? '1' : '0', [['0', 'None', 'No slots cut in this part'], ['1', 'Slots', 'Slots cut in its face: each is an extra edge on the card to join a handle or other part to']]);
-      if (s) h += `<div class="dz-asmslots">${sl.map((_, i) => `<button type="button" class="dz-tb ${i === k ? 'on' : ''}" data-as="slotpick" data-v="${i}">Slot ${i + 1}</button>`).join('')}<button type="button" class="dz-tb" data-as="slotadd" data-v="1" data-tip="Add another slot">+ Add</button><span class="dz-sp"></span><button type="button" class="dz-tb" data-as="slotdel" data-v="${k}" data-tip="Take this slot away, and anything joined to it">Remove</button></div>`
-        + num('asn', 'slx', 'Across', s.x, 'Where the middle of the slot is, from the left of the part as drawn', 0, r2(raw.w), 0.5)
-        + num('asn', 'sly', 'Down', s.y, 'Where the middle of the slot is, from the top of the part as drawn', 0, r2(raw.h), 0.5)
-        + num('asn', 'sla', 'Angle', +s.a || 0, 'Which way the slot lies: 0 runs left to right, 90 top to bottom', 0, 180, 15, '°')
-        + num('asn', 'sll', 'Length', +s.L || 20, 'How long the slot is', 2, r2(Math.max(raw.w, raw.h)), 0.5)
-        + seg('as', 'slside', s.side === 'in' ? 'in' : 'out', [['out', 'Outside', 'What goes in it stands out of the outside face'], ['in', 'Inside', 'What goes in it stands into the inside']]); }
-    if (sel.edge != null && p.g.edges[sel.edge]?.slot != null) h += `<div class="dz-shg">Edge joints</div><p class="muted tiny">Slot ${p.g.edges[sel.edge].slot + 1}: drag from it to the edge of the part that goes in it.</p>`;
-    else if (sel.edge != null && p.g.edges[sel.edge]) h += `<div class="dz-shg">Edge joints</div>` + `<p class="muted tiny">Edge ${sel.edge + 1}, ${r2(p.g.edges[sel.edge].L)} mm</p>` + seg('as', 'joint', c.j[sel.edge] || 'fingers', DZ_ASM_JOINTS);
-    else h += `<div class="dz-shg">Edge joints</div><p class="muted tiny">Click an edge on the card to set its joint. Drag from it to another part's edge to join them.</p>`;
-    box.innerHTML = h; return; }
+      R += hd('Slots', 'Slots cut in its face: each is an extra edge on the card to join a handle or other part to') + `<div class="dz-asmslots">` + seg('hasslots', sl.length ? '1' : '0', [['0', 'No slots', 'No slots cut in this part'], ['1', 'Slots', 'This part has slots']]);
+      if (s) R += sl.map((_, i) => `<button type="button" class="dz-tb dz-apchip ${i === k ? 'on' : ''}" data-as="slotpick" data-v="${i}" data-tip="Slot ${i + 1}">${i + 1}</button>`).join('') + dzAp.btn('slotadd', '1', 'plus', 'Add another slot') + dzAp.btn('slotdel', k, 'trash', 'Take this slot away, and anything joined to it');
+      R += `</div>`;
+      if (s) R += pad('Where the middle of the slot is on the part as drawn', ['slx', 'Across', s.x, 0, r2(raw.w)], ['sly', 'Down', s.y, 0, r2(raw.h), true]).replace(/data-asmr="slx,sly" data-v="0" data-tip="Back to the middle"/, `data-asmr="slx,sly" data-v="${r2(raw.w / 2)},${r2(raw.h / 2)}" data-tip="Back to the middle of the part"`)
+        + stp('sla', 'Angle', +s.a || 0, 'Which way the slot lies: 0 runs left to right, 90 top to bottom', 0, 180, 15, 0, '°')
+        + stp('sll', 'Length', +s.L || 20, 'How long the slot is', 2, r2(Math.max(raw.w, raw.h)), 1, dzAsmNewSlot(raw).L)
+        + seg('slside', s.side === 'in' ? 'in' : 'out', [['out', 'Outside', 'What goes in it stands out of the outside face'], ['in', 'Inside', 'What goes in it stands into the inside']]); }
+    if (sel.edge != null && p.g.edges[sel.edge]?.slot != null) R += hd(`Slot ${p.g.edges[sel.edge].slot + 1}`, 'Drag from it to the edge of the part that goes in it');
+    else if (sel.edge != null && p.g.edges[sel.edge]) R += hd(`Edge ${sel.edge + 1} · ${r2(p.g.edges[sel.edge].L)} mm`, 'How this edge is cut where it joins') + seg('joint', c.j[sel.edge] || 'fingers', DZ_ASM_JOINTS);
+    else R += hd('Edge joints', 'Click an edge on the card to set its joint. Drag from it to another part\'s edge to join them');
+    box.innerHTML = h + `<div class="dz-apgrid"><div>${L}</div><div>${R}</div></div>`; return; }
+  const help = A.kind === 'cube' || A.kind === 'poly' ? 'Click a part, then click where it goes on the little box: it joins up by itself. A wall stands on whichever of its edges is lowest on its card, so turn the card if it stands the wrong way' : 'Click a part to set what it is: start with the Floor. Then drag from one of its edges to an edge of another part, and watch it fold up in 3D';
   box.innerHTML = `<div class="dz-asmhd"><b>${P.length} part${P.length === 1 ? '' : 's'}</b><span class="muted tiny">${(A.links || []).length} link${(A.links || []).length === 1 ? '' : 's'}</span></div>`
-    + `<div class="dz-shg">Project</div>` + seg('as', 'akind', A.kind || 'custom', DZ_ASM_KINDS) + (A.kind === 'poly' ? num('asn', 'sides', 'Walls', +A.sides || 6, 'How many walls round the bottom', 3, 12, 1, '') : '')
-    + `<p class="muted tiny">${A.kind === 'cube' || A.kind === 'poly' ? 'Click a part, then click where it goes on the little box: it joins up by itself. A wall stands on whichever of its edges is lowest on its card, so turn the card if it stands the wrong way.' : 'Click a part to set what it is: start with the Floor. Then drag from one of its edges to an edge of another part, and watch it fold up in 3D.'}</p>` + T; }
+    + `<div class="dz-apgrid"><div>` + hd('Project', help) + seg('akind', A.kind || 'custom', DZ_ASM_KINDS) + `</div><div>` + hd('Sheet') + T + (A.kind === 'poly' ? stp('sides', 'Walls', +A.sides || 6, 'How many walls round the bottom', 3, 12, 1, 6, '') : '') + `</div></div>`; }
 
 /* Changes: one undo step each, saved with the design. */
 function dzAsmMut(S, f, only) { dzPush(S); const A = S.doc.asm ||= JSON.parse(JSON.stringify(dzAsmDoc(S))); A.cards ||= {}; A.links ||= []; f(A); dzSave(S); if (only !== 'none') dzAsmDraw(S, only); }
@@ -570,6 +609,12 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
   const zoom = (k, cx, cy) => { const v = U().view; if (!k) { dzAsmFitView(S); return; } cx ??= v.x + v.w / 2; cy ??= v.y + v.h / 2; v.x = cx - (cx - v.x) * k; v.y = cy - (cy - v.y) * k; v.w *= k; v.h *= k; vbSet(); };
   ov.addEventListener('click', (e) => { const kp = e.target.closest('[data-askid]'); if (kp) { S.asmUI.sel = { card: kp.dataset.askid }; dzAsmDraw(S, 'map'); dzAsmProps(S); return dz3dHi(ov._3d, kp.dataset.askid); }
     const fp = e.target.closest('[data-aspos]'); if (fp && U().sel?.card) return dzAsmMut(S, (A) => dzAsmPlace(S, A, U().sel.card, fp.dataset.aspos));
+    const sv = e.target.closest('[data-asmv],[data-asmr]');
+    if (sv) { const ks = (sv.dataset.asmv || sv.dataset.asmr).split(','), vs = String(sv.dataset.v).split(',');
+      ks.forEach((k, i) => { const inp = $(`input.in[data-asn="${k}"]`, ov); if (!inp) return; let v;
+        if (sv.dataset.asmv) { const d = +sv.dataset.d * (e.shiftKey ? 10 : 1); v = Math.max(+sv.dataset.min, Math.min(+sv.dataset.max, r2((matNum(inp.value) || 0) + d))); } else v = +(vs[i] ?? vs[0]);
+        inp.value = v; $$(`input[data-asn="${k}"]`, ov).forEach(x => { x.value = v; }); inp.dispatchEvent(new Event('input', { bubbles: true })); });
+      sv.closest('.dz-apstp')?.querySelector('.dz-apdef')?.classList.toggle('off', String(sv.closest('.dz-apstp').querySelector('input').value) === String(sv.closest('.dz-apstp').querySelector('.dz-apdef').dataset.v)); return; }
     const b = e.target.closest('[data-a],[data-asv],[data-asz],[data-as]'); if (!b) return;
     if (b.dataset.asz != null) return zoom(+b.dataset.asz);
     if (b.dataset.asv) { U().full = ov.dataset.full = b.dataset.asv; localStorage.setItem('scs_asm_full', b.dataset.asv); dzAsmDraw(S); requestAnimationFrame(() => ov._3d?.draw?.()); return; }
@@ -581,6 +626,7 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
     if (b.dataset.as) { const k = b.dataset.as, v = b.dataset.v, sel = U().sel || {};
       if (k === 'unlink') { dzAsmMut(S, (A) => A.links.splice(sel.link, 1)); U().sel = null; return dzAsmDraw(S); }
       if (k === 'flip') return dzAsmMut(S, (A) => { A.links[sel.link].flip = v === '1'; });
+      if (k === 'crot') { const p = dzAsmParts(S).find(x => x.id === sel.card); if (!p) return; return dzAsmMut(S, (A) => dzAsmCardSet(S, A, sel.card, 'rot', (((dzAsmCard(A, p).rot || 0) + +v) % 360 + 360) % 360)); }
       if (k === 'sit') return dzAsmMut(S, (A) => { if (v) dzAsmCardSet(S, A, sel.card, 'sit', v); else if (A.cards[sel.card]) delete A.cards[sel.card].sit; });
       if (k === 'sitauto') return dzAsmMut(S, (A) => { dzAsmCardSet(S, A, sel.card, 'sitAuto', v === '1'); if (v === '1') delete A.cards[sel.card].sitAuto; });
       if (k === 'hasslots' || k === 'slotadd' || k === 'slotdel' || k === 'slside') { const p = dzAsmParts(S).find(x => x.id === sel.card); if (!p) return;

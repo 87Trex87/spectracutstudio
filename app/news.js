@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 54, when: '2026-12-08', added: [
+    'Assemble: a tool strip on the map holds Sort, zoom and fit, and the tools for what you picked: turn a card left or right, flip a link or remove it, or stop a part sitting.',
+    'Assemble: a tidier panel. Choices are icon buttons, the help sits behind the little i and the tooltips, values step with arrows either side, and a reset button puts each back to its default.',
+    'Assemble: moves (a link along, up and in, a sit across and back, a slot across and down) use an arrow pad. Shift steps ten times as far, and the middle puts it back.',
+  ], test: 'Open Assemble, pick a part, then a link, and try the strip, arrows and resets.' },
   { build: 53, when: '2026-12-08', added: [
     'Assemble: belt crossings are simpler, the lower belt just breaks where the other passes over it, and belts now leave and reach a card in a straight line with no small kink.',
   ], test: 'Open a box map in Assemble and look where belts cross and where they meet the cards.' },
