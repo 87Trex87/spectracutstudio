@@ -2057,7 +2057,19 @@ function dzBoxEngineSpec(s) { const e = { ...s, kerf: 0 }, kind = s.kind || 'box
 function dzBoxParts(s) { const kind = s.kind || 'box', lid = dzBoxEngineSpec(s).lid, two = kind === 'box' || kind === 'poly';
   const sup = two && s.support && (lid === 'lift' || lid === 'open'), key = two && s.liftKey && lid === 'lift';
   if (!sup && !key) return dzBoxLay(dzBoxEngineSpec(s));
-  return dzBoxLay(dzBoxEngineSpec(sup ? { ...s, lid: 'closed' } : s), (items, pl) => dzBoxExtras(s, items, pl, sup, key, lid)); }
+  const P = dzBoxLay(dzBoxEngineSpec(sup ? { ...s, lid: 'closed' } : s), (items, pl) => dzBoxExtras(s, items, pl, sup, key, lid));
+  if (sup && lid === 'lift' && !P.error) P.liftE = dzBoxEngineSpec({ ...s, lid: 'lift' }); return P; }
+/* What the 3D view draws: the engine's panels for the spec the parts came from (and the lift-off lid's, a sheet
+   higher, on a support top), with the outlines this module changed (the holed top, the slotted lid and rim) put in
+   place of the engine's, each back in its own panel's coordinates; and the key handle, which the engine knows
+   nothing of. */
+function dzBox3dModel(s, P) { if (P.error) return { error: P.error }; const e = P.e;
+  if (e.shape === 'book') return { error: 'The 3D view does not draw the book box yet.' };
+  const over = {}, sh = (r, d) => d ? r.map(x => x.map(q => ({ x: q.x + d.x, y: q.y + d.y }))) : r;
+  for (const it of P.items) if (it.ov3) over[it.src3 || it.name] = sh(it.rings, it.shift);
+  const src = [{ e }]; if (P.liftE) src.push({ e: P.liftE, only: ['Lid', 'Lid rim'], dy: P.pl.T });
+  const k = P.items.find(i => i.name === 'Key handle');
+  return { src, over, lid: dzBoxEngineSpec(s).lid, key: k ? { rings: k.rings, base: k.base, w: k.w, t: k.t } : null }; }
 /* Support top and key handle (ScS additions on FORMAthing's parts).
    SUPPORT TOP: a tall box wants holding square at the top as well as the bottom, so the walls are the closed box's,
    jointed into a top plate too, and that plate has a hole the shape of the lift-off lid's rim, a ledge narrower all
@@ -2089,14 +2101,14 @@ function dzBoxExtras(s, items, pl, sup, key, lid) {
       rim0 = [dzBxCircle(a.x, a.y, rad)]; }
     const hole = dzBxOffset(rim0, -ledge);
     if (!hole.length) return 'The ledge is too wide for this box';
-    put(top, dzBxClip('ctDifference', top.rings, hole)); top.name = 'Top support';
+    put(top, dzBxClip('ctDifference', top.rings, hole)); top.name = 'Top support'; top.src3 = 'Top'; top.ov3 = true;
     if (lid === 'lift') { const nr = dzBxOffset(rim0, -ledge - clear); if (!nr.length) return 'The ledge is too wide for this box';
-      put(rim, nr); items.push(plate, rim); } }
+      put(rim, nr); rim.shift = { x: b.x - a.x, y: b.y - a.y }; rim.ov3 = true; items.push(plate, rim); } }
   if (key) { const plate = items.find(i => i.name === 'Lid'), rim = items.find(i => i.name === 'Lid rim'); if (!plate || !rim) return null;
     const pw = 8, gap = Math.max(16, +s.keyGap || 24), sl = (it) => { const m = dzBxMid(dzBxBig(it.rings)), w = pw + clear, t = T + clear;
       return [-1, 1].map(k => [{ x: m.x + k * gap / 2 - w / 2, y: m.y - t / 2 }, { x: m.x + k * gap / 2 + w / 2, y: m.y - t / 2 }, { x: m.x + k * gap / 2 + w / 2, y: m.y + t / 2 }, { x: m.x + k * gap / 2 - w / 2, y: m.y + t / 2 }]); };
     if (rim.bb.w < gap + pw + 10 || rim.bb.h < 12) return 'The lid is too small for a key handle';
-    put(plate, dzBxClip('ctDifference', plate.rings, sl(plate))); put(rim, dzBxClip('ctDifference', rim.rings, sl(rim)));
+    put(plate, dzBxClip('ctDifference', plate.rings, sl(plate))); put(rim, dzBxClip('ctDifference', rim.rings, sl(rim))); plate.ov3 = rim.ov3 = true;
     /* the key: a grip in the chosen style standing on a base line at y = H, two prongs below it as long as the lid is
        thick (plate and rim) and a hair more */
     const W = gap + pw + 16, H = 20, P = 2 * T + 0.5, st = s.keyStyle || 'round', rect = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
@@ -2109,7 +2121,7 @@ function dzBoxExtras(s, items, pl, sup, key, lid) {
       for (let i = 8; i <= 16; i++) { const t = Math.PI + i / 16 * Math.PI; pts.push({ x: W - r + r * Math.cos(t), y: r + r * Math.sin(t) }); } pts.push({ x: W, y: H }, { x: 0, y: H }); grip = [pts]; }
     const base = dzBxBox(grip).y0 + dzBxBox(grip).h, prongs = [-1, 1].map(k => rect(W / 2 + k * gap / 2 - pw / 2, base - 0.01, W / 2 + k * gap / 2 + pw / 2, base + P));
     let kr = dzBxClip('ctUnion', grip, prongs); if (hole.length) kr = dzBxClip('ctDifference', kr, hole);
-    items.push({ name: 'Key handle', rings: kr, bb: dzBxBox(kr) }); }
+    items.push({ name: 'Key handle', rings: kr, bb: dzBxBox(kr), base, w: W, t: T }); }
   return null; }
 /* Any engine spec (box, drawer, cupboard, cabinet) worked out and laid flat in rows. */
 function dzBoxItems(e) { let pl;
@@ -2161,6 +2173,7 @@ function dzBoxForm(s) {
   return h;
 }
 function dzBoxPreview(el, s) { const svg = $('#dz-appsvg', el), st = $('#dz-bxstat', el), P = dzBoxParts(s); el._box = P;
+  dzApp3d(el, s.view === '3d', () => dzBox3dModel(s, P));
   if (P.error) { svg.innerHTML = ''; st.innerHTML = `<p class="dz-bxerr">${esc(P.error)}</p>`; $('#dz-bxsend', el).disabled = true; return; }
   const big = Math.max(P.W, P.H), pad = big * 0.05, fs = big / 55;
   svg.innerHTML = P.items.map(it => `<path d="${it.rings.map(r => 'M' + r.map(q => r2(q.x + it.dx) + ' ' + r2(q.y + it.dy)).join('L') + 'Z').join('')}" class="dz-bxpart" fill-rule="evenodd" vector-effect="non-scaling-stroke"/>
@@ -2168,6 +2181,7 @@ function dzBoxPreview(el, s) { const svg = $('#dz-appsvg', el), st = $('#dz-bxst
   el._fit = [-pad, -pad, P.W + 2 * pad, P.H + 2 * pad]; el._zoomFit?.();
   st.innerHTML = `<p class="muted tiny">${P.items.length} parts · laid out ${r2(P.W)} × ${r2(P.H)} mm · ${r2(P.pl.T)} mm stock</p>`; $('#dz-bxsend', el).disabled = false; }
 function dzBoxMount(el) { const s = dzBoxSpec(), host = $('#dz-bxform', el);
+  dzAppViewSeg(el, s, [['parts', 'Parts', 'The parts laid out flat, as they will be cut'], ['3d', '3D', 'The box put together: drag to turn it, open the lid, lift the tray']], () => { dzBoxSave(s); dzBoxPreview(el, s); });
   const redo = (form) => { dzBoxSave(s); if (form) host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s); };
   host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s);
   host.addEventListener('click', (e) => { const b = e.target.closest('[data-bx]'); if (!b) return; const k = b.dataset.bx, v = b.dataset.v;

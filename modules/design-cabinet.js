@@ -15,7 +15,7 @@ const dzCabList = (v) => String(v || '').split(/[,;\s]+/).map(x => matNum(x)).fi
 function dzCabEngineSpec(s) { const e = { ...s, kerf: 0, shape: s.kind || 'cupboard' };
   if (e.shape === 'drawer') { e.dWidths = null; e.dHeights = null; }
   return e; }
-const dzCabFrontOn = (s) => s.kind !== 'drawer' && s.view !== 'parts';
+const dzCabFrontOn = (s) => s.kind !== 'drawer' && (s.view || 'front') === 'front';
 function dzCabSetShelfRow(s, r, v) { const rows = Array.isArray(s.shelfRows) ? s.shelfRows.slice() : [];
   while (rows.length <= r) rows.push(null); rows[r] = v; s.shelfRows = rows.some(Boolean) ? rows : null; }
 /* What the front view draws: the cabinet itself, or the cupboard as columns of door sections. real holds the sizes
@@ -105,7 +105,8 @@ function dzCabDrawFront(el, s, fit) { const svg = $('#dz-appsvg', el), F = dzCab
   el._front = { F, L }; svg.innerHTML = dzCabSvg(F, L, s.kind === 'cabinet' ? dzCabSel(el, s) : null, el._drag);
   el._fit = [-pad, -pad * 1.4, L.X + 2 * pad, L.Y + 2.4 * pad]; if (fit) el._zoomFit?.(); }
 function dzCabPreview(el, s, fit = true) { const svg = $('#dz-appsvg', el), st = $('#dz-bxstat', el), P = dzBoxLay(dzCabEngineSpec(s)); el._box = P;
-  const vs = $('#dz-cabview', el); if (vs) { vs.hidden = s.kind === 'drawer'; vs.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === (dzCabFrontOn(s) ? 'front' : 'parts'))); }
+  const v3 = s.view === '3d', vs = $('#dz-cabview', el); if (vs) vs.querySelectorAll('[data-v]').forEach(b => { b.classList.toggle('on', b.dataset.v === (v3 ? '3d' : dzCabFrontOn(s) ? 'front' : 'parts')); if (b.dataset.v === 'front') b.hidden = s.kind === 'drawer'; });
+  dzApp3d(el, v3, () => P.error ? { error: P.error } : { src: [{ e: dzCabEngineSpec(s) }] });
   $('#dz-bxsend', el).disabled = !!P.error;
   if (dzCabFrontOn(s)) dzCabDrawFront(el, s, fit);
   else if (P.error) svg.innerHTML = '';
@@ -116,7 +117,7 @@ function dzCabPreview(el, s, fit = true) { const svg = $('#dz-appsvg', el), st =
   st.innerHTML = P.error ? `<p class="dz-bxerr">${esc(P.error)}</p>` : `<p class="muted tiny">${P.items.length} parts · laid out ${r2(P.W)} × ${r2(P.H)} mm · ${r2(P.pl.T)} mm stock</p>`; }
 function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el), svg = $('#dz-appsvg', el);
   const redo = (form, fit = true) => { dzCabSave(s); if (form) host.innerHTML = dzCabForm(el, s); dzCabPreview(el, s, fit); };
-  $('#dz-appstage', el).insertAdjacentHTML('beforeend', `<div class="dz-viewseg" id="dz-cabview">${dzAf.seg('view', 'view', '', [['front', 'Front', 'From the front: click a section to change it, drag a line to resize'], ['parts', 'Parts', 'The parts laid out flat, as they will be cut']])}</div>`);
+  $('#dz-appstage', el).insertAdjacentHTML('beforeend', `<div class="dz-viewseg" id="dz-cabview">${dzAf.seg('view', 'view', '', [['front', 'Front', 'From the front: click a section to change it, drag a line to resize'], ['parts', 'Parts', 'The parts laid out flat, as they will be cut'], ['3d', '3D', 'It put together: drag to turn it, open the doors and pull the drawers out']])}</div>`);
   $('#dz-cabview', el).addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; s.view = b.dataset.v; redo(false); });
   redo(true);
   host.addEventListener('click', (e) => { const b = e.target.closest('[data-cb]'), x = e.target.closest('[data-cbx]');

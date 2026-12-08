@@ -1,0 +1,139 @@
+'use strict';
+/* Module: design-3d (build 31). The 3D view of the Box maker and the cabinet maker: the parts FORMAthing's engine
+   makes, each stood where the engine's frame says it goes, so the model is the box as it will be assembled, to its
+   real sizes. Drag to turn it, right-drag or Shift-drag to move it, wheel to zoom. Open swings a hinged lid or door,
+   lifts a lift-off lid, slides a sliding lid and pulls the drawers out; Tray lifts a tray out; Reset closes it all
+   and frames it again. It stands on a grid of 10 mm squares, bold every 100 mm, to judge its size by. One colour for
+   every part, from the swatches. three.js r128 is fetched the first time the view opens, as FORMAthing does.
+   Engine frame: A is the panel's corner at zero thickness, ea runs along its width, eh up its height, ec through
+   its thickness; a flat outline's (u, v) sits at A + eh*H + ea*u - eh*v. Y is up and the front faces +Z. */
+const DZ_3D_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+const DZ_3D_COLS = ['#c8a165', '#a0743f', '#e3c99a', '#6b4a2b', '#f1ece2', '#4a4a4a', '#b8473a', '#3f7cac'];
+let dz3dLoading = null;
+const dz3dLoad = () => window.THREE?.WebGLRenderer ? Promise.resolve() : (dz3dLoading ||= new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = DZ_3D_URL; s.onload = ok; s.onerror = () => { dz3dLoading = null; s.remove(); no(new Error('offline')); }; document.head.append(s); }));
+const dz3dCol = () => localStorage.getItem('scs_3d_col') || DZ_3D_COLS[0];
+
+/* Rings to a three.js shape list: each ring inside an odd number of others is a hole in the smallest that holds it. */
+function dz3dShapes(rings) {
+  const area = (r) => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p.x * q.y - q.x * p.y; } return a / 2; };
+  const inside = (pt, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+  const L = rings.filter(r => r.length > 2).map(r => ({ r, a: Math.abs(area(r)) })).sort((a, b) => b.a - a.a), out = [];
+  L.forEach((o, i) => { const hold = L.slice(0, i).filter(p => inside(o.r[0], p.r));
+    if (hold.length % 2 === 0) { o.shape = new THREE.Shape(o.r.map(q => new THREE.Vector2(q.x, q.y))); out.push(o.shape); }
+    else { const host = hold[hold.length - 1]; if (host.shape) host.shape.holes.push(new THREE.Path(o.r.map(q => new THREE.Vector2(q.x, q.y)))); } });
+  return out; }
+/* The matrix that takes a flat outline (x along the width, y down from the top, z through the thickness) to its place. */
+function dz3dFrame(f, H, dy = 0) { const { A, ea, eh, ec } = f, o = { x: A.x + eh.x * H, y: A.y + eh.y * H + dy, z: A.z + eh.z * H };
+  return new THREE.Matrix4().set(ea.x, -eh.x, ec.x, o.x, ea.y, -eh.y, ec.y, o.y, ea.z, -eh.z, ec.z, o.z, 0, 0, 0, 1); }
+/* The parts of a model: [{ name, rings, m (Matrix4), t }]. src: [{ e, only, dy }], over: { panel name: rings }. */
+function dz3dParts(model) { const out = [];
+  for (const src of model.src) { let pl; try { pl = DZ_BOX.plan(src.e); } catch (err) { return { error: err.message }; } if (pl.error) return { error: pl.error };
+    const pans = DZ_BOX.panels(pl, Math.max(0, +src.e.fit || 0)), T = pl.T;
+    for (const pn of pans) { if (pn.boardOnly || (src.only && !src.only.includes(pn.name))) continue;
+      if (pn.asm?.kind === 'flat') { out.push({ name: pn.name, rings: pn.asm.rings, t: pn.asm.t || T, m: new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, pn.asm.y + (src.dy || 0), 0, 1, 0, 0, 0, 0, 0, 1) }); continue; }
+      if (pn.asm?.kind === 'bend' || !pn.frame) continue;
+      const rings = model.over?.[pn.name] || DZ_BOX.rings(pn, 0, 0, false); if (!rings.length) continue;
+      out.push({ name: pn.name, rings, t: T, m: dz3dFrame(pn.frame, pn.H, src.dy || 0), door: pn.doorAxis, handleOf: pn.handleOf }); }
+    if (!out.pl) out.pl = pl; }
+  return out; }
+
+/* The view itself, made once per app screen and rebuilt into whenever the settings change. */
+function dz3dShow(el, model) { const st = $('#dz-appstage', el); let V = el._3d;
+  if (!V) { st.insertAdjacentHTML('beforeend', `<div class="dz-3d" id="dz-3d"><div class="dz-3dmsg muted">Loading the 3D view…</div>
+      <div class="dz-3dbar"><button type="button" class="dz-tb" data-3d="open" data-tip="Open or close the lid, doors and drawers">Open</button><button type="button" class="dz-tb" data-3d="tray" data-tip="Lift the tray out, or put it back" hidden>Tray</button><button type="button" class="dz-tb" data-3d="reset" data-tip="Close everything and frame it again">Reset</button>
+        <span class="dz-3dsw">${DZ_3D_COLS.map(c => `<button type="button" data-3dc="${c}" style="background:${c}" data-tip="Colour of the preview" aria-label="Colour ${c}"></button>`).join('')}</span></div>
+      <div class="dz-3dinfo muted tiny"></div></div>`);
+    V = el._3d = { box: $('#dz-3d', st), open: 0, openT: 0, tray: 0, trayT: 0 }; dz3dWire(el, V); }
+  V.box.hidden = false; V.model = model;
+  if (model.error) { $('.dz-3dmsg', V.box).textContent = model.error; $('.dz-3dmsg', V.box).hidden = false; if (V.group) V.group.visible = false; V.draw?.(); return; }
+  dz3dLoad().then(() => { if (!V.scene) dz3dInit(V); if (V.model === model) dz3dBuild(V, model); })
+    .catch(() => { $('.dz-3dmsg', V.box).textContent = 'The 3D view needs the internet the first time, to fetch its drawing library. Check the connection and try again.'; }); }
+function dz3dHide(el) { if (el._3d) el._3d.box.hidden = true; }
+function dz3dInit(V) {
+  const R = V.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); V.box.prepend(R.domElement);
+  V.scene = new THREE.Scene(); V.cam = new THREE.PerspectiveCamera(35, 1, 1, 100000);
+  V.scene.add(new THREE.HemisphereLight(0xffffff, 0x554433, 0.75)); const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(0.6, 1, 0.8); V.scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.25); fill.position.set(-0.8, 0.4, -0.6); V.scene.add(fill);
+  V.orb = { th: -0.6, ph: 1.05, d: 800, tx: 0, ty: 0, tz: 0 };
+  V.draw = () => { if (V.raf) return; V.raf = requestAnimationFrame(() => { V.raf = 0; dz3dFrameDraw(V); }); };
+  new ResizeObserver(() => V.draw()).observe(V.box); }
+function dz3dBuild(V, model) { $('.dz-3dmsg', V.box).hidden = true;
+  const parts = dz3dParts(model); if (parts.error) { $('.dz-3dmsg', V.box).textContent = parts.error; $('.dz-3dmsg', V.box).hidden = false; return; }
+  if (V.group) { V.scene.remove(V.group); V.group.traverse(o => { o.geometry?.dispose(); }); }
+  const g = V.group = new THREE.Group(), mat = V.mat ||= new THREE.MeshStandardMaterial({ color: dz3dCol(), roughness: 0.85, metalness: 0, side: THREE.DoubleSide }), line = V.line ||= new THREE.LineBasicMaterial({ color: 0x2a1d10, transparent: true, opacity: 0.45 });
+  V.parts = [];
+  for (const p of parts) { const shapes = dz3dShapes(p.rings); if (!shapes.length) continue;
+    const geo = new THREE.ExtrudeGeometry(shapes, { depth: p.t, bevelEnabled: false, curveSegments: 8 }), mesh = new THREE.Mesh(geo, mat);
+    mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), line)); mesh.matrixAutoUpdate = false; mesh.matrix.copy(p.m); g.add(mesh);
+    V.parts.push({ ...p, mesh, base: p.m.clone() }); }
+  if (model.key) dz3dKey(V, model.key, mat, line);
+  /* set down on the grid, in the middle */
+  g.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g), c = bb.getCenter(new THREE.Vector3());
+  g.position.set(-c.x, -bb.min.y, -c.z); V.size = bb.getSize(new THREE.Vector3()); V.scene.add(g);
+  dz3dRoles(V, parts.pl, model);
+  dz3dGrid(V); $('[data-3d="tray"]', V.box).hidden = !V.parts.some(p => p.role === 'tray'); $('[data-3d="open"]', V.box).hidden = !V.parts.some(p => p.role && p.role !== 'tray');
+  $('.dz-3dinfo', V.box).textContent = `${Math.round(V.size.x)} × ${Math.round(V.size.y)} × ${Math.round(V.size.z)} mm · grid 10 mm, bold lines every 100 mm`;
+  if (!V.framed) dz3dFit(V); dz3dPose(V); V.draw(); }
+/* What moves when it opens, and how: a part's role and, for turning ones, its axis. */
+function dz3dRoles(V, pl, model) { const P = V.parts, wb = (p) => new THREE.Box3().setFromObject(p.mesh), Z = pl.Z || V.size.z, Y = pl.Y || V.size.y;
+  const lid = P.filter(p => /^Lid( |$)/.test(p.name) || p.name === 'Key handle'), lidKind = model.lid || pl.lid;
+  if (lid.length) { const bb = lid.reduce((b, p) => b.union(wb(p)), new THREE.Box3()), T = pl.T || 3;
+    for (const p of lid) { p.role = 'lid';
+      if (lidKind === 'hinged') p.turn = { o: new THREE.Vector3(0, bb.max.y - T / 2, bb.min.z + T / 2), ax: new THREE.Vector3(1, 0, 0), a: -105 };
+      else if (lidKind === 'slide') p.move = new THREE.Vector3(0, 0, Z * 0.8);
+      else p.move = new THREE.Vector3(0, Math.max(40, Y * 0.5), -Z * 0.15); } }
+  for (const p of P) { if (/^Tray /.test(p.name)) { p.role = 'tray'; p.move = new THREE.Vector3(0, Y + 20, 0); }
+    const dr = /^(Drawer [\d.]+)/.exec(p.name); if (dr) { p.role = 'drawer'; p.move = new THREE.Vector3(0, 0, Z * 0.65); }
+    if (p.door) { const d = p.door, ctr = wb(p).getCenter(new THREE.Vector3()), o = new THREE.Vector3(d.x, 0, d.z), ax = new THREE.Vector3(0, 1, 0);
+      /* the way that brings its middle forward */
+      const a = d.angle || 100, fw = (s) => ctr.clone().sub(o).applyAxisAngle(ax, s * a * Math.PI / 180).z;
+      p.role = 'door'; p.turn = { o, ax, a: fw(1) > fw(-1) ? a : -a };
+      for (const h of P) if (h.handleOf === p.name) { h.role = 'door'; h.turn = p.turn; } } } }
+/* Every part at its place for how far open (0 to 1) and how far the tray is lifted. */
+function dz3dPose(V) {
+  for (const p of V.parts) { const k = p.role === 'tray' ? V.trayT : p.role ? V.openT : 0; let m = p.base.clone();
+    if (k && p.turn) { const { o, ax, a } = p.turn, R = new THREE.Matrix4().makeRotationAxis(ax, a * k * Math.PI / 180);
+      m = new THREE.Matrix4().makeTranslation(o.x, o.y, o.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-o.x, -o.y, -o.z)).multiply(m); }
+    else if (k && p.move) m = new THREE.Matrix4().makeTranslation(p.move.x * k, p.move.y * k, p.move.z * k).multiply(m);
+    p.mesh.matrix.copy(m); p.mesh.matrixWorldNeedsUpdate = true; } }
+/* The key handle stands up through its slots, its grip on top of the lid. */
+function dz3dKey(V, key, mat, line) { const lid = V.parts.find(p => p.name === 'Lid'), rim = V.parts.find(p => p.name === 'Lid rim'); if (!lid || !rim) return;
+  lid.mesh.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(lid.mesh), C = bb.getCenter(new THREE.Vector3());
+  const e = new THREE.Vector3().setFromMatrixColumn(rim.base, 0).setY(0).normalize(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Vector3().crossVectors(e, up).normalize();
+  const o = new THREE.Vector3(C.x, bb.max.y + key.base, C.z).addScaledVector(e, -key.w / 2).addScaledVector(c, -key.t / 2);
+  const m = new THREE.Matrix4().set(e.x, 0, c.x, o.x, e.y, -1, c.y, o.y, e.z, 0, c.z, o.z, 0, 0, 0, 1);
+  const geo = new THREE.ExtrudeGeometry(dz3dShapes(key.rings), { depth: key.t, bevelEnabled: false, curveSegments: 8 }), mesh = new THREE.Mesh(geo, mat);
+  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), line)); mesh.matrixAutoUpdate = false; mesh.matrix.copy(m); V.group.add(mesh);
+  V.parts.push({ name: 'Key handle', mesh, base: m.clone() }); }
+function dz3dGrid(V) { if (V.grid) { V.scene.remove(V.grid); V.grid.traverse(o => o.geometry?.dispose()); }
+  const n = Math.max(300, Math.ceil(Math.max(V.size.x, V.size.z) * 2.2 / 100) * 100), G = V.grid = new THREE.Group();
+  const minor = new THREE.GridHelper(n, n / 10, 0x8a8f94, 0x8a8f94); minor.material.transparent = true; minor.material.opacity = 0.18;
+  const major = new THREE.GridHelper(n, n / 100, 0xe89a45, 0xb0b5ba); major.material.transparent = true; major.material.opacity = 0.55; major.position.y = 0.05;
+  G.add(minor, major); G.position.y = -0.2; V.scene.add(G); }
+function dz3dFit(V) { const s = V.size || new THREE.Vector3(200, 200, 200), r = Math.max(s.x, s.y, s.z);
+  Object.assign(V.orb, { th: -0.6, ph: 1.05, d: r * 2.6 + 60, tx: 0, ty: s.y / 2, tz: 0 }); V.framed = true; }
+function dz3dFrameDraw(V) { if (!V.renderer || V.box.hidden) return;
+  const w = V.box.clientWidth, h = V.box.clientHeight; if (!w || !h) return;
+  const R = V.renderer; if (R.domElement.width !== Math.round(w * R.getPixelRatio()) || R.domElement.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false);
+  /* ease the lid and tray toward where they are going */
+  let more = false; for (const k of ['open', 'tray']) { const d = V[k] - V[k + 'T']; if (Math.abs(d) > 0.002) { V[k + 'T'] += d * 0.18; more = true; } else V[k + 'T'] = V[k]; }
+  dz3dPose(V);
+  const o = V.orb, t = new THREE.Vector3(o.tx, o.ty, o.tz);
+  V.cam.aspect = w / h; V.cam.near = o.d / 100; V.cam.far = o.d * 100; V.cam.updateProjectionMatrix();
+  V.cam.position.set(t.x + o.d * Math.sin(o.ph) * Math.sin(o.th), t.y + o.d * Math.cos(o.ph), t.z + o.d * Math.sin(o.ph) * Math.cos(o.th)); V.cam.lookAt(t);
+  R.render(V.scene, V.cam); if (more) V.draw(); }
+function dz3dWire(el, V) { const box = V.box; let drag = null;
+  box.addEventListener('pointerdown', (e) => { if (e.target.tagName !== 'CANVAS') return; drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey, o: { ...V.orb } }; e.target.setPointerCapture(e.pointerId); });
+  box.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, o = V.orb;
+    if (drag.pan) { const k = o.d / box.clientHeight * 0.8, c = Math.cos(o.th), s = Math.sin(o.th); o.tx = drag.o.tx - (dx * c) * k; o.tz = drag.o.tz + (dx * s) * k; o.ty = drag.o.ty + dy * k; }
+    else { o.th = drag.o.th - dx * 0.008; o.ph = Math.max(0.08, Math.min(Math.PI - 0.08, drag.o.ph - dy * 0.008)); }
+    V.draw(); });
+  box.addEventListener('pointerup', () => { drag = null; }); box.addEventListener('contextmenu', (e) => e.preventDefault());
+  box.addEventListener('wheel', (e) => { if (e.target.tagName !== 'CANVAS') return; e.preventDefault(); V.orb.d *= e.deltaY < 0 ? 0.88 : 1.14; V.draw(); }, { passive: false });
+  box.addEventListener('click', (e) => { const b = e.target.closest('[data-3d],[data-3dc]'); if (!b) return;
+    if (b.dataset['3dc']) { localStorage.setItem('scs_3d_col', b.dataset['3dc']); V.mat?.color.set(b.dataset['3dc']); return V.draw?.(); }
+    const a = b.dataset['3d'];
+    if (a === 'open') V.open = V.open ? 0 : 1; if (a === 'tray') V.tray = V.tray ? 0 : 1;
+    if (a === 'reset') { V.open = 0; V.tray = 0; if (V.scene) dz3dFit(V); }
+    $('[data-3d="open"]', box).textContent = V.open ? 'Close' : 'Open'; $('[data-3d="tray"]', box).textContent = V.tray ? 'Tray back' : 'Tray'; V.draw?.(); }); }

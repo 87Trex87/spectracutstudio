@@ -436,3 +436,13 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-apppanel .dz-tb.on svg { stroke: var(--accent); } .dz-viewseg .dz-tb { width: 30px; justify-content: center; padding: 0; }
 .dz-apppanel select.dz-segsel { width: 100%; margin: 4px 0; padding: 0 4px; }
 .dz-af { grid-template-columns: 46px 1fr 52px; gap: 4px; font-size: 11px; } .dz-af.dz-aftxt { grid-template-columns: 46px 1fr; } .dz-af.dz-afauto { grid-template-columns: 46px 1fr auto; }
+/* build 31: the 3D view in the apps */
+.dz-3d { position: absolute; inset: 0; z-index: 1; background: radial-gradient(ellipse at 50% 40%, #2a2a2e, #141416); } .dz-3d[hidden] { display: none; }
+.dz-3d canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; } .dz-3d canvas:active { cursor: grabbing; }
+.dz-3dmsg { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; font-size: 12.5px; } .dz-3dmsg[hidden] { display: none; }
+.dz-3dbar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 4px; align-items: center; padding: 4px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 4px; }
+.dz-3dbar .dz-tb { height: 26px; font-size: 10.5px; } .dz-3dbar .dz-tb[hidden] { display: none; }
+.dz-3dsw { display: flex; gap: 3px; margin-left: 6px; } .dz-3dsw button { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); cursor: pointer; padding: 0; }
+.dz-3dsw button:hover { transform: scale(1.15); }
+.dz-3dinfo { position: absolute; right: 10px; top: 10px; background: rgba(0,0,0,.35); padding: 3px 7px; border-radius: 3px; }
+.dz-viewseg { z-index: 3; } .dz-zoom[hidden] { display: none; }

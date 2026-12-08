@@ -95,6 +95,7 @@ const DZ_AF_IC = {
   'bkLatchType:magnet': '<path d="M4 4h12v16H4"/><path d="M17 8v5a2 2 0 004 0V8"/>',
   'bkLatchType:none': '<path d="M4 4h12v16H4"/>',
   'view:front': '<rect x="4" y="3" width="16" height="18"/><path d="M12 3v18M4 10h8"/>',
+  'view:3d': '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
   'view:parts': '<rect x="3" y="4" width="8" height="7"/><rect x="13" y="4" width="8" height="7"/><rect x="3" y="13" width="8" height="7"/><rect x="13" y="13" width="8" height="7"/>',
   'x:addleft': '<rect x="11" y="4" width="10" height="16"/><path d="M3 12h6M6 9v6"/>',
   'x:addright': '<rect x="3" y="4" width="10" height="16"/><path d="M15 12h6M18 9v6"/>',
@@ -112,6 +113,11 @@ const dzAf = {
     if (!ic && opts.length > 4) return `<select class="in dz-segsel" data-segattr="${attr}" data-segk="${k}" data-tip="${esc(opts.find(o => String(o[0]) === String(v))?.[2] || '')}">${opts.map(([id, l]) => `<option value="${id}" ${String(v) === String(id) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     return `<div class="dz-seg ${ic ? 'dz-segic' : ''}">${opts.map(([id, l, t]) => { const i = dzAfIc(k, id); return `<button type="button" class="dz-tb ${String(v) === String(id) ? 'on' : ''}" data-${attr}="${k}" data-v="${id}" data-tip="${esc(i ? l + ': ' + t : t)}" aria-label="${esc(l)}">${i || l}</button>`; }).join('')}</div>`; },
   num: (attr, k, l, v, t, min, max, step = 1, u = 'mm') => `<div class="dz-af" data-tip="${esc(t)}"><span>${l}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v ?? min}" data-${attr}="${k}" aria-label="${esc(l)}"><span class="dz-afv"><input class="in" inputmode="decimal" data-${attr}="${k}" value="${v ?? ''}" aria-label="${esc(l)}">${u ? `<em>${u}</em>` : ''}</span></div>` };
+/* The view switch over the preview (Front, Parts, 3D) and the 3D view shown or hidden in place of the drawing. */
+function dzAppViewSeg(el, s, opts, redraw) { $('#dz-appstage', el).insertAdjacentHTML('beforeend', `<div class="dz-viewseg" id="dz-appview">${dzAf.seg('view', 'view', s.view || opts[0][0], opts)}</div>`);
+  $('#dz-appview', el).addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; s.view = b.dataset.v; $$('#dz-appview [data-v]', el).forEach(x => x.classList.toggle('on', x === b)); redraw(); }); }
+function dzApp3d(el, on, model) { const svg = $('#dz-appsvg', el); svg.style.visibility = on ? 'hidden' : ''; $('.dz-zoom', el)?.toggleAttribute('hidden', on);
+  if (on) dz3dShow(el, model()); else dz3dHide(el); }
 /* The shared screen. The preview zooms with the wheel or the buttons and pans by dragging. */
 function dzAppPage(id) { const a = DZ_APPS.find(x => x.id === id); if (!a) return '<p class="muted">No app by that name.</p>';
   return `<div class="dz-appx" id="dz-appx"><nav class="dz-rail dz-apprail"><button type="button" class="dz-ib on" data-tip="Move the view"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button></nav>

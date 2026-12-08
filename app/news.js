@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 31, when: '2026-12-08', added: [
+    'Box maker and cabinet maker: a 3D view. It builds the box or cabinet put together, to its real sizes, on a grid of 10 mm squares (bold every 100 mm). Drag to turn it, right-drag or Shift-drag to move, wheel to zoom.',
+    '3D view: Open swings a hinged lid or the doors, lifts a lift-off lid, slides a sliding lid and pulls the drawers out. Tray lifts the tray out. Reset closes everything and frames it again. Swatches change its colour. It follows every change you make.',
+    'The 3D view needs the internet the first time it opens, to fetch its drawing library. The book box is not drawn in 3D yet.'],
+    test: 'Box maker, tick Tray, Hinged lid, then 3D: Open and Tray. In the cabinet maker, 3D then Open: doors swing and drawers slide out.' },
   { build: 30, when: '2026-12-08', added: [
     'Box maker and cabinet maker: choices are icon buttons in a single row (hover for the name and what each does), long lists like the flex cut pattern are a drop-down, and the panel is narrower.'],
     test: 'Open Box maker and the cabinet maker: every choice sits on one line as icons, and hovering one names it.' },
