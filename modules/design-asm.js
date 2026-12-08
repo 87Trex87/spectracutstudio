@@ -195,6 +195,56 @@ async function dzAsmFromModel(objs, model) { if (!model || model.error) return n
     if (P?.type === 'lid' && model.lid) cards[id].opens = model.lid === 'hinged' || model.lid === 'lift' || model.lid === 'slide' ? model.lid : 'lift'; });
   return { T, cards, links }; }
 
+/* ---------- Project kinds and places ----------
+   A Box or Poly project knows its places: a Bottom, the walls round it and a Top. A card put in a place takes that
+   place's type and is joined up by itself: a wall's lowest edge (as its card is turned on the map) to the Bottom's
+   edge on that side, the Top's back edge to the top edge of the back wall, where it hinges. Custom leaves joining
+   to you. Places are kept on the cards (card.pos); the project's kind and sides on the assembly (A.kind, A.sides). */
+const DZ_ASM_KINDS = [['cube', 'Box', 'A box: a bottom, four walls and a top'], ['poly', 'Poly', 'A box with 3 to 12 walls round a polygon bottom'], ['custom', 'Custom', 'Any parts, joined edge to edge by hand']];
+function dzAsmPlaces(A) { if (A.kind === 'cube') return [['bottom', 'Bottom'], ['front', 'Front'], ['right', 'Right'], ['back', 'Back'], ['left', 'Left'], ['top', 'Top']];
+  if (A.kind === 'poly') { const n = Math.max(3, Math.min(12, +A.sides || 6)); return [['bottom', 'Bottom'], ...Array.from({ length: n }, (_, k) => ['wall:' + k, 'Wall ' + (k + 1)]), ['top', 'Top']]; }
+  return []; }
+const dzAsmPlaceType = (pos) => pos === 'bottom' ? 'floor' : pos === 'top' ? 'lid' : 'wall';
+/* The joins the places ask for. Links between two placed cards are made again; any others are left alone. */
+function dzAsmPlaceLinks(S, A, was = new Set()) { const parts = dzAsmParts(S), at = new Map(), ids = new Set(was);
+  for (const p of parts) { const pos = A.cards[p.id]?.pos; if (pos) { at.set(pos, p); ids.add(p.id); } }
+  A.links = (A.links || []).filter(l => !(ids.has(l.a[0]) && ids.has(l.b[0])));
+  const pick = (g, f) => g.edges.map((E, i) => ({ i, x: (E.a.x + E.b.x) / 2, y: (E.a.y + E.b.y) / 2 })).sort((a, b) => f(a) - f(b))[0]?.i;
+  const low = (g) => pick(g, m => -m.y), high = (g) => pick(g, m => m.y), fl = at.get('bottom');
+  for (const [pos, w] of at) { if (pos === 'bottom' || pos === 'top' || !fl) continue;
+    const fe = pos === 'front' ? pick(fl.g, m => -m.y) : pos === 'back' ? pick(fl.g, m => m.y) : pos === 'left' ? pick(fl.g, m => m.x) : pos === 'right' ? pick(fl.g, m => -m.x) : (+pos.split(':')[1]) % fl.g.edges.length;
+    A.links.push({ a: [fl.id, fe], b: [w.id, low(w.g)], ang: 90 }); }
+  const top = at.get('top'), hw = A.kind === 'cube' ? at.get('back') : at.get('wall:' + Math.floor(Math.max(3, +A.sides || 6) / 2));
+  if (top && hw) A.links.push({ a: [hw.id, high(hw.g)], b: [top.id, high(top.g)], ang: 90 }); }
+function dzAsmPlace(S, A, id, pos) { const was = new Set(Object.keys(A.cards).filter(k => A.cards[k].pos));
+  for (const k of Object.keys(A.cards)) if (pos && A.cards[k].pos === pos && k !== id) delete A.cards[k].pos;
+  if (pos) { dzAsmCardSet(S, A, id, 'pos', pos); A.cards[id].type = dzAsmPlaceType(pos); } else if (A.cards[id]) delete A.cards[id].pos;
+  dzAsmPlaceLinks(S, A, was); }
+/* The exploded isometric box: every place a face, pushed out from the middle so all of them show. */
+function dzAsmIso(A, S, selId) { const places = dzAsmPlaces(A); if (!places.length) return '';
+  const parts = dzAsmParts(S), who = new Map(); for (const p of parts) { const pos = A.cards[p.id]?.pos; if (pos) who.set(pos, p); }
+  const n = A.kind === 'cube' ? 4 : Math.max(3, Math.min(12, +A.sides || 6)), R = A.kind === 'cube' ? 0.707 : 0.62, h = 0.7, a0 = Math.PI / 2 - Math.PI / n + (A.kind === 'cube' ? 0 : 0);
+  const P = Array.from({ length: n }, (_, k) => [R * Math.cos(a0 + 2 * Math.PI * k / n), R * Math.sin(a0 + 2 * Math.PI * k / n)]);
+  const faces = [{ pos: 'bottom', pts: P.map(([x, z]) => [x, 0, z]), nr: [0, -1, 0] }, { pos: 'top', pts: P.map(([x, z]) => [x, h, z]), nr: [0, 1, 0] }];
+  const cubeName = (nx, nz) => Math.abs(nz) > Math.abs(nx) ? (nz > 0 ? 'front' : 'back') : (nx > 0 ? 'right' : 'left');
+  for (let k = 0; k < n; k++) { const [x1, z1] = P[k], [x2, z2] = P[(k + 1) % n], mx = (x1 + x2) / 2, mz = (z1 + z2) / 2, L = Math.hypot(mx, mz) || 1;
+    faces.push({ pos: A.kind === 'cube' ? cubeName(mx, mz) : 'wall:' + k, pts: [[x1, 0, z1], [x2, 0, z2], [x2, h, z2], [x1, h, z1]], nr: [mx / L, 0, mz / L] }); }
+  const g = 0.3, pr = ([x, y, z]) => [(x - z) * 0.866, (x + z) * 0.5 - y];
+  for (const f of faces) { f.q = f.pts.map(([x, y, z]) => pr([x + f.nr[0] * g, y + f.nr[1] * g * 1.3, z + f.nr[2] * g])); const c = f.pts.reduce((s, p) => s.map((v, i) => v + p[i] / f.pts.length), [0, 0, 0]); f.dep = c[0] + c[2] + c[1] + f.nr[0] + f.nr[2] + f.nr[1]; f.c = pr([c[0] + f.nr[0] * g, c[1] + f.nr[1] * g * 1.3, c[2] + f.nr[2] * g]); }
+  faces.sort((a, b) => a.dep - b.dep);
+  const xs = faces.flatMap(f => f.q.map(q => q[0])), ys = faces.flatMap(f => f.q.map(q => q[1])), x0 = Math.min(...xs) - 0.08, y0 = Math.min(...ys) - 0.08, w = Math.max(...xs) - x0 + 0.08, hh = Math.max(...ys) - y0 + 0.08;
+  const lab = new Map(places), mine = A.cards[selId]?.pos;
+  return `<svg class="dz-iso" viewBox="${r2(x0)} ${r2(y0)} ${r2(w)} ${r2(hh)}">${faces.map(f => { const p = who.get(f.pos), on = f.pos === mine, col = p ? DZ_ASM_COL[dzAsmPlaceType(f.pos)] : '';
+    return `<g class="dz-isof ${on ? 'on' : ''} ${p ? 'full' : ''}" data-aspos="${f.pos}"><title>${esc(lab.get(f.pos))}${p ? ': ' + esc(dzAsmName(S, p.o, p.i)) : ': empty'}</title><path d="M${f.q.map(q => r2(q[0] * 1000) / 1000 + ' ' + r2(q[1] * 1000) / 1000).join('L')}Z" ${col && !on ? `style="fill:${col}"` : ''}/>
+      <text x="${r2(f.c[0] * 1000) / 1000}" y="${r2(f.c[1] * 1000) / 1000 + 0.03}" text-anchor="middle">${A.kind === 'cube' ? esc(lab.get(f.pos)) : f.pos.startsWith('wall') ? +f.pos.split(':')[1] + 1 : esc(lab.get(f.pos)[0])}</text></g>`; }).join('')}</svg>`; }
+/* What are you assembling: asked the first time Assemble opens on a design with nothing joined yet. */
+async function dzAsmKindAsk(S) { const d = dialog(`<h2>What are you assembling?</h2><p class="muted tiny">A Box or Poly box knows where every part goes: pick a part, then click its place on the little box. Custom leaves it all to you. You can change this later, with nothing picked.</p>
+    <div class="col"><button class="btn primary" data-k="cube">Box: a bottom, four walls and a top</button><div class="row" style="gap:8px;align-items:center"><button class="btn" data-k="poly" style="flex:1">Poly box, with</button><input class="in" id="asm-sides" inputmode="numeric" value="6" style="width:56px"><span class="muted tiny">walls</span></div>
+    <button class="btn" data-k="custom">Custom: I will join the parts myself</button></div>`);
+  d.el.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) d.close(b.dataset.k); });
+  const sides = $('#asm-sides', d.el), k = await d.done; if (!k || !S._asmEl) return;
+  dzAsmMut(S, (A) => { A.kind = k; if (k === 'poly') A.sides = Math.max(3, Math.min(12, Math.round(matNum(sides.value) || 6))); }); }
+
 /* ---------- The screen ---------- */
 function dzAsmOpen(S) { if ($('#dz-asm', S.el)) return;
   S.asmUI = { sel: null, full: localStorage.getItem('scs_asm_full') || 'split', view: null };
@@ -214,7 +264,8 @@ function dzAsmOpen(S) { if ($('#dz-asm', S.el)) return;
       <div class="dz-asmright"><div class="dz-asm3d" id="dz-appstage"></div></div></div>`;
   dzAsmSplit(ov, +localStorage.getItem('scs_asm_split') || 0.5);
   $('#dz', S.el).append(ov); S._asmEl = ov;
-  dzAsmWire(S, ov); dzAsmFitView(S); dzAsmDraw(S); }
+  dzAsmWire(S, ov); dzAsmFitView(S); dzAsmDraw(S);
+  if (!S.doc.asm?.kind && !S.doc.asm?.links?.length) dzAsmKindAsk(S); }
 /* Sort: every group laid out as an unfolded net. A part goes beside the edge it hangs off, turned (in 15° steps) so
    its own edge faces that one; where that spot is taken it moves on outwards. Groups side by side, loose parts below.
    Turning a card is for the map only, so nothing moves in 3D. */
@@ -290,13 +341,17 @@ function dzAsmProps(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S)
     let h = `<div class="dz-asmhd"><b>${esc(dzAsmName(S, p.o, p.i))}</b><span class="muted tiny">${r2(p.g.w)} × ${r2(p.g.h)} mm · ${p.g.edges.length} edges</span></div>`
       + `<label class="dz-af dz-aftxt" data-tip="The part's name, on the board too"><span>Name</span><input class="in" data-astxt="name" value="${esc(p.o.name || '')}" placeholder="${esc(dzAsmName(S, p.o, p.i))}"></label>`
       + seg('as', 'type', c.type, DZ_ASM_TYPES);
+    const places = dzAsmPlaces(A); if (places.length) { const cur = A.cards[p.id]?.pos, nm = places.find(x => x[0] === cur)?.[1];
+      h += `<div class="dz-shg">Where it goes</div><div class="dz-isobox">${dzAsmIso(A, S, p.id)}</div><div class="dz-isobar"><span class="muted tiny">${nm ? esc(nm) : 'Click its place on the box'}</span><span class="dz-sp"></span>`
+        + `<button type="button" class="dz-tb" data-as="posnext" data-v="1" data-tip="Put it in the next place round">Next</button><button type="button" class="dz-tb ${cur ? '' : 'on'}" data-as="poscustom" data-v="1" data-tip="No set place: join it by hand, and its joins stay as they are">Custom</button></div>`; }
     if (c.type === 'lid') h += `<div class="dz-shg">Opens</div>` + seg('as', 'opens', c.opens, DZ_ASM_OPENS);
     h += `<div class="dz-shg">Edge joints</div>`;
     if (sel.edge != null && p.g.edges[sel.edge]) h += `<p class="muted tiny">Edge ${sel.edge + 1}, ${r2(p.g.edges[sel.edge].L)} mm</p>` + seg('as', 'joint', c.j[sel.edge] || 'fingers', DZ_ASM_JOINTS);
     else h += `<p class="muted tiny">Click an edge on the card to set its joint. Drag from it to another part's edge to join them.</p>`;
     box.innerHTML = h; return; }
   box.innerHTML = `<div class="dz-asmhd"><b>${P.length} part${P.length === 1 ? '' : 's'}</b><span class="muted tiny">${(A.links || []).length} link${(A.links || []).length === 1 ? '' : 's'}</span></div>`
-    + `<p class="muted tiny">Click a part to set what it is: start with the Floor. Then drag from one of its edges to an edge of another part, and watch it fold up in 3D.</p>` + T; }
+    + `<div class="dz-shg">Project</div>` + seg('as', 'akind', A.kind || 'custom', DZ_ASM_KINDS) + (A.kind === 'poly' ? num('asn', 'sides', 'Walls', +A.sides || 6, 'How many walls round the bottom', 3, 12, 1, '') : '')
+    + `<p class="muted tiny">${A.kind === 'cube' || A.kind === 'poly' ? 'Click a part, then click where it goes on the little box: it joins up by itself. A wall stands on whichever of its edges is lowest on its card, so turn the card if it stands the wrong way.' : 'Click a part to set what it is: start with the Floor. Then drag from one of its edges to an edge of another part, and watch it fold up in 3D.'}</p>` + T; }
 
 /* Changes: one undo step each, saved with the design. */
 function dzAsmMut(S, f, only) { dzPush(S); const A = S.doc.asm ||= JSON.parse(JSON.stringify(dzAsmDoc(S))); A.cards ||= {}; A.links ||= []; f(A); dzSave(S); if (only !== 'none') dzAsmDraw(S, only); }
@@ -305,7 +360,8 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
   const vbSet = () => { const v = U().view; svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`); };
   const pt = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
   const zoom = (k, cx, cy) => { const v = U().view; if (!k) { dzAsmFitView(S); return; } cx ??= v.x + v.w / 2; cy ??= v.y + v.h / 2; v.x = cx - (cx - v.x) * k; v.y = cy - (cy - v.y) * k; v.w *= k; v.h *= k; vbSet(); };
-  ov.addEventListener('click', (e) => { const b = e.target.closest('[data-a],[data-asv],[data-asz],[data-as]'); if (!b) return;
+  ov.addEventListener('click', (e) => { const fp = e.target.closest('[data-aspos]'); if (fp && U().sel?.card) return dzAsmMut(S, (A) => dzAsmPlace(S, A, U().sel.card, fp.dataset.aspos));
+    const b = e.target.closest('[data-a],[data-asv],[data-asz],[data-as]'); if (!b) return;
     if (b.dataset.asz != null) return zoom(+b.dataset.asz);
     if (b.dataset.asv) { U().full = ov.dataset.full = b.dataset.asv; localStorage.setItem('scs_asm_full', b.dataset.asv); dzAsmDraw(S); requestAnimationFrame(() => ov._3d?.draw?.()); return; }
     const a = b.dataset.a;
@@ -317,13 +373,16 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
       if (k === 'unlink') { dzAsmMut(S, (A) => A.links.splice(sel.link, 1)); U().sel = null; return dzAsmDraw(S); }
       if (k === 'flip') return dzAsmMut(S, (A) => { A.links[sel.link].flip = v === '1'; });
       if (k === 'type' || k === 'opens') return dzAsmMut(S, (A) => dzAsmCardSet(S, A, sel.card, k, v));
+      if (k === 'akind') return dzAsmMut(S, (A) => { if (A.kind === v) return; A.kind = v; if (v === 'poly') A.sides ||= 6; for (const c of Object.values(A.cards)) delete c.pos; });
+      if (k === 'posnext') return dzAsmMut(S, (A) => { const L = dzAsmPlaces(A), i = L.findIndex(x => x[0] === A.cards[sel.card]?.pos); dzAsmPlace(S, A, sel.card, L[(i + 1) % L.length][0]); });
+      if (k === 'poscustom') return dzAsmMut(S, (A) => dzAsmPlace(S, A, sel.card, null));
       if (k === 'joint') return dzAsmMut(S, (A) => dzAsmCardSet(S, A, sel.card, 'j', { ...(A.cards[sel.card]?.j || {}), [sel.edge]: v })); } });
   /* sliders and their boxes: one undo step per slide */
   let held = null;
   ov.addEventListener('input', (e) => { const t = e.target, r = t.closest('.dz-af'); if (r) r.querySelectorAll('input').forEach(i => { if (i !== t && i.type !== 'text') i.value = t.value; });
     const k = t.dataset.asn; if (!k) return; const v = matNum(t.value); if (v == null) return; const sel = U().sel || {};
     if (!held) { dzPush(S); S.doc.asm ||= JSON.parse(JSON.stringify(dzAsmDoc(S))); } clearTimeout(held); held = setTimeout(() => { held = null; }, 600);
-    const A = S.doc.asm; if (k === 'T') A.T = v; else if (A.links[sel.link]) A.links[sel.link][k] = v;
+    const A = S.doc.asm; if (k === 'sides') { A.sides = Math.max(3, Math.min(12, Math.round(v))); dzAsmPlaceLinks(S, A); dzSave(S); return dzAsmDraw(S, 'map'), dzAsmDraw(S, '3d'); } if (k === 'T') A.T = v; else if (A.links[sel.link]) A.links[sel.link][k] = v;
     dzSave(S); dzAsmDraw(S, '3d'); });
   ov.addEventListener('change', (e) => { const t = e.target;
     if (t.matches('select.dz-segsel')) { const b = document.createElement('button'); b.hidden = true; b.dataset[t.dataset.segattr] = t.dataset.segk; b.dataset.v = t.value; ov.append(b); b.click(); b.remove(); return; }

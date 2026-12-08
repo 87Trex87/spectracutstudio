@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 37, when: '2026-12-08', added: [
+    'Assemble: the first time it opens on a design with nothing joined, it asks what you are assembling: a Box, a Poly box (with how many walls) or Custom. Change it later in the panel, with nothing picked.',
+    'Assemble: in a Box or Poly project, a picked part shows a little exploded box. Click where the part goes (Bottom, a wall, Top) and it takes that type and joins up by itself: walls stand on the Bottom, the Top hinges off the back wall. Next moves it to the next place, Custom hands it back to joining by hand.' ], test: 'Open Assemble on a new design and pick Box. Then on a sent box, set the project to Box and click each part into its place on the little box: it should build the same box.' },
   { build: 36, when: '2026-12-08', added: [
     'Assemble: the edge tools now show only for the card you have picked, always in one place under it, as icon buttons. Rest on an edge a moment to choose it; the chosen edge lights up.',
     'Assemble: a Sort button in the top bar lays the map out like an unfolded box, each part turned to face the part it joins, so the links run short. Nothing moves in 3D.',
