@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 61, when: '2026-12-08', added: [
+    'Assemble: fixed the move arrows moving several parts at once. They were on the belt, so they shifted everything joined on past it. Now a card has a Position section that moves only that part from its spot (Across, Up and Back) and can turn it over, while what is joined to it stays put.',
+    'Assemble: a belt now only shows its fold angle and Remove. Up in Position is the same as the Y lift by the little box.',
+  ], test: 'Pick a part card, nudge it with the arrows and turn it over: only that part should move in 3D. Then press the middle to put it back.' },
   { build: 60, when: '2026-12-08', added: [
     'Assemble: the move pad is now a plain cross, left and right for Along (or Across), up and down for Up (or Back, or Down for a slot), with reset in the middle. In and out has its own minus and plus beside its value.',
   ], test: 'Pick a link in Assemble and nudge it with the cross and the In buttons.' },
