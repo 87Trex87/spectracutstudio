@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 22, when: '2026-12-08', added: [
+    'Fixed: Box maker stopped with an error when a book used any spine pattern other than Straight. Bone, diamond, hex, oval and wave all work now.',
+    'Box maker: if a setting cannot be built, the panel says so instead of the whole screen failing.'
+  ], test: 'In Box maker pick Book, then try every spine pattern and latch.' },
   { build: 21, when: '2026-12-08', added: [
     'Box maker is open in Apps: Box, Slope and Poly in one section, with FORMAthing finger joints, a live preview of the flat parts, and Send to a design.',
     'Box maker lids: closed, open, hinged, lift-off and sliding. Book is a lid choice too: the cover bends at the spine with a flex cut, with a round or square spine, a latch and five cut patterns.',

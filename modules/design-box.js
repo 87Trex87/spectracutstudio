@@ -5,6 +5,8 @@ const DZ_BOX = (() => {
 /* A small stand-in for THREE.Vector3: the box engine only places panels in 3D for FORMAthing's preview. */
 const THREE = { Vector3: class { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
   clone() { return new THREE.Vector3(this.x, this.y, this.z); } add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
+  sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; }
+  dot(v) { return this.x * v.x + this.y * v.y + this.z * v.z; }
   multiplyScalar(k) { this.x *= k; this.y *= k; this.z *= k; return this; }
   setX(v) { this.x = v; return this; } setY(v) { this.y = v; return this; } setZ(v) { this.z = v; return this; }
   normalize() { const l = Math.hypot(this.x, this.y, this.z) || 1; return this.multiplyScalar(1 / l); } } };
@@ -1237,7 +1239,140 @@ function brdBendPlan(a,opt){
   return {W,H,sw,cs,cols,slits:rects.length,rects,rings,rib:cs-sw,pat};
 }
 const bendPat=id=>BEND_PATTERNS.find(p=>p.id===id)||BEND_PATTERNS[0];
-const round2=n=>Math.round((+n||0)*100)/100;const BOX_START = JSON.stringify(boxSpec);
+const round2=n=>Math.round((+n||0)*100)/100;
+/* One cut as a closed ring of [a,t] points. */
+function bendTile(id,L,w,sw,custom){
+  const hs=sw/2, out=[];
+  if(id==='bone'){
+    let r=Math.max(w/2,hs+0.05); r=Math.min(r,L/4);
+    if(r<=hs+0.01)return [[-hs,0],[hs,0],[hs,L],[-hs,L]];
+    const dy=Math.sqrt(r*r-hs*hs), al=Math.atan2(dy,hs), N=18;
+    const arc=(cy,a0,a1)=>{ for(let i=0;i<=N;i++){ const a=a0+(a1-a0)*i/N; out.push([r*Math.cos(a),cy+r*Math.sin(a)]); } };
+    // up the right side, over the far end, down the left, round the near end
+    arc(L-r,-al,Math.PI+al);
+    arc(r,Math.PI-al,2*Math.PI+al);
+    return out;
+  }
+  if(id==='diamond'){
+    const h=Math.max(w/2,hs);
+    return [[-hs,0],[hs,0],[h,L/2],[hs,L],[-hs,L],[-h,L/2]];
+  }
+  if(id==='hex'){
+    const h=Math.max(w/2,hs), k=L*0.3;          // long tapers, so the next column's nest in them
+    return [[-hs,0],[hs,0],[h,k],[h,L-k],[hs,L],[-hs,L],[-h,L-k],[-h,k]];
+  }
+  if(id==='oval'){
+    const h=Math.max(w/2,hs), N=36;
+    for(let i=0;i<N;i++){ const a=2*Math.PI*i/N; out.push([h*Math.cos(a),L/2+L/2*Math.sin(a)]); }
+    return out;
+  }
+  if(id==='wave'){
+    const A=Math.max(0,(w-sw)/2), N=40, k=2*Math.PI/L, side=[];
+    for(let i=0;i<=N;i++){ const t=L*i/N, c=A*Math.sin(k*t), d=A*k*Math.cos(k*t);
+      side.push([c,t,hs*Math.sqrt(1+d*d)]); }
+    for(const [c,t,e] of side)out.push([c+e,t]);
+    for(let i=side.length-1;i>=0;i--){ const [c,t,e]=side[i]; out.push([c-e,t]); }
+    return out;
+  }
+  if(id==='custom'&&custom&&custom.pts&&custom.pts.length>2)
+    return custom.pts.map(([u,v])=>[u*Math.max(w,0.1),v*L]);
+  return [[-hs,0],[hs,0],[hs,L],[-hs,L]];
+}
+/* The drawer's parts, and what it changes in the walls. Worked in world
+   millimetres and mapped into each panel through its own frame, so no
+   panel's axes have to be remembered here. */
+function boxBookDrawer(pl,fit,backP,walls){
+  const {Z,T,xs,xe,Bx,By,over}=pl, {zs,zb,cl}=pl.drawer, f=+boxSpec.finger, V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  const fore=walls.find(p=>p.face==='Right'), spineW=walls.find(p=>p.face==='Left');
+  const topW=walls.find(p=>p.face==='Top'), botW=walls.find(p=>p.face==='Bottom');
+  const toP=(pn,x,y,z)=>{ const d=V(x,y,z).sub(pn.frame.A); return [d.dot(pn.frame.ea),d.dot(pn.frame.eh)]; };
+  const box=(pn,x0,x1,y0,y1,z0,z1)=>{ let u0=Infinity,u1=-Infinity,h0=Infinity,h1=-Infinity;
+    for(const x of [x0,x1])for(const y of [y0,y1])for(const z of [z0,z1]){ const [u,h]=toP(pn,x,y,z); u0=Math.min(u0,u); u1=Math.max(u1,u); h0=Math.min(h0,h); h1=Math.max(h1,h); }
+    return [u0,h0,u1,h1]; };
+  const zTop=zs+T, far=60;
+  // the fore-edge wall: only above the divider - everything from the back cover up to it is cut away
+  fore.holeRects.push(box(fore,xe-T-1,xe+1,over-far,over+By+far,-Z/2-far,zTop));
+  // the top and bottom walls: their fore-end corner goes, where the drawer's face now is
+  for(const w of [topW,botW])w.holeRects.push(box(w,xe-T,xe+far,over-far,over+By+far,-Z/2-far,zTop));
+  // the back panel reaches the fore-edge strip, so the cover has no slots there any more
+  backP.rects.push(box(backP,xe-T-0.01,xe+1,over-1,over+By+1,-Z/2,-Z/2+T));
+  const fitc=Math.max(0,+fit||0), parts=[];
+  // the divider, between the spine wall, top and bottom walls, out to the fore-edge
+  const dv={name:'Drawer divider',W:Bx,H:By,polys:[],holeRects:[],holePolys:[],circles:[],
+    rects:[[T,T,Bx,By-T],[Bx-T,0,Bx,T],[Bx-T,By-T,Bx,By]],
+    frame:{A:V(xs,over,zs),ea:V(1,0,0),eh:V(0,1,0),ec:V(0,0,1)}};
+  const tw=Math.max(2*T,Math.min(20,(Bx-2*T)/5));
+  for(const t of [0.35,0.65]){
+    const ua=T+(Bx-2*T)*t-tw/2, ub=ua+tw;
+    dv.rects.push([ua,By-T,ub,By],[ua,0,ub,T]);
+    topW.holeRects.push(box(topW,xs+ua-fitc/2,xs+ub+fitc/2,0,0,zs-fitc/2,zTop+fitc/2));
+    botW.holeRects.push(box(botW,xs+ua-fitc/2,xs+ub+fitc/2,0,0,zs-fitc/2,zTop+fitc/2));
+  }
+  { const ha=By/2-tw/2, hb=By/2+tw/2;
+    dv.rects.push([0,ha,T,hb]);
+    spineW.holeRects.push(box(spineW,0,0,over+ha-fitc/2,over+hb+fitc/2,zs-fitc/2,zTop+fitc/2)); }
+  parts.push(dv);
+  // the drawer box: open toward the divider; its bottom on the back cover, its front behind the face
+  const xL=xs+T+cl, xR=xe-T, yB=over+T+cl, dh=By-2*T-2*cl, zT=zs-cl, dd=zT-zb, dw=xR-xL;
+  const dp=boxCubePanels(dw,dh,dd,T,f,fit,['Back','Left','Right','Top','Bottom'],{offset:V((xL+xR)/2,yB,(zb+zT)/2),prefix:'Drawer '});
+  const nm={Back:'Drawer bottom',Left:'Drawer back',Right:'Drawer front',Top:'Drawer side 1',Bottom:'Drawer side 2'};
+  for(const p of dp)p.name=nm[p.face]||p.name;
+  // the face: full height, flush with the walls; a finger pull at the edge by the divider, through the drawer front behind it too
+  const zF=zb+0.3, Wf=zT-zF, Hf=By-2*cl, pr=Math.max(5,Math.min(12,Wf/3,Hf/4));
+  const face={name:'Drawer face',W:Wf,H:Hf,rects:[[0,0,Wf,Hf]],polys:[],holeRects:[],holePolys:[],circles:[],
+    frame:{A:V(xe,over+cl,zF),ea:V(0,0,1),eh:V(0,1,0),ec:V(-1,0,0)}};
+  const [pu,ph]=toP(face,xe,over+By/2,zT); face.circles.push([pu,ph,pr]);
+  const dfront=dp.find(p=>p.face==='Right'); if(dfront){ const [u,h]=toP(dfront,xR,over+By/2,zT); dfront.circles.push([u,h,pr]); }
+  /* THE CATCH: two tabs off the face's edge by the divider, either side of
+     the pull, into notches in the divider's front edge - flared at the
+     mouth, GRIP narrower than the tab where it comes to rest. */
+  if(boxSpec.drawerCatch==='grip'){
+    const gi=Math.max(0,+boxSpec.catchGrip||0), L=Math.max(2*T,6), lead=Math.max(0.4,gi+0.3);
+    for(const t of [0.2,0.8]){
+      const hc=Hf*t, yw=over+cl+hc;
+      if(Math.abs(yw-(over+By/2))<pr+L/2+2)continue;
+      const [a0,,b0]=box(face,xe,xe,0,0,zT-1,zTop-0.5);
+      face.rects.push([Math.min(a0,b0),hc-L/2,Math.max(a0,b0),hc+L/2]);
+      const dh2=yw-over, g=gi/2;
+      dv.holePolys.push([[Bx+1,dh2-L/2-lead],[Bx+1,dh2+L/2+lead],[Bx,dh2+L/2+lead],[Bx-0.8,dh2+L/2-g],[Bx-T-0.3,dh2+L/2-g],[Bx-T-0.3,dh2-L/2+g],[Bx-0.8,dh2-L/2+g],[Bx,dh2-L/2-lead]]);
+    }
+  }
+  parts.push(...dp,face);
+  return parts;
+}
+// the width a pattern's cut is drawn at: what was typed for it, or its own starting value
+const bendPatW=(o,id)=>{ const v=o.pw&&+o.pw[id]; return v>0?v:(bendPat(id).w||1); };
+function bendRingGap(A,B){
+  const segD=bendPtSeg;
+  const inside=(p,R)=>{ let c=false; for(let i=0,j=R.length-1;i<R.length;j=i++){ const a=R[i], b=R[j];
+    if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c; } return c; };
+  if(inside(A[0],B)||inside(B[0],A))return 0;
+  const cross=(p,q,r,s)=>{ const d=(q[0]-p[0])*(s[1]-r[1])-(q[1]-p[1])*(s[0]-r[0]); if(Math.abs(d)<1e-12)return false;
+    const u=((r[0]-p[0])*(s[1]-r[1])-(r[1]-p[1])*(s[0]-r[0]))/d, v=((r[0]-p[0])*(q[1]-p[1])-(r[1]-p[1])*(q[0]-p[0]))/d;
+    return u>=0&&u<=1&&v>=0&&v<=1; };
+  let m=Infinity;
+  for(let i=0;i<A.length;i++){ const a0=A[i], a1=A[(i+1)%A.length];
+    for(let j=0;j<B.length;j++){ const b0=B[j], b1=B[(j+1)%B.length];
+      if(cross(a0,a1,b0,b1))return 0;
+      m=Math.min(m,segD(a0,b0,b1),segD(b0,a0,a1)); } }
+  return m;
+}
+// the least distance between two rings, 0 if they cross or one holds the other
+function bendPtSeg(p,a,b){
+  const vx=b[0]-a[0], vy=b[1]-a[1], L=vx*vx+vy*vy;
+  let s=L<1e-12?0:((p[0]-a[0])*vx+(p[1]-a[1])*vy)/L; s=Math.max(0,Math.min(1,s));
+  return Math.hypot(p[0]-a[0]-vx*s,p[1]-a[1]-vy*s);
+}
+// keep the part of a ring between two values of t (Sutherland-Hodgman, one side at a time)
+function bendClipT(ring,t0,t1){
+  const cut=(pts,keep,at)=>{ const o=[];
+    for(let i=0;i<pts.length;i++){ const p=pts[i], q=pts[(i+1)%pts.length], ip=keep(p), iq=keep(q);
+      if(ip)o.push(p);
+      if(ip!==iq){ const s=(at-p[1])/(q[1]-p[1]); o.push([p[0]+(q[0]-p[0])*s,at]); } }
+    return o; };
+  let r=cut(ring,p=>p[1]>=t0,t0); if(r.length<3)return [];
+  r=cut(r,p=>p[1]<=t1,t1); return r.length<3?[]:r;
+}const BOX_START = JSON.stringify(boxSpec);
 return { defaults: () => JSON.parse(BOX_START), plan: (e) => { boxSpec = e; return boxPlan(); }, panels: boxPanels, rings: boxPanelRings, bookLatches: BOX_BOOK_LATCHES, bendPatterns: BEND_PATTERNS };
 })();
 
@@ -1265,8 +1400,10 @@ function dzBoxEngineSpec(s) { const e = { ...s, kerf: 0 }, kind = s.kind || 'box
   if (kind === 'poly') { e.top = e.lid === 'open' ? 'open' : e.lid === 'lift' ? 'lift' : 'closed'; e.polyDoors = 0; }
   return e; }
 /* The parts, worked out and laid flat in rows. */
-function dzBoxParts(s) { const e = dzBoxEngineSpec(s), pl = DZ_BOX.plan(e); if (pl.error) return { error: pl.error };
-  let pans; try { pans = DZ_BOX.panels(pl, Math.max(0, +e.fit || 0)); } catch (err) { return { error: err.message }; }
+function dzBoxParts(s) { const e = dzBoxEngineSpec(s); let pl;
+  /* a setting the engine cannot build shows as a message in the panel, never as a broken page */
+  try { pl = DZ_BOX.plan(e); } catch (err) { console.warn(err); return { error: 'That box could not be made: ' + err.message }; } if (pl.error) return { error: pl.error };
+  let pans; try { pans = DZ_BOX.panels(pl, Math.max(0, +e.fit || 0)); } catch (err) { console.warn(err); return { error: 'That box could not be made: ' + err.message }; }
   const items = [];
   for (const pn of pans) { if (pn.sceneOnly) continue; const rings = DZ_BOX.rings(pn, 0, 0, false); if (!rings.length) continue;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const r of rings) for (const q of r) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
