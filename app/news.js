@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 60, when: '2026-12-08', added: [
+    'Assemble: the move pad is now a plain cross, left and right for Along (or Across), up and down for Up (or Back, or Down for a slot), with reset in the middle. In and out has its own minus and plus beside its value.',
+  ], test: 'Pick a link in Assemble and nudge it with the cross and the In buttons.' },
   { build: 59, when: '2026-12-08', added: [
     'Assemble: the side panel now sits on the far left, with the tool strip across its top, the settings cards in the middle and the little box with its Y lift at the bottom, like a mini map. The map and 3D view get the rest of the screen.',
   ], test: 'Open Assemble on a wide screen, pick a part, and place it from the little box at the bottom of the panel.' },

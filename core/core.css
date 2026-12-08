@@ -577,3 +577,5 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asmside .dz-asmisol { width:auto; flex:1; min-width:0; } .dz-asmside .dz-af.dz-asmy input[type=range] { height:110px; }
 @media (max-aspect-ratio: 1/1) { .dz-asmouter { grid-template-columns:minmax(0, 1fr); grid-template-rows:minmax(0, 1fr) auto; } .dz-asmside { order:2; max-height:40vh; border-right:0; border-top:1px solid var(--line); } }
 .dz-asm[data-insp="0"] .dz-asmside .dz-asmiso { display:none; }
+.dz-asmprops .dz-appadg { grid-template-columns:repeat(3, 24px); grid-template-rows:repeat(3, 24px); }
+.dz-appadv label.dz-appadz { grid-template-columns:46px 22px minmax(0,1fr) 22px; gap:2px; } .dz-appadz .dz-ib { width:22px !important; height:22px !important; }

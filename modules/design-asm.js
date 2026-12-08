@@ -545,10 +545,16 @@ const dzAp = {
     + `<button type="button" class="dz-ib" data-asmv="${k}" data-d="${st}" data-min="${min}" data-max="${max}" aria-label="More">${dzAsmI('ar')}</button>`
     + `<button type="button" class="dz-ib dz-apdef ${+v === +def ? 'off' : ''}" data-asmr="${k}" data-v="${def}" data-tip="Back to ${def}${u === '°' ? '°' : ' ' + u}" aria-label="Default">${dzAsmI('reset')}</button></div>`,
   /* a move: arrow pad (left/right for kx, up/down for ky, the side pair for kz), the values, and the middle puts all back to 0 */
-  pad: (tip, X, Y, Z) => { const ar = (k, d, ic, t) => k ? `<button type="button" class="dz-ib" data-asmv="${k[0]}" data-d="${d}" data-min="${k[3]}" data-max="${k[4]}" data-tip="${esc(t)}" aria-label="${esc(t)}">${dzAsmI(ic)}</button>` : '<i></i>', all = [X, Y, Z].filter(Boolean);
-    return `<div class="dz-appad" data-tip="${esc(tip + '. Each arrow moves 1 mm, with Shift 10 mm. The middle puts it back')}"><div class="dz-appadg">${ar(Z, 1, 'au', Z && Z[1] + ' +')}${ar(Y, Y && Y[5] ? -1 : 1, 'au', Y && Y[1] + (Y[5] ? ' -' : ' +'))}${ar(Z, -1, 'ad', Z && Z[1] + ' -')}${ar(X, -1, 'al', X && X[1] + ' -')}`
-      + `<button type="button" class="dz-ib dz-apdef" data-asmr="${all.map(k => k[0]).join(',')}" data-v="0" data-tip="Back to the middle" aria-label="Reset">${dzAsmI('reset')}</button>${ar(X, 1, 'ar', X && X[1] + ' +')}<i></i>${ar(Y, Y && Y[5] ? 1 : -1, 'ad', Y && Y[1] + (Y[5] ? ' +' : ' -'))}<i></i></div>`
-      + `<div class="dz-appadv">${all.map(k => `<label><span>${k[1]}</span><input class="in" inputmode="decimal" data-asn="${k[0]}" value="${k[2]}" aria-label="${esc(k[1])}"></label>`).join('')}</div></div>`; } };
+  /* a move: a cross of arrows (left/right for X, up/down for Y) round a reset; beside it each value, and Z (in/out) as its own
+     pair of buttons on its row. Y[5] flips up and down, for values that count downwards */
+  pad: (tip, X, Y, Z) => { const ar = (k, d, ic, t) => `<button type="button" class="dz-ib" data-asmv="${k[0]}" data-d="${d}" data-min="${k[3]}" data-max="${k[4]}" data-tip="${esc(t)}" aria-label="${esc(t)}">${dzAsmI(ic)}</button>`, all = [X, Y, Z].filter(Boolean), up = Y && (Y[5] ? -1 : 1);
+    const val = (k) => `<input class="in" inputmode="decimal" data-asn="${k[0]}" value="${k[2]}" aria-label="${esc(k[1])}">`;
+    return `<div class="dz-appad" data-tip="${esc(tip + '. Each arrow moves 1 mm, with Shift 10 mm. The middle puts it back')}"><div class="dz-appadg">`
+      + `<i></i>${Y ? ar(Y, up, 'au', Y[1] + ': up') : '<i></i>'}<i></i>`
+      + `${X ? ar(X, -1, 'al', X[1] + ': left') : '<i></i>'}<button type="button" class="dz-ib dz-apdef" data-asmr="${all.map(k => k[0]).join(',')}" data-v="0" data-tip="Back to the middle" aria-label="Reset">${dzAsmI('reset')}</button>${X ? ar(X, 1, 'ar', X[1] + ': right') : '<i></i>'}`
+      + `<i></i>${Y ? ar(Y, -up, 'ad', Y[1] + ': down') : '<i></i>'}<i></i></div>`
+      + `<div class="dz-appadv">${[X, Y].filter(Boolean).map(k => `<label><span>${k[1]}</span>${val(k)}</label>`).join('')}`
+      + (Z ? `<label class="dz-appadz"><span>${Z[1]}</span>${ar(Z, -1, 'minus', Z[1] + ': out')}${val(Z)}${ar(Z, 1, 'plus', Z[1] + ': in')}</label>` : '') + `</div></div>`; } };
 /* The tool strip on the map: always the map tools, then the tools for what is picked. */
 function dzAsmStrip(S) { const ov = S._asmEl, el = ov && $('#dz-asmstrip', ov); if (!el) return; const A = dzAsmDoc(S), sel = S.asmUI.sel || {}, b = dzAp.btn;
   let h = `<button type="button" class="dz-ib" data-a="asm-sort" data-tip="Sort: lay the map out like an unfolded box, each part turned to face the part it joins" aria-label="Sort the map">${dzAsmI('sort')}</button>`
