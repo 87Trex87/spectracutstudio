@@ -583,3 +583,8 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-aplost { display:flex; align-items:center; gap:6px; margin-top:6px; padding:4px 6px; border:1px dashed #e5484d; border-radius:5px; color:#ff8a8d; font-size:11px; } .dz-aplost span { flex:1; }
 .dz-asmprops select[data-segk="swap"] { margin-top:6px; }
 @media (max-aspect-ratio: 1/1), (max-height: 700px) { .dz-asmside .dz-asmprops { min-height:110px; } .dz-asmside .dz-asmiso { max-height:130px; padding:4px 8px; } .dz-asmside .dz-asmiso svg { max-height:120px; } .dz-asmside .dz-af.dz-asmy input[type=range] { height:70px; } }
+.dz-asmright > .dz-asmiso { position:absolute; left:6px; top:6px; z-index:3; padding:4px; max-width:min(210px, 55%); opacity:.96; }
+.dz-asmright > .dz-asmiso .dz-isobox svg { max-height:120px; } .dz-asmright > .dz-asmiso .dz-af.dz-asmy input[type=range] { height:60px; }
+.dz-asm[data-insp="0"] .dz-asmright > .dz-asmiso { display:none; }
+@media (max-aspect-ratio: 1/1) { .dz-asmside .dz-asmprops { min-height:0; } }
+.dz-asmright > .dz-asmiso { max-width:min(170px, 46%); gap:4px; } .dz-asmright > .dz-asmiso .dz-isobox svg { max-height:84px; } .dz-asmright > .dz-asmiso .dz-af.dz-asmy input[type=range] { height:48px; } .dz-asmright > .dz-asmiso .dz-isobar .muted { display:none; }

@@ -821,4 +821,6 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
   const vv = window.visualViewport, fit = () => { if (!vv) return; const kb = innerHeight - vv.height > 80; ov.style.height = kb ? vv.height + 'px' : ''; ov.style.top = kb ? vv.offsetTop + 'px' : ''; };
   vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
   ov.addEventListener('focusin', (e) => { if (e.target.matches('input:not([type=range]), select, textarea')) setTimeout(() => e.target.isConnected && e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }), 350); });
-  ov._off = [() => removeEventListener('keydown', key, true), () => ro.disconnect(), () => { vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); }]; }
+  const mq = matchMedia('(max-aspect-ratio: 1/1)'), isoPut = () => { const iso = $('#dz-asmiso', ov), to = mq.matches ? $('.dz-asmright', ov) : $('.dz-asmside', ov); if (iso && to && iso.parentNode !== to) to.appendChild(iso); };
+  isoPut(); mq.addEventListener('change', isoPut);
+  ov._off = [() => mq.removeEventListener('change', isoPut), () => removeEventListener('keydown', key, true), () => ro.disconnect(), () => { vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); }]; }
