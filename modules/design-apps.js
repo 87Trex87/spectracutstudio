@@ -28,7 +28,7 @@ function dzKerfTagsDraw(S) { const g = $('#dz-ktags', S.el); if (g) g.innerHTML 
    same layout: tools on the left, a preview to zoom and pan in the middle, settings on the right. */
 const DZ_APPS = [
   { id: 'box', name: 'Box maker', about: 'Boxes, sloped boxes and polygon boxes with finger joints, lids and hinges, including a book with a bending flex hinge.', ready: true, icon: '<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>' },
-  { id: 'cabinet', name: 'Cupboard, drawer and cabinet', about: 'Cupboards with doors and handles, drawers that fit them, and cabinets that hold both.', icon: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M4 12h16M12 3v9"/><path d="M10 7.5v1M14 7.5v1M10.5 16.5h3"/>' }];
+  { id: 'cabinet', name: 'Cupboard, drawer and cabinet', about: 'Cupboards with doors and handles, drawers that fit them, and cabinets that hold both.', ready: true, icon: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M4 12h16M12 3v9"/><path d="M10 7.5v1M14 7.5v1M10.5 16.5h3"/>' }];
 function dzAppsPage() {
   return `<div class="dz-apps"><p class="muted">Apps make parts in their own screen and send them into a design. They are built one at a time.</p>
     <div class="dz-appgrid">${DZ_APPS.map(a => `<a class="dz-app" href="#design-app/${a.id}"><svg viewBox="0 0 24 24">${a.icon}</svg><b>${esc(a.name)}</b><span>${esc(a.about)}</span>${a.ready ? '' : '<em>Coming next</em>'}</a>`).join('')}</div></div>`;
@@ -38,7 +38,7 @@ function dzAppPage(id) { const a = DZ_APPS.find(x => x.id === id); if (!a) retur
   return `<div class="dz-appx" id="dz-appx"><nav class="dz-rail dz-apprail"><button type="button" class="dz-ib on" data-tip="Move the view"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button></nav>
     <div class="dz-stage dz-appstage" id="dz-appstage"><svg id="dz-appsvg" viewBox="-20 -20 440 440"><rect class="dz-sheet" width="400" height="400"/><text x="200" y="205" text-anchor="middle" font-size="14" fill="currentColor" opacity=".45">${esc(a.name)} preview</text></svg>
       <div class="dz-zoom"><button type="button" class="dz-ib" data-z="0.8" data-tip="Zoom in">+</button><button type="button" class="dz-ib" data-z="1.25" data-tip="Zoom out">−</button><button type="button" class="dz-ib" data-z="0" data-tip="Fit">⤢</button></div></div>
-    <aside class="dz-panel dz-apppanel"><h3>${esc(a.name)}</h3>${a.id === 'box'
+    <aside class="dz-panel dz-apppanel"><h3>${esc(a.name)}</h3>${a.ready
       ? `<div id="dz-bxform"></div><div id="dz-bxstat"></div><div class="dz-bxact"><button class="btn primary" id="dz-bxsend" data-tip="Puts the parts into a new design on your machine's bed">Send to a design</button><button class="btn small" id="dz-bxreset" data-tip="Every setting back to its default">Default</button></div>`
       : `<p class="muted tiny">${esc(a.about)}</p><p class="muted tiny">Its settings arrive when this app is built.</p><button class="btn primary dz-off" disabled>Send to a design</button>`}</aside></div>`; }
 function dzAppMount(el, id) { const svg = $('#dz-appsvg', el); if (!svg) return; let v = [-20, -20, 440, 440], drag = null;
@@ -49,4 +49,4 @@ function dzAppMount(el, id) { const svg = $('#dz-appsvg', el); if (!svg) return;
   svg.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, v: [...v] }; svg.setPointerCapture(e.pointerId); });
   svg.addEventListener('pointermove', (e) => { if (!drag) return; const s = v[2] / svg.getBoundingClientRect().width; v = [drag.v[0] - (e.clientX - drag.x) * s, drag.v[1] - (e.clientY - drag.y) * s, v[2], v[3]]; set(); });
   svg.addEventListener('pointerup', () => { drag = null; });
-  el._zoomFit = () => zoom(0); if (id === 'box') dzBoxMount(el); }
+  el._zoomFit = () => zoom(0); if (id === 'box') dzBoxMount(el); if (id === 'cabinet') dzCabMount(el); }

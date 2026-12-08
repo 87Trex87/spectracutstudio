@@ -1,6 +1,12 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 23, when: '2026-12-08', added: [
+    'Cupboard, drawer and cabinet maker is open in Apps: Drawer, Cupboard and Cabinet tabs on FORMAthing joints, with a live preview of the parts and Send to a design.',
+    'Cabinet: columns of sections, each open, a door or a drawer, with heights and widths you set or leave on Auto, shelves, single or double doors, and inset or overlay fronts.',
+    'Cupboard and cabinet: cut-out, slot, knob, bar or no handles, five door catches and a drawer catch. Handles sit on the opening edge, opposite the hinge.',
+    'Box maker and the cabinet maker lay the parts out tallest first, so the rows are tidier.'
+  ], test: 'Open Apps, then Cupboard, drawer and cabinet. Try each tab, add a column and a section in Cabinet, try Overlay, then Send to a design.' },
   { build: 22, when: '2026-12-08', added: [
     'Fixed: Box maker stopped with an error when a book used any spine pattern other than Straight. Bone, diamond, hex, oval and wave all work now.',
     'Box maker: if a setting cannot be built, the panel says so instead of the whole screen failing.'

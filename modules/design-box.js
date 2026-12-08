@@ -1,17 +1,21 @@
 'use strict';
-/* Module: design-box (build 21). The Box maker app: FORMAthing's box engine (boxPlan, boxPanels and the book's flex
-   bend), kept in a closure so its names stay out of the page, with the ScS screen at the end. */
+/* Module: design-box (builds 21-23). FORMAthing's box engine (boxPlan, boxPanels, the book's flex bend, drawers,
+   cupboards and cabinets), kept in a closure so its names stay out of the page, with the Box maker screen at the end.
+   The cabinet maker screen is in design-cabinet.js and uses the same engine. */
 const DZ_BOX = (() => {
 /* A small stand-in for THREE.Vector3: the box engine only places panels in 3D for FORMAthing's preview. */
 const THREE = { Vector3: class { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
   clone() { return new THREE.Vector3(this.x, this.y, this.z); } add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
   sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; }
   dot(v) { return this.x * v.x + this.y * v.y + this.z * v.z; }
+  addScaledVector(v, k) { this.x += v.x * k; this.y += v.y * k; this.z += v.z * k; return this; }
+  negate() { return this.multiplyScalar(-1); }
   multiplyScalar(k) { this.x *= k; this.y *= k; this.z *= k; return this; }
   setX(v) { this.x = v; return this; } setY(v) { this.y = v; return this; } setZ(v) { this.z = v; return this; }
   normalize() { const l = Math.hypot(this.x, this.y, this.z) || 1; return this.multiplyScalar(1 / l); } } };
 /* The narrowest a flex-cut slit or rib can be: about one beam width. Kerf itself is added at Export, not here. */
 const kerfBeam = () => 0.15;
+const kerfOf = () => 0.15;
 let boxSpec={w:120,h:80,d:100,inside:false,t:3,finger:10,kerf:0.2,fit:0,lid:'closed',
   shape:'box',hf:40,sides:6,radius:20,top:'closed',src:'rrect',slitW:0.8,slitPitch:2.5,catch:true,catchGrip:0.15,cols:1,rows:1,tray:false,trayH:30,drawers:1,dWidths:null,dHeights:null,drawerFit:0,hinge:'out',bayShelves:1,cab:null,
   rbPat:'straight',rbSeam:'plain',rbLen:0,rbBridge:0,rbPW:null,
@@ -1372,8 +1376,645 @@ function bendClipT(ring,t0,t1){
     return o; };
   let r=cut(ring,p=>p[1]>=t0,t0); if(r.length<3)return [];
   r=cut(r,p=>p[1]<=t1,t1); return r.length<3?[]:r;
+}
+function boxPlanDrawer(out,s,T,f){
+  const {widths,heights}=boxDrawerLists(s), dd=+s.d;
+  const C=widths.length, R=heights.length, cl=boxDrawerLoose(s), sg=boxDrawerGap(s);
+  const X=widths.reduce((a,w)=>a+w+2*sg,0)+(C-1)*T+2*T;
+  const Y=heights.reduce((a,h)=>a+h+sg,0)+(R-1)*T+2*T;
+  const Z=dd+cl+T;
+  Object.assign(out,{X,Y,Z,widths,heights,dd,C,R,N:C*R,cl,sg,drawer:true});
+  if(!(dd>0)||widths.some(w=>!(w>0))||heights.some(h=>!(h>0)))return {...out,error:'Set the drawer sizes'};
+  if(Math.min(...widths,...heights,dd)-2*T<4)return {...out,error:'A drawer is too small for '+nfmt(T)+'mm stock'};
+  // each column's inside left edge, and each row's floor, the rows listed from the top
+  out.colX=[]; { let x=-X/2+T; for(const w of widths){ out.colX.push(x); x+=w+2*sg+T; } }
+  out.rowY=[]; { let y=Y-T; for(const h of heights){ y-=h+sg; out.rowY.push(y); y-=T; } }
+  out.shelf={sz:Math.max(6,Math.min(60,(Z-T)*0.4))};
+  let minW=Infinity;
+  for(const L of [X,Y,Z,dd,...widths,...heights]){ const n=boxFingerCount(L,T,f); minW=Math.min(minW,(L-2*T)/n); }
+  if(minW-(+s.fit||0)<=0.2)return {...out,error:'Those fingers are too narrow for that fit'};
+  return out;
+}
+function boxDrawerPanels(pl,fit){
+  const {X,Y,Z,T,widths,heights,dd,sg,colX,rowY}=pl, f=+boxSpec.finger, V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  const car=boxCubePanels(X,Y,Z,T,f,fit,['Back','Left','Right','Top','Bottom']);
+  const face=nm=>car.find(p=>p.face===nm), out=car.slice();
+  const w=T+fit, sz=pl.shelf.sz, zm=(T+Z)/2;          // zm: half way into the depth, measured from the back
+  const shelfYs=rowY.slice(0,-1).map(y=>y-T);         // each shelf's underside
+  const partXs=colX.slice(1).map(x=>x-T);             // each partition's left face
+  shelfYs.forEach((sy,k)=>{
+    const rects=[[T,T,X-T,Z],[0,zm-sz/2,T,zm+sz/2],[X-T,zm-sz/2,X,zm+sz/2]];
+    // a tab into the back in the middle of every column, clear of the partitions
+    widths.forEach((cw,c)=>{ const bay=cw+2*sg, bw=Math.max(6,Math.min(80,bay*0.4)), u=colX[c]+bay/2+X/2;
+      rects.push([u-bw/2,0,u+bw/2,T]);
+      face('Back').holeRects.push([u-bw/2-fit/2,sy-fit/2,u+bw/2+fit/2,sy+T+fit/2]); });
+    out.push({name:'Shelf '+(k+1),W:X,H:Z,rects,polys:[],circles:[],
+      // halved with every partition: slotted in from the front, half the depth
+      holeRects:partXs.map(px=>{ const u=px+T/2+X/2; return [u-w/2,zm-fit/2,u+w/2,Z+1]; }),
+      frame:{A:V(-X/2,sy,-Z/2),ea:V(1,0,0),eh:V(0,0,1),ec:V(0,1,0)}});
+    for(const nm of ['Left','Right'])face(nm).holeRects.push([zm-sz/2-fit/2,sy-fit/2,zm+sz/2+fit/2,sy+T+fit/2]);
+  });
+  partXs.forEach((px,k)=>{
+    out.push({name:'Partition '+(k+1),W:Z,H:Y,polys:[],circles:[],
+      rects:[[T,T,Z,Y-T],[zm-sz/2,0,zm+sz/2,T],[zm-sz/2,Y-T,zm+sz/2,Y]],
+      // halved with every shelf: slotted in from the back, half the depth
+      holeRects:shelfYs.map(sy=>[-1,sy-fit/2,zm+fit/2,sy+T+fit/2]),
+      frame:{A:V(px,0,-Z/2),ea:V(0,0,1),eh:V(0,1,0),ec:V(1,0,0)}});
+    const u=px+T/2+X/2;
+    for(const nm of ['Top','Bottom'])face(nm).holeRects.push([u-w/2,zm-sz/2-fit/2,u+w/2,zm+sz/2+fit/2]);
+  });
+  heights.forEach((dh,r)=>widths.forEach((dw,c)=>{
+    const dp=boxCubePanels(dw,dh,dd,T,f,fit,['Front','Back','Left','Right','Bottom'],
+      {offset:V(colX[c]+sg+dw/2,rowY[r],Z/2-dd/2),prefix:'Drawer '+(r+1)+'.'+(c+1)+' '});
+    const pr=Math.min(18,dh/3,dw/4,dh-2*T-2), key=(r+1)+'.'+(c+1);
+    out.push(...dp,...boxAddHandle(dp.find(p=>p.face==='Front'),[0,0,dw,dh],
+      {kind:'drawer',prefix:'Drawer '+key+' ',cutout:pr>=5?[dw/2,dh,pr]:null},fit));
+    out.push(...boxDrawerGrip(out,dp.find(p=>p.face==='Front'),false,{x0:colX[c]+sg,x1:colX[c]+sg+dw,top:rowY[r]+dh},null));
+  }));
+  return out;
+}
+function boxPlanCupboard(out,s,T,f){
+  const {widths,heights}=boxDrawerLists(s), Z=+s.d;
+  const C=widths.length, R=heights.length;
+  const gap=Math.max(0.5,(+s.fit||0)+0.3), pin=boxPinGeom(T,s.fit);
+  const gapH=T/2+0.8;                     // air on the hinge side, for the door's corner to turn through
+  const e=pin.r-T/2+pin.wall;             // how far the doors sit back, so their pin holes have wood in front
+  const X=widths.reduce((a,w)=>a+w,0)+(C+1)*T, Y=heights.reduce((a,h)=>a+h,0)+(R+1)*T;
+  const n=Math.max(0,Math.min(6,Math.round(+(s.bayShelves==null?1:s.bayShelves)||0)));
+  const hinge=['left','right','out'].includes(s.hinge)?s.hinge:'out';
+  Object.assign(out,{X,Y,Z,widths,heights,C,R,N:C*R,gap,gapH,e,pin,n,hinge,cupboard:true});
+  if(!(Z>0)||widths.some(w=>!(w>0))||heights.some(h=>!(h>0)))return {...out,error:'Set the cupboard sizes'};
+  const zf=Z/2-e; out.zf=zf;
+  if(Z-2*T-e<20)return {...out,error:'Too shallow for doors - make it deeper'};
+  if(Math.min(...widths)-gapH-gap<3*T+10)return {...out,error:'An opening is too narrow for a door'};
+  if(Math.min(...heights)-2*gap<3*T+10)return {...out,error:'An opening is too low for a door'};
+  if(n&&Math.min(...heights)-n*T<(n+1)*10)return {...out,error:'Too many shelves for the height of an opening'};
+  for(let r=0;r<heights.length;r++){ const at=cupShelfAt(s,r);
+    if(boxShelfCustom(n,at)){ const why=boxShelfProblem(heights[r],boxShelfYs(heights[r],n,at,T),T); if(why)return {...out,error:'Row '+(r+1)+': '+why}; } }
+  out.colX=[]; { let x=-X/2+T; for(const w of widths){ out.colX.push(x); x+=w+T; } }
+  out.rowY=[]; { let y=Y-T; for(const h of heights){ y-=h; out.rowY.push(y); y-=T; } }
+  out.shelf={sz:Math.max(6,Math.min(60,(Z-T)*0.4))};
+  out.sides=widths.map((_,c)=>hinge==='left'?'L':hinge==='right'?'R':(c>(C-1)/2?'R':'L'));
+  // how far a door opens: its section turned about the pin until it meets the front of the wall beside it
+  const dw=Math.min(...widths)-gapH-gap;
+  out.doorAngle=Math.max(30,Math.min(110,boxLidClearAngle(
+    [[gapH,zf-T],[gapH+dw,zf-T],[gapH+dw,zf],[gapH,zf]],
+    [[[-T,zf-T-40],[0,zf-T-40],[0,Z/2],[-T,Z/2]]],[gapH+T/2,zf-T/2])-2));
+  let minW=Infinity;
+  for(const L of [X,Y,Z]){ const k=boxFingerCount(L,T,f); minW=Math.min(minW,(L-2*T)/k); }
+  if(minW-(+s.fit||0)<=0.2)return {...out,error:'Those fingers are too narrow for that fit'};
+  return out;
+}
+function boxCupboardPanels(pl,fit){
+  const {X,Y,Z,T,widths,heights,colX,rowY,gap,gapH,pin,n,zf}=pl, f=+boxSpec.finger, V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  const car=boxCubePanels(X,Y,Z,T,f,fit,['Back','Left','Right','Top','Bottom']);
+  const face=nm=>car.find(p=>p.face===nm), out=car.slice();
+  const w=T+fit, sz=pl.shelf.sz, zm=(T+Z)/2;
+  const shelfYs=rowY.slice(0,-1).map(y=>y-T), partXs=colX.slice(1).map(x=>x-T);
+  const shelves=[], parts=[];
+  shelfYs.forEach((sy,k)=>{
+    const rects=[[T,T,X-T,Z],[0,zm-sz/2,T,zm+sz/2],[X-T,zm-sz/2,X,zm+sz/2]];
+    widths.forEach((cw,c)=>{ const bw=Math.max(6,Math.min(80,cw*0.4)), u=colX[c]+cw/2+X/2;
+      rects.push([u-bw/2,0,u+bw/2,T]);
+      face('Back').holeRects.push([u-bw/2-fit/2,sy-fit/2,u+bw/2+fit/2,sy+T+fit/2]); });
+    const p={name:'Shelf '+(k+1),W:X,H:Z,rects,polys:[],circles:[],
+      holeRects:partXs.map(px=>{ const u=px+T/2+X/2; return [u-w/2,zm-fit/2,u+w/2,Z+1]; }),
+      frame:{A:V(-X/2,sy,-Z/2),ea:V(1,0,0),eh:V(0,0,1),ec:V(0,1,0)}};
+    out.push(p); shelves.push(p);
+    for(const nm of ['Left','Right'])face(nm).holeRects.push([zm-sz/2-fit/2,sy-fit/2,zm+sz/2+fit/2,sy+T+fit/2]);
+  });
+  partXs.forEach((px,k)=>{
+    const p={name:'Partition '+(k+1),W:Z,H:Y,polys:[],circles:[],
+      rects:[[T,T,Z,Y-T],[zm-sz/2,0,zm+sz/2,T],[zm-sz/2,Y-T,zm+sz/2,Y]],
+      holeRects:shelfYs.map(sy=>[-1,sy-fit/2,zm+fit/2,sy+T+fit/2]),
+      frame:{A:V(px,0,-Z/2),ea:V(0,0,1),eh:V(0,1,0),ec:V(1,0,0)}};
+    out.push(p); parts.push(p);
+    const u=px+T/2+X/2;
+    for(const nm of ['Top','Bottom'])face(nm).holeRects.push([u-w/2,zm-sz/2-fit/2,u+w/2,zm+sz/2+fit/2]);
+  });
+  const az=zf-T/2;
+  heights.forEach((h,r)=>widths.forEach((cw,c)=>{
+    const side=pl.sides[c], x0=colX[c], y0=rowY[r];
+    const floor=r===heights.length-1?face('Bottom'):shelves[r], ceil=r===0?face('Top'):shelves[r-1];
+    const ax=side==='L'?x0+gapH+T/2:x0+cw-gapH-T/2;
+    for(const q of [floor,ceil])q.circles.push([ax+X/2,az+Z/2,pin.r]);      // the pin holes above and below
+    const dw=cw-gapH-gap, dh=h-2*gap, left=side==='L'?x0+gapH:x0+gap, base=T+gap;
+    const pu=side==='L'?T/2:dw-T/2;
+    const rp=Math.max(4,Math.min(8,dw/8,dh/8)), fu=side==='L'?dw-rp-6:rp+6;   // a finger hole by the opening edge
+    /* A shelf between two openings holds the pin of the door above it AND the
+       one below, in the same hole, so each goes only half way in; into the
+       carcass top and bottom a pin goes right through. */
+    const pinFrom=r===heights.length-1?0:T/2, pinTo=r===0?dh+2*base:dh+2*base-T/2, key=(r+1)+'.'+(c+1);
+    const door={name:'Door '+key,W:dw,H:dh+2*base,polys:[],holeRects:[],
+      rects:[[0,base,dw,base+dh],[pu-T/2,pinFrom,pu+T/2,base+1],[pu-T/2,base+dh-1,pu+T/2,pinTo]],
+      circles:[],
+      doorAxis:{x:ax,y:y0+h/2,z:az,side,angle:pl.doorAngle},
+      frame:{A:V(left,y0-T,zf),ea:V(1,0,0),eh:V(0,1,0),ec:V(0,0,-1)}};
+    out.push(door,...boxAddHandle(door,[0,base,dw,base+dh],{kind:'door',side,prefix:'Door '+key+' ',owner:'Door '+key,cutout:[fu,base+dh/2,rp]},fit));
+    const ysR=boxShelfYs(h,n,cupShelfAt(boxSpec,r),T);
+    out.push(...boxDoorCatchParts({name:'Catch '+key,op:[x0,y0,x0+cw,y0+h],sides:side,zBack:zf-T,gap,ceil,floor,
+      room:n?h-(ysR[n-1]+T):null,doors:[{pn:door,A:{x:left,y:y0-T}}]}));
+    if(n){
+      // shelves inside the opening: into the side panels, halfway into a partition shared with the next opening
+      const sp=(h-n*T)/(n+1), zb=zf-T-Math.max(1,0.25*T+0.5), depthH=zb+Z/2;
+      const tl=c===0?T:T/2, tr=c===widths.length-1?T:T/2;
+      const zi=(T+depthH)/2, si=Math.max(6,Math.min(50,(depthH-T)*0.4)), bw=Math.max(6,Math.min(60,cw*0.4));
+      for(let k=1;k<=n;k++){
+        const y=y0+ysR[k-1];
+        out.push({name:'Shelf '+(r+1)+'.'+(c+1)+'.'+k,W:cw+tl+tr,H:depthH,polys:[],holeRects:[],circles:[],
+          rects:[[tl,T,tl+cw,depthH],[0,zi-si/2,tl,zi+si/2],[tl+cw,zi-si/2,tl+cw+tr,zi+si/2],[tl+cw/2-bw/2,0,tl+cw/2+bw/2,T]],
+          frame:{A:V(x0-tl,y,-Z/2),ea:V(1,0,0),eh:V(0,0,1),ec:V(0,1,0)}});
+        const slot=[zi-si/2-fit/2,y-fit/2,zi+si/2+fit/2,y+T+fit/2];
+        (c===0?face('Left'):parts[c-1]).holeRects.push(slot);
+        (c===widths.length-1?face('Right'):parts[c]).holeRects.push(slot);
+        const u=x0+cw/2+X/2; face('Back').holeRects.push([u-bw/2-fit/2,y-fit/2,u+bw/2+fit/2,y+T+fit/2]);
+      }
+    }
+  }));
+  return out;
+}
+const CAB_DEFAULT={w:600,h:720,d:320,front:'inset',cols:[
+  {w:null,cells:[{h:140,type:'drawer',hinge:'L',shelves:0},{h:140,type:'drawer',hinge:'L',shelves:0},{h:null,type:'door',hinge:'L',shelves:1}]},
+  {w:null,cells:[{h:null,type:'door',hinge:'R',shelves:2}]}]};
+const boxCab=s=>{ if(!s.cab||!Array.isArray(s.cab.cols))s.cab=JSON.parse(JSON.stringify(CAB_DEFAULT)); return s.cab; };
+// sizes that are set, and Auto ones sharing what is left
+function cabShare(list,total,label){
+  const fixed=list.filter(v=>v!=null).reduce((a,v)=>a+v,0), autos=list.filter(v=>v==null).length;
+  if(autos){ const each=(total-fixed)/autos;
+    return each>0?{sizes:list.map(v=>v==null?each:v)}:{error:label+' leave no room for the Auto ones - '+nfmt(Math.round(fixed))+'mm set, '+nfmt(Math.round(total))+'mm there'}; }
+  if(Math.abs(fixed-total)>0.01)return {error:label+' add up to '+nfmt(Math.round(fixed*100)/100)+'mm, but '+nfmt(Math.round(total*100)/100)+'mm is there - set one to Auto'};
+  return {sizes:list.slice()};
+}
+function boxPlanCabinet(out,s,T,f){
+  const cab=boxCab(s), X=+cab.w, Y=+cab.h, Z=+cab.d, C=cab.cols.length, over=cab.front==='overlay';
+  const gap=Math.max(0.5,(+s.fit||0)+0.3), pin=boxPinGeom(T,s.fit), gapH=T/2+0.8, e=pin.r-T/2+pin.wall;
+  Object.assign(out,{X,Y,Z,C,over,gap,gapH,e,pin,cabinet:true,dd:Z-T-gap,dg:boxDrawerGap(s)});
+  if(!(X>0&&Y>0&&Z>0))return {...out,error:'Set the cabinet size'};
+  const wr=cabShare(cab.cols.map(c=>c.w),X-(C+1)*T,'The column widths'); if(wr.error)return {...out,error:wr.error};
+  const cols=[]; let x=-X/2+T;
+  for(let c=0;c<C;c++){
+    const col=cab.cols[c], n=col.cells.length, cw=wr.sizes[c];
+    if(cw<3*T+10)return {...out,error:'Column '+(c+1)+' is too narrow'};
+    const hr=cabShare(col.cells.map(k=>k.h),Y-2*T-(n-1)*T,'Column '+(c+1)+'\u2019s section heights'); if(hr.error)return {...out,error:hr.error};
+    let y=Y-T; const cells=[];
+    col.cells.forEach((k,i)=>{ const h=hr.sizes[i]; y-=h; cells.push({type:k.type,hinge:k.hinge,shelves:k.type==='drawer'?0:k.shelves,shelfAt:k.type==='drawer'?null:k.shelfAt,h,y0:y,i}); y-=T; });
+    cols.push({x0:x,w:cw,cells}); x+=cw+T;
+  }
+  out.cols=cols; out.zf=over?Z/2+gap+T:Z/2-e;
+  if(!over&&Z-2*T-e<20)return {...out,error:'Too shallow for inset doors - make it deeper'};
+  let minLeaf=Infinity, minW=Infinity;
+  const fingers=L=>{ const n=boxFingerCount(L,T,f); minW=Math.min(minW,(L-2*T)/n); };
+  [X,Y,Z].forEach(fingers);
+  for(const [c,col] of cols.entries())for(const k of col.cells){
+    const tag='Column '+(c+1)+', section '+(k.i+1);
+    if(k.h<3*T+10)return {...out,error:tag+' is too low'};
+    if(k.shelves&&k.h-k.shelves*T<(k.shelves+1)*10)return {...out,error:tag+' has too many shelves for its height'};
+    if(boxShelfCustom(k.shelves,k.shelfAt)){ const why=boxShelfProblem(k.h,boxShelfYs(k.h,k.shelves,k.shelfAt,T),T); if(why)return {...out,error:tag+': '+why}; }
+    if(k.type==='door'){ const leaf=k.hinge==='D'?(col.w-2*gapH-gap)/2:col.w-gapH-gap;
+      if(leaf<3*T+10)return {...out,error:tag+' is too narrow for '+(k.hinge==='D'?'a double door':'a door')};
+      minLeaf=Math.min(minLeaf,leaf); }
+    if(k.type==='drawer'){ if(out.dd<4*T+10)return {...out,error:'Too shallow for drawers'};
+      [col.w-2*out.dg,k.h-out.dg,out.dd].forEach(fingers); }
+  }
+  out.doorAngle=over?100:isFinite(minLeaf)?Math.max(30,Math.min(110,boxLidClearAngle(
+    [[gapH,out.zf-T],[gapH+minLeaf,out.zf-T],[gapH+minLeaf,out.zf],[gapH,out.zf]],
+    [[[-T,out.zf-T-40],[0,out.zf-T-40],[0,Z/2],[-T,Z/2]]],[gapH+T/2,out.zf-T/2])-2)):95;
+  if(minW-(+s.fit||0)<=0.2)return {...out,error:'Those fingers are too narrow for that fit'};
+  return out;
+}
+function boxCabinetPanels(pl,fit){
+  const {X,Y,Z,T,cols,gap,gapH,pin,zf,over,dd,dg}=pl, C=cols.length, f=+boxSpec.finger, V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  const car=boxCubePanels(X,Y,Z,T,f,fit,['Back','Left','Right','Top','Bottom']);
+  const face=nm=>car.find(p=>p.face===nm), out=car.slice();
+  const w=T+fit, sz=Math.max(6,Math.min(60,(Z-T)*0.4)), zm=(T+Z)/2;
+  const parts=[];
+  for(let c=1;c<C;c++){
+    const px=cols[c].x0-T;
+    const p={name:'Partition '+c,W:Z,H:Y,polys:[],circles:[],holeRects:[],
+      rects:[[T,T,Z,Y-T],[zm-sz/2,0,zm+sz/2,T],[zm-sz/2,Y-T,zm+sz/2,Y]],
+      frame:{A:V(px,0,-Z/2),ea:V(0,0,1),eh:V(0,1,0),ec:V(1,0,0)}};
+    out.push(p); parts.push(p);
+    const u=px+T/2+X/2;
+    for(const nm of ['Top','Bottom'])face(nm).holeRects.push([u-w/2,zm-sz/2-fit/2,u+w/2,zm+sz/2+fit/2]);
+  }
+  const wallL=c=>c===0?face('Left'):parts[c-1], wallR=c=>c===C-1?face('Right'):parts[c];
+  // a level panel inside a column - a divider or a shelf - tabbed into the walls either side and the back
+  const level=(name,c,y,depthH)=>{
+    const col=cols[c], cw=col.w, tl=c===0?T:T/2, tr=c===C-1?T:T/2;
+    const zi=(T+depthH)/2, si=Math.max(6,Math.min(50,(depthH-T)*0.4)), bw=Math.max(6,Math.min(60,cw*0.4));
+    const p={name,W:cw+tl+tr,H:depthH,polys:[],holeRects:[],circles:[],org:col.x0-tl,
+      rects:[[tl,T,tl+cw,depthH],[0,zi-si/2,tl,zi+si/2],[tl+cw,zi-si/2,tl+cw+tr,zi+si/2],[tl+cw/2-bw/2,0,tl+cw/2+bw/2,T]],
+      frame:{A:V(col.x0-tl,y,-Z/2),ea:V(1,0,0),eh:V(0,0,1),ec:V(0,1,0)}};
+    const slot=[zi-si/2-fit/2,y-fit/2,zi+si/2+fit/2,y+T+fit/2];
+    wallL(c).holeRects.push(slot); wallR(c).holeRects.push(slot);
+    const u=col.x0+cw/2+X/2; face('Back').holeRects.push([u-bw/2-fit/2,y-fit/2,u+bw/2+fit/2,y+T+fit/2]);
+    out.push(p); return p;
+  };
+  const hole=(pn,x,z)=>pn.circles.push([pn.org!=null?x-pn.org:x+X/2,z+Z/2,pin.r]);
+  cols.forEach((col,c)=>{
+    const n=col.cells.length, cw=col.w, x0=col.x0;
+    const divs=col.cells.slice(0,-1).map((k,i)=>level('Divider '+(c+1)+'.'+(i+1),c,k.y0-T,Z));
+    col.cells.forEach((k,i)=>{
+      const key=(c+1)+'.'+(i+1), y0=k.y0, h=k.h, last=i===n-1;
+      const floor=last?face('Bottom'):divs[i], ceil=i===0?face('Top'):divs[i-1];
+      // what an overlay front covers: the opening, the carcass edge, half of a shared partition or divider
+      const oL=x0-(c===0?T:T/2)+gap/2, oR=x0+cw+(c===C-1?T:T/2)-gap/2;
+      const oB=y0-(last?T:T/2)+gap/2, oT=y0+h+(i===0?T:T/2)-gap/2;
+      if(k.shelves){ const m=k.shelves, ys=boxShelfYs(h,m,k.shelfAt,T);
+        const dH=(k.type==='door'&&!over)?zf-T-Math.max(1,0.25*T+0.5)+Z/2:Z;
+        for(let j=1;j<=m;j++)level('Shelf '+key+'.'+j,c,y0+ys[j-1],dH); }
+      if(k.type==='door'){
+        const leaves=[];
+        if(over){
+          if(k.hinge==='D'){ const mid=(oL+oR)/2; leaves.push({side:'L',a:oL,b:mid-gap/2},{side:'R',a:mid+gap/2,b:oR}); }
+          else leaves.push({side:k.hinge==='R'?'R':'L',a:oL,b:oR});
+        }else if(k.hinge==='D'){ const lw=(cw-2*gapH-gap)/2; leaves.push({side:'L',a:x0+gapH,b:x0+gapH+lw},{side:'R',a:x0+cw-gapH-lw,b:x0+cw-gapH}); }
+        else if(k.hinge==='R')leaves.push({side:'R',a:x0+gap,b:x0+cw-gapH});
+        else leaves.push({side:'L',a:x0+gapH,b:x0+cw-gap});
+        const made=[];
+        for(const lf of leaves){
+          const dw=lf.b-lf.a, nm='Door '+key+(leaves.length>1?' '+lf.side:'');
+          const rp=Math.max(4,Math.min(8,dw/8,h/8)), fu=lf.side==='L'?dw-rp-6:rp+6;
+          const hw={kind:'door',side:lf.side,prefix:nm+' ',owner:nm};
+          if(over){
+            const dh=oT-oB;
+            const pn={name:nm,W:dw,H:dh,polys:[],holeRects:[],rects:[[0,0,dw,dh]],circles:[],
+              // about its FRONT hinge-side edge, where a hinge on the face goes: turning about the back
+              // edge swung the front corner sideways into the next front, only a reveal away
+              doorAxis:{x:lf.side==='L'?lf.a:lf.b,y:(oB+oT)/2,z:zf,side:lf.side,angle:pl.doorAngle},
+              frame:{A:V(lf.a,oB,zf),ea:V(1,0,0),eh:V(0,1,0),ec:V(0,0,-1)}};
+            out.push(pn,...boxAddHandle(pn,[0,0,dw,dh],{...hw,cutout:[fu,dh/2,rp]},fit));
+            made.push({pn,A:{x:lf.a,y:oB}});
+          }else{
+            const ax=lf.side==='L'?lf.a+T/2:lf.b-T/2, az=zf-T/2, dh=h-2*gap, base=T+gap, pu=lf.side==='L'?T/2:dw-T/2;
+            hole(floor,ax,az); hole(ceil,ax,az);
+            // right through the carcass top and bottom; half way into a divider, which may hold another door's pin
+            const from=last?0:T/2, to=i===0?dh+2*base:dh+2*base-T/2;
+            const pn={name:nm,W:dw,H:dh+2*base,polys:[],holeRects:[],
+              rects:[[0,base,dw,base+dh],[pu-T/2,from,pu+T/2,base+1],[pu-T/2,base+dh-1,pu+T/2,to]],
+              circles:[],
+              doorAxis:{x:ax,y:y0+h/2,z:az,side:lf.side,angle:pl.doorAngle},
+              frame:{A:V(lf.a,y0-T,zf),ea:V(1,0,0),eh:V(0,1,0),ec:V(0,0,-1)}};
+            out.push(pn,...boxAddHandle(pn,[0,base,dw,base+dh],{...hw,cutout:[fu,base+dh/2,rp]},fit));
+            made.push({pn,A:{x:lf.a,y:y0-T}});
+          }
+        }
+        out.push(...boxDoorCatchParts({name:'Catch '+key,op:[x0,y0,x0+cw,y0+h],sides:k.hinge==='D'?'D':(k.hinge==='R'?'R':'L'),
+          zBack:over?Z/2:zf-T,gap,ceil,floor,over,room:k.shelves?h-(boxShelfYs(h,k.shelves,k.shelfAt,T)[k.shelves-1]+T):null,doors:made}));
+      }
+      if(k.type==='drawer'){
+        const dw=cw-2*dg, dh=h-dg;
+        const dp=boxCubePanels(dw,dh,dd,T,f,fit,['Front','Back','Left','Right','Bottom'],
+          {offset:V(x0+dg+dw/2,y0,(over?Z/2+gap:Z/2)-dd/2),prefix:'Drawer '+key+' '});
+        out.push(...dp);
+        if(over){
+          const fw=oR-oL, fh=oT-oB, fr=Math.min(18,fh/3,fw/4);
+          const face={name:'Drawer '+key+' face',W:fw,H:fh,polys:[],holeRects:[],rects:[[0,0,fw,fh]],circles:[],
+            frame:{A:V(oL,oB,Z/2+gap+T),ea:V(1,0,0),eh:V(0,1,0),ec:V(0,0,-1)}};
+          out.push(face,...boxAddHandle(face,[0,0,fw,fh],{kind:'drawer',prefix:'Drawer '+key+' ',cutout:fr>=5?[fw/2,fh,fr]:null},fit));
+          out.push(...boxDrawerGrip(out,face,true,{x0:x0+dg,x1:x0+dg+dw,top:y0+dh,front:dp.find(p=>p.face==='Front')},ceil));
+        }else{
+          const pr=Math.min(18,dh/3,dw/4,dh-2*T-2);
+          out.push(...boxAddHandle(dp.find(p=>p.face==='Front'),[0,0,dw,dh],{kind:'drawer',prefix:'Drawer '+key+' ',cutout:pr>=5?[dw/2,dh,pr]:null},fit));
+          out.push(...boxDrawerGrip(out,dp.find(p=>p.face==='Front'),false,{x0:x0+dg,x1:x0+dg+dw,top:y0+dh},ceil));
+        }
+      }
+    });
+  });
+  return out;
+}
+function boxCabClean(c){
+  if(!c||typeof c!=='object')return null;
+  const num=(v,lo,hi)=>{ if(v==null||v==='')return null; v=+v; return isFinite(v)&&v>=lo&&v<=hi?v:null; };
+  const out={w:num(c.w,20,5000)||600,h:num(c.h,20,5000)||720,d:num(c.d,20,3000)||320,front:c.front==='overlay'?'overlay':'inset',cols:[]};
+  for(const col of (Array.isArray(c.cols)?c.cols:[]).slice(0,8)){
+    const cells=[];
+    for(const k of (Array.isArray(col&&col.cells)?col.cells:[]).slice(0,10)){
+      const kk={h:num(k&&k.h,5,5000),type:['open','door','drawer'].includes(k&&k.type)?k.type:'open',
+        hinge:['L','R','D'].includes(k&&k.hinge)?k.hinge:'L',shelves:Math.max(0,Math.min(6,Math.round(+(k&&k.shelves)||0)))};
+      const sa=boxShelfClean(k&&k.shelfAt,kk.shelves); if(sa)kk.shelfAt=sa;   // this cell's shelf heights, with this cell
+      cells.push(kk);
+    }
+    if(!cells.length)cells.push({h:null,type:'open',hinge:'L',shelves:0});
+    out.cols.push({w:num(col&&col.w,5,5000),cells});
+  }
+  if(!out.cols.length)out.cols.push({w:null,cells:[{h:null,type:'open',hinge:'L',shelves:0}]});
+  return out;
+}
+// the gap each side of a drawer, in mm: below 0 the drawer is bigger than its opening
+function boxDrawerGap(s){
+  const {t,k}=boxDrawerTight(s);
+  return t<=1?boxDrawerLoose(s)*(1-t):-(k/2)*(t-1)/BOX_FIT_KZ;
+}
+function boxDrawerLists(s){
+  const clean=(v,n)=>Array.isArray(v)?v.map(Number).filter(x=>isFinite(x)&&x>0).slice(0,n):[];
+  let widths=clean(s.dWidths,6), heights=clean(s.dHeights,8);
+  if(!widths.length)widths=[+s.w];
+  if(!heights.length)heights=Array(Math.max(1,Math.min(8,Math.round(+s.drawers||1)))).fill(+s.h);
+  return {widths,heights};
+}
+const boxDrawerLoose=s=>Math.max(0.5,(+s.fit||0)+0.3);
+function boxDrawerTight(s){
+  const k=kerfOf('finger'), t=Math.max(0,Math.min(k>0?1+BOX_FIT_KZ:1,+s.drawerFit||0));
+  return {t,k,max:k>0?1+BOX_FIT_KZ:1,hot:t>1+1e-9};
+}
+// the cupboard's heights for one row of openings
+const cupShelfAt=(s,r)=>Array.isArray(s.shelfRows)?s.shelfRows[r]||null:null;
+const boxShelfCustom=(n,at)=>Array.isArray(at)&&at.length===n&&n>0;
+/* A handle on a front. pn is the panel, body the face [u0,h0,u1,h1] in its
+   own coordinates. o: {kind:'drawer'|'door', side (a door's hinge side),
+   prefix (for the parts' names), owner (the door's name, for the scene),
+   cutout ([u,h,r] - the finger pull as it has always been)}. Returns the
+   parts it adds. */
+function boxAddHandle(pn,body,o,fit){
+  const s=boxSpec, kind=boxHandleKind(s), T=+s.t, fr=pn.frame, parts=[];
+  const bw=body[2]-body[0], bh=body[3]-body[1], size=+s.handleSize>0?+s.handleSize:null;
+  const door=o.kind==='door', alongU=!door;           // a drawer's handle runs across, a door's runs up
+  const long=alongU?bw:bh;
+  if(kind==='none')return parts;
+  if(kind==='cutout'){
+    if(o.cutout){ const [cu,ch,r0]=o.cutout, r=size?Math.min(size/2,door?Math.min(bw,bh)/3:Math.min(bh/2.2,bw/3)):r0;
+      if(r>=(door?3:5))pn.circles.push([cu,ch,r]); }
+    return parts;
+  }
+  const hc=body[1]+bh/2;
+  const edgeU=m=>o.side==='L'?body[2]-m:body[0]+m;    // a door's handle, in from its opening edge
+  if(kind==='slot'){
+    const wid=Math.max(8,Math.min(16,(alongU?bh:bw)*0.3));
+    const len=Math.max(wid+4,Math.min(size||Math.max(30,Math.min(90,long*0.35)),long-12));
+    const cu=door?edgeU(wid/2+8):body[0]+bw/2;
+    pn.holePolys=(pn.holePolys||[]).concat([boxStadium(cu,hc,len,wid,alongU)]);
+    return parts;
+  }
+  if(!fr)return parts;
+  const V=(x,y,z)=>new THREE.Vector3(x,y,z), at=(u,h,d)=>fr.A.clone().addScaledVector(fr.ea,u).addScaledVector(fr.eh,h).addScaledVector(fr.ec,d);
+  const out=fr.ec.clone().negate();
+  const peg=(T+(+fit||0))/2;
+  if(kind==='knob'){
+    const D=Math.max(12,Math.min(size||Math.max(16,Math.min(30,Math.min(bw,bh)*0.35)),Math.min(bw,bh)-6));
+    const d=Math.max(T+4,D*0.55), cu=door?edgeU(D/2+8):body[0]+bw/2;
+    pn.holeRects.push([cu-peg,hc-peg,cu+peg,hc+peg]);
+    const sq=c=>[[c-peg,c-peg,c+peg,c+peg]];
+    const disc=(nm,dd,depth)=>({name:o.prefix+nm,W:dd,H:dd,rects:[],polys:[boxCirclePoly(dd/2,dd/2,dd/2)],holeRects:sq(dd/2),circles:[],
+      handleOf:o.owner,frame:{A:at(cu-dd/2,hc-dd/2,-depth),ea:fr.ea.clone(),eh:fr.eh.clone(),ec:fr.ec.clone()}});
+    parts.push(disc('knob',D,2*T),disc('knob neck',d,T));
+    parts.push({name:o.prefix+'knob peg',W:3*T,H:T,rects:[[0,0,3*T,T]],polys:[],holeRects:[],circles:[],handleOf:o.owner,
+      frame:{A:at(cu-T/2,hc-T/2,T),ea:out,eh:fr.eh.clone(),ec:fr.ea.clone()}});
+    return parts;
+  }
+  if(kind==='bar'){
+    const Lb=Math.max(30,Math.min(size||Math.max(40,Math.min(128,long*0.45)),long-10));
+    const P=Math.max(16,Math.min(26,Lb*0.3)), lw=Math.max(6,2*T), gt=Math.max(8,2.5*T), f2=(+fit||0)/2;
+    const cu=door?edgeU(T/2+14):body[0]+bw/2;
+    if(alongU){
+      pn.holeRects.push([cu-Lb/2-f2,hc-T/2-f2,cu-Lb/2+lw+f2,hc+T/2+f2],[cu+Lb/2-lw-f2,hc-T/2-f2,cu+Lb/2+f2,hc+T/2+f2]);
+    }else{
+      pn.holeRects.push([cu-T/2-f2,hc-Lb/2-f2,cu+T/2+f2,hc-Lb/2+lw+f2],[cu-T/2-f2,hc+Lb/2-lw-f2,cu+T/2+f2,hc+Lb/2+f2]);
+    }
+    // the pull itself, standing out from the front: two legs whose ends go through, and the grip across them
+    const H=T+P, r=Math.min(gt*0.6,lw);
+    const outline=[[0,0],[lw,0],[lw,H-gt],[Lb-lw,H-gt],[Lb-lw,0],[Lb,0],[Lb,H-r]];
+    for(let i=1;i<=6;i++){ const a=Math.PI/2*i/6; outline.push([Lb-r+r*Math.cos(a),H-r+r*Math.sin(a)]); }
+    for(let i=0;i<=6;i++){ const a=Math.PI/2+Math.PI/2*i/6; outline.push([r+r*Math.cos(a),H-r+r*Math.sin(a)]); }
+    const along=alongU?fr.ea.clone():fr.eh.clone(), cross=alongU?fr.eh.clone():fr.ea.clone();
+    const o0=alongU?at(cu-Lb/2,hc-T/2,T):at(cu-T/2,hc-Lb/2,T);
+    parts.push({name:o.prefix+'handle',W:Lb,H,rects:[],polys:[outline],holeRects:[],circles:[],handleOf:o.owner,
+      frame:{A:o0,ea:along,eh:out,ec:cross}});
+    return parts;
+  }
+  return parts;
+}
+const boxHandleKind=s=>BOX_HANDLES.some(h=>h[0]===s.handle)?s.handle:'cutout';
+const BOX_HANDLES=[
+  ['cutout','Cut-out','A finger pull cut into the front: a half-round notch on a drawer, a round hole on a door'],
+  ['slot','Slot','A long rounded finger slot through the front'],
+  ['knob','Knob','A round knob made of three small parts - a cap, a neck and a square peg - glued through a square hole'],
+  ['bar','Bar','A bridge-shaped pull standing out from the front, its legs tabbed through two slots'],
+  ['none','None','A plain front - for bought handles, or none']];
+/* ---- shelf heights -------------------------------------------------------
+   Shelves are spaced evenly until their heights are set. A set height is
+   how far the underside of that shelf is above the floor of its section,
+   in mm, listed from the bottom shelf up - the clear space under it. They
+   are set by dragging a shelf in the front view or typing it in, and Even
+   puts them back. Changing how many shelves there are, or splitting and
+   merging a section, starts them even again. */
+function boxShelfYs(h,n,at,T){
+  if(!(n>0))return [];
+  if(Array.isArray(at)&&at.length===n&&at.every(v=>isFinite(+v)))return at.map(Number);
+  const sp=(h-n*T)/(n+1), out=[];
+  for(let j=1;j<=n;j++)out.push(j*sp+(j-1)*T);
+  return out;
+}
+/* The catch block behind a door (or a pair of leaves). op: the opening
+   [x0,y0,x1,y1] in world x and y; sides: 'L' (hinged left, opens at the
+   right), 'R', or 'D' for a double door meeting in the middle; zBack: where
+   the back of the door is; gap: its clearance; room: the height free above
+   the top shelf. doors: [{pn, A:{x,y}}] - each leaf, with where its panel's
+   corner sits, to put its magnet hole in. */
+function boxDoorCatchParts(o){
+  const s=boxSpec, kind=boxDoorCatch(s); if(kind==='none')return [];
+  const T=+s.t, V=(x,y,z)=>new THREE.Vector3(x,y,z), m=boxMagD(s), hole=m/2+0.05;
+  const [x0,y0,x1,y1]=o.op, double=o.sides==='D';
+  if(kind==='turn')return boxTurnButton(o,T,V);
+  if(kind==='grip')return boxDoorGrip(o,T,V);
+  let bh=Math.max(14,m+8); if(o.room!=null)bh=Math.min(bh,o.room-1);
+  if(bh<10)return [];
+  const bw=double?Math.max(24,2*(m+8)):Math.max(14,m+8);
+  const bx0=double?(x0+x1)/2-bw/2:o.sides==='L'?x1-bw:x0;
+  const by0=y1-bh;
+  const blk={name:o.name,W:bw,H:bh,rects:[[0,0,bw,bh]],polys:[],holeRects:[],circles:[],
+    frame:{A:V(bx0,by0,o.zBack),ea:V(1,0,0),eh:V(0,1,0),ec:V(0,0,-1)}};
+  if(kind==='magnet'){
+    const cy=by0+bh/2;
+    // each magnet well behind its door's edge, clear of the gap
+    const cxs=double?[(x0+x1)/2-o.gap/2-m/2-2.5,(x0+x1)/2+o.gap/2+m/2+2.5]
+      :[o.sides==='L'?x1-o.gap-Math.max(m/2+2.5,(bw-o.gap)/2):x0+o.gap+Math.max(m/2+2.5,(bw-o.gap)/2)];
+    cxs.forEach((cx,i)=>{
+      blk.circles.push([cx-bx0,cy-by0,hole]);
+      const d=o.doors[double?i:0]; if(d)d.pn.circles.push([cx-d.A.x,cy-d.A.y,hole]);
+    });
+  }
+  return [blk];
+}
+const boxDoorCatch=s=>BOX_DOOR_CATCHES.some(h=>h[0]===s.doorCatch)?s.doorCatch:'none';
+const BOX_DOOR_CATCHES=[
+  ['none','None','Nothing behind the doors'],
+  ['stop','Stop','A small block behind each door’s opening edge, so it closes flush and cannot swing in'],
+  ['magnet','Magnet','The stop block, with a hole through it and through the door for a round magnet in each'],
+  ['turn','Button','A wooden turn button on a square pin sticking out of the edge above each door: turned down it holds the door shut, turned up the door opens - doors set into the opening only'],
+  ['grip','Catch','A tab at the top and bottom of each door’s opening edge, pressed into a notch in the panels above and below a hair narrower than it, so the door stays shut - the box lid’s catch, on a door. A door laid over the front gets a tongue off its back instead, into a notch in the panel edge']];
+/* DRAWER FIT. How closely a drawer fills its compartment, set by one slider
+   (boxSpec.drawerFit). 0 is the clearance drawers have always had; 1 leaves
+   no gap at all, the drawer exactly the size of its opening; past 1 is the
+   kerf zone, where the drawer grows by up to half a kerf a side more than
+   its opening. Every part is already kerf-compensated when it is made, so
+   that last stretch is an interference fit: very tight, and the panel says
+   so. The clearance behind a drawer is not part of it, so an inset front
+   still sits flush. With no kerf set there is no kerf zone to go into. */
+const BOX_FIT_KZ=0.5;
+/* THE GRIP CATCH ON A DRAWER. A drawer runs straight in and out, so a catch
+   only has to meet the panel above it square: two tabs up off the top edge
+   of its front - either side of the finger pull - into notches cut back
+   from that panel's front edge, flared at the mouth and GRIP narrower than
+   the tab where it comes to rest. An overlay front stands out in front of
+   the carcass, so it has a tongue off its back instead, held by a tab
+   through a slot in it, as an overlay door's is - kept above the drawer box,
+   and below the panel's top face, so it rubs neither. front: the drawer's
+   front (or its overlay face); box: {x0,x1,top} of the drawer box; plate:
+   the panel above it, or null to look for it in list. */
+function boxDrawerGrip(list,front,over,box,plate){
+  if(boxSpec.drawerCatch!=='grip'||!front||!front.frame)return [];
+  const T=+boxSpec.t, V=(x,y,z)=>new THREE.Vector3(x,y,z), gi=Math.max(0,+boxSpec.catchGrip||0), L=Math.max(2*T,6), lead=Math.max(0.4,gi+0.3);
+  const f=front.frame, fz0=Math.min(f.A.z,f.A.z+f.ec.z*T), fz1=Math.max(f.A.z,f.A.z+f.ec.z*T);
+  const yRange=p=>{ const a=p.frame.A.y, b=a+p.frame.ec.y*T; return [Math.min(a,b),Math.max(a,b)]; };
+  if(!plate){ let best=null;
+    for(const p of list){ const g=p.frame; if(!g||Math.abs(g.eh.z)<0.99||Math.abs(g.ec.y)<0.99)continue;
+      const [yl]=yRange(p), x0=g.A.x, x1=g.A.x+p.W*g.ea.x;
+      if(yl<box.top-0.01||yl>box.top+2*T+5||Math.min(x0,x1)>box.x0||Math.max(x0,x1)<box.x1)continue;
+      if(!best||yl<yRange(best)[0])best=p; }
+    plate=best; }
+  if(!plate)return [];
+  const g=plate.frame, zE=g.A.z+plate.H*g.eh.z, [pyL,pyH]=yRange(plate);
+  const toP=(x,z)=>{ const q=V(x,g.A.y,z).sub(g.A); return [q.dot(g.ea),q.dot(g.eh)]; };
+  const toF=(x,y)=>{ const q=V(x,y,f.A.z).sub(f.A); return [q.dot(f.ea),q.dot(f.eh)]; };
+  const w=box.x1-box.x0, inset=Math.max(T+L/2+lead+2,0.2*w);
+  if(w<2*inset+L+4)return [];
+  const parts=[], ga=(T-gi)/2;
+  [box.x0+inset,box.x1-inset].forEach((xw,i)=>{
+    const [cu,ch]=toP(xw,zE-4);
+    if((plate.circles||[]).some(c=>Math.hypot(c[0]-cu,c[1]-ch)<c[2]+L/2+lead+1.5))return;
+    // a tab up off a drawer's front, into the panel above to within half a millimetre of its top
+    const tabOn=fr=>{
+      const q=fr.frame, z0=Math.min(q.A.z,q.A.z+q.ec.z*T), z1=Math.max(q.A.z,q.A.z+q.ec.z*T);
+      const zl=Math.min(z1,zE-0.8), zb=z0-0.3; if(zl-z0<1)return false;      // too little of it behind the edge to grip
+      const tF=(x,y)=>{ const d=V(x,y,q.A.z).sub(q.A); return [d.dot(q.ea),d.dot(q.eh)]; };
+      const a=tF(xw-L/2,box.top-1), b=tF(xw+L/2,pyH-0.5);
+      fr.rects.push([Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]);
+      const a0=xw-L/2+gi/2, b0=xw+L/2-gi/2;
+      (plate.holePolys=plate.holePolys||[]).push([[xw-L/2-lead,zE+1],[xw+L/2+lead,zE+1],[xw+L/2+lead,zE],[b0,zl],[b0,zb],[a0,zb],[a0,zl],[xw-L/2-lead,zE]].map(([x,z])=>toP(x,z)));
+      return true;
+    };
+    if(!over)tabOn(front);
+    else{
+      const reach=8, zIn=zE-reach, yL=pyL-Math.max(0,Math.min(8,pyL-box.top-0.5)), yH=pyH-0.5, H=yH-yL;
+      // the tab through the front stays inside this front - a divider's other half is the next front's
+      const fy0=Math.min(f.A.y,f.A.y+front.H*f.eh.y), fy1=Math.max(f.A.y,f.A.y+front.H*f.eh.y);
+      const lo=Math.max(yL+0.5,fy0+0.5), hi=Math.min(yH-0.5,fy1-0.5);
+      // no room for a tongue's tab in this front (the lower half of a shared divider): a tab off the drawer box's own front instead
+      if(hi-lo<1.5){ if(box.front)tabOn(box.front); return; }
+      const ht=Math.min(6,hi-lo), yc=(lo+hi)/2;
+      parts.push({name:front.name.replace(/ face$/,'')+' catch '+(i+1),W:fz1-zIn,H,polys:[],holeRects:[],circles:[],
+        rects:[[0,0,fz0-zIn,H],[fz0-zIn-0.5,yc-ht/2-yL,fz1-zIn,yc+ht/2-yL]],
+        frame:{A:V(xw-T/2,yL,zIn),ea:V(0,0,1),eh:V(0,1,0),ec:V(1,0,0)}});
+      const [u,h]=toF(xw,yc);
+      front.holeRects.push([u-(T+0.1)/2,h-ht/2-0.05,u+(T+0.1)/2,h+ht/2+0.05]);
+      (plate.holePolys=plate.holePolys||[]).push([[xw-T/2-lead,zE+1],[xw+T/2+lead,zE+1],[xw+T/2+lead,zE],[xw+ga,zE-0.8],[xw+ga,zIn-0.3],[xw-ga,zIn-0.3],[xw-ga,zE-0.8],[xw-T/2-lead,zE]].map(([x,z])=>toP(x,z)));
+    }
+  });
+  return parts;
+}
+const boxCirclePoly=(cu,ch,r,n)=>{ const out=[]; n=n||48; const R=r/Math.cos(Math.PI/n);
+  for(let i=0;i<n;i++){ const a=2*Math.PI*i/n; out.push([cu+R*Math.cos(a),ch+R*Math.sin(a)]); } return out; };
+const boxStadium=(cu,ch,len,wid,alongU)=>{ const r=wid/2, half=Math.max(0,len/2-r), out=[], N=12;
+  for(let i=0;i<=N;i++){ const a=-Math.PI/2+Math.PI*i/N; out.push([half+r*Math.cos(a),r*Math.sin(a)]); }
+  for(let i=0;i<=N;i++){ const a=Math.PI/2+Math.PI*i/N; out.push([-half+r*Math.cos(a),r*Math.sin(a)]); }
+  return out.map(([a,b])=>alongU?[cu+a,ch+b]:[cu+b,ch+a]); };
+function boxDoorGrip(o,T,V){
+  if(!o.ceil||!o.floor)return [];
+  if(o.over)return boxDoorGripOver(o,T,V);
+  const gi=Math.max(0,+boxSpec.catchGrip||0), L=Math.max(2*T,6), lead=Math.max(0.4,gi+0.3);
+  const zB=o.zBack, zF=zB+T;
+  for(const d of o.doors||[]){
+    const pn=d.pn; if(!pn||!pn.doorAxis||pn.rects.length<3)continue;
+    const left=pn.doorAxis.side==='L', uo=left?pn.W:0, uc=uo+(left?-1:1)*(L/2+lead+1.5), xw=d.A.x+uc;
+    const notch=plate=>{
+      const f=plate.frame, zE=f.A.z+plate.H*f.eh.z;
+      const toP=(x,z)=>{ const q=V(x,f.A.y,z).sub(f.A); return [q.dot(f.ea),q.dot(f.eh)]; };
+      const zl=Math.min(zF,zE-0.8), zb=zB-0.3, a0=xw-L/2+gi/2, b0=xw+L/2-gi/2;
+      const [cu,ch]=toP(xw,(zl+zb)/2);
+      if((plate.circles||[]).some(c=>Math.hypot(c[0]-cu,c[1]-ch)<c[2]+L/2+lead+1.5))return null;
+      return [[xw-L/2-lead,zE+1],[xw+L/2+lead,zE+1],[xw+L/2+lead,zE],[b0,zl],[b0,zb],[a0,zb],[a0,zl],[xw-L/2-lead,zE]].map(([x,z])=>toP(x,z));
+    };
+    const nf=notch(o.floor), nc=notch(o.ceil); if(!nf||!nc)continue;
+    (o.floor.holePolys=o.floor.holePolys||[]).push(nf); (o.ceil.holePolys=o.ceil.holePolys||[]).push(nc);
+    const pb=pn.rects[1], pt=pn.rects[2];
+    pn.rects.push([uc-L/2,pt[1],uc+L/2,pt[3]],[uc-L/2,pb[1],uc+L/2,pb[3]]);
+  }
+  return [];
+}
+/* THE TURN BUTTON. A door set into its opening has nothing in front of it
+   but the thin front edges of the carcass, too thin to take a pin - so the
+   panel over the door grows one: a square tab, as thick as the stock and as
+   wide, straight out of its front edge. The button turns on it - a round
+   hole just big enough for the square's corners - and a small washer glued
+   on the end keeps it there. It hangs down over the door's front near its
+   opening edge (over both leaves of a pair); turned up, the door is free.
+   It sits in front of whichever is further forward, the door or the edge,
+   so it never rubs either. A door laid over the front of the carcass has
+   no edge to take the pin, so it gets no button. */
+function boxTurnButton(o,T,V){
+  const [x0,y0,x1,y1]=o.op, double=o.sides==='D', ceil=o.ceil;
+  if(o.over||!ceil||!ceil.frame)return [];
+  const fit=Math.max(0,+boxSpec.fit||0), f=ceil.frame;
+  const zF=o.zBack+T, zEdge=f.A.z+ceil.H*f.eh.z, zB=Math.max(zF,zEdge)+0.5;
+  let R=Math.max(5,0.9*T+3); if(double)R=Math.max(R,o.gap/2+4);
+  const xt=double?(x0+x1)/2:o.sides==='L'?x1-o.gap-R-1:x0+o.gap+R+1;
+  const yc=y1+T/2, La=T/2+o.gap+10, rh=T*Math.SQRT1_2+fit/2+0.15;
+  const zR=zB+T+0.3, zEnd=zR+T+0.2;
+  // the pin: out of the panel above, square, through the button and the washer
+  const toPanel=(x,z)=>{ const d=V(x,yc,z).sub(f.A); return [d.dot(f.ea),d.dot(f.eh)]; };
+  const c1=toPanel(xt-T/2,zEdge-1), c2=toPanel(xt+T/2,zEnd);
+  ceil.rects.push([Math.min(c1[0],c2[0]),Math.min(c1[1],c2[1]),Math.max(c1[0],c2[0]),Math.max(c1[1],c2[1])]);
+  const btn={name:o.name.replace('Catch','Turn button'),W:2*R,H:La+R,rects:[],holeRects:[],
+    polys:[boxStadium(R,(La+R)/2,La+R,2*R,false)],circles:[[R,La,rh]],
+    frame:{A:V(xt-R,yc-La,zB+T),ea:V(1,0,0),eh:V(0,1,0),ec:V(0,0,-1)}};
+  const w=Math.max(T+6,2*R-2), q=T/2+0.05;
+  const washer={name:o.name.replace('Catch','Turn washer'),W:w,H:w,rects:[[0,0,w,w]],polys:[],circles:[],
+    holeRects:[[w/2-q,w/2-q,w/2+q,w/2+q]],
+    frame:{A:V(xt-w/2,yc-w/2,zR+T),ea:V(1,0,0),eh:V(0,1,0),ec:V(0,0,-1)}};
+  return [btn,washer];
+}
+/* THE GRIP CATCH on a door laid over the front. Such a door has no pins,
+   and the carcass edges are behind it, so it cannot grow a tab into them:
+   instead a TONGUE stands square off its back near the opening edge, held by
+   a tab through a slot in the door, and slides straight back into a notch
+   in the front edge of the panel above (and one below) as the door shuts -
+   the notch flared at the mouth, and GRIP narrower than the board where the
+   tongue comes to rest. It is flush with the carcass's outer top and bottom,
+   and where two doors share a divider their tongues have half of it each,
+   as pins do. The tongues ride with the door. */
+function boxDoorGripOver(o,T,V){
+  const gi=Math.max(0,+boxSpec.catchGrip||0), lead=Math.max(0.4,gi+0.3), parts=[], [x0,,x1]=o.op, reach=8;
+  for(const d of o.doors||[]){
+    const pn=d.pn; if(!pn||!pn.doorAxis)continue;
+    const zf=pn.frame.A.z, zDB=zf-T, left=pn.doorAxis.side==='L';
+    const xe=left?d.A.x+pn.W:d.A.x, xt=left?Math.min(xe,x1)-T/2-4:Math.max(xe,x0)+T/2+4;
+    const plan=(plate,top)=>{
+      const f=plate.frame, zE=f.A.z+plate.H*f.eh.z, zIn=zE-reach;
+      const ya=f.A.y, yb=f.A.y+f.ec.y*T, pyL=Math.min(ya,yb), pyH=Math.max(ya,yb), pyM=(pyL+pyH)/2;
+      const shared=!/^(Top|Bottom)$/.test(plate.name);
+      const yL=top?pyL-reach:(shared?pyM:pyL), yH=top?(shared?pyM:pyH):pyH+reach, yc=(yL+yH)/2;
+      const toP=(x,z)=>{ const q=V(x,f.A.y,z).sub(f.A); return [q.dot(f.ea),q.dot(f.eh)]; };
+      const [cu,ch]=toP(xt,(zE+zIn)/2);
+      if((plate.circles||[]).some(c=>Math.hypot(c[0]-cu,c[1]-ch)<c[2]+T/2+lead+1.5))return null;
+      const g=(T-gi)/2;
+      const notch=[[xt-T/2-lead,zE+1],[xt+T/2+lead,zE+1],[xt+T/2+lead,zE],[xt+g,zE-0.8],[xt+g,zIn-0.3],[xt-g,zIn-0.3],[xt-g,zE-0.8],[xt-T/2-lead,zE]].map(([x,z])=>toP(x,z));
+      const tongue={name:pn.name.replace('Door','Catch')+(top?' top':' bottom'),W:zf-zIn,H:yH-yL,polys:[],holeRects:[],circles:[],
+        rects:[[0,0,zDB-zIn,yH-yL],[zDB-zIn-0.5,yc-3-yL,zf-zIn,yc+3-yL]],handleOf:pn.name,
+        frame:{A:V(xt-T/2,yL,zIn),ea:V(0,0,1),eh:V(0,1,0),ec:V(1,0,0)}};
+      return {plate,notch,tongue,yc};
+    };
+    const a=plan(o.ceil,true), b=plan(o.floor,false); if(!a||!b)continue;
+    for(const q of [a,b]){
+      (q.plate.holePolys=q.plate.holePolys||[]).push(q.notch); parts.push(q.tongue);
+      const u=xt-d.A.x, h=q.yc-d.A.y;
+      pn.holeRects.push([u-(T+0.1)/2,h-3.05,u+(T+0.1)/2,h+3.05]);
+    }
+  }
+  return parts;
 }const BOX_START = JSON.stringify(boxSpec);
-return { defaults: () => JSON.parse(BOX_START), plan: (e) => { boxSpec = e; return boxPlan(); }, panels: boxPanels, rings: boxPanelRings, bookLatches: BOX_BOOK_LATCHES, bendPatterns: BEND_PATTERNS };
+return { defaults: () => JSON.parse(BOX_START), plan: (e) => { boxSpec = e; return boxPlan(); }, panels: boxPanels, rings: boxPanelRings, bookLatches: BOX_BOOK_LATCHES, bendPatterns: BEND_PATTERNS,
+  handles: BOX_HANDLES, doorCatches: BOX_DOOR_CATCHES, cabDefault: () => JSON.parse(JSON.stringify(CAB_DEFAULT)) };
 })();
 
 /* ---------- Box maker app ---------- */
@@ -1400,7 +2041,9 @@ function dzBoxEngineSpec(s) { const e = { ...s, kerf: 0 }, kind = s.kind || 'box
   if (kind === 'poly') { e.top = e.lid === 'open' ? 'open' : e.lid === 'lift' ? 'lift' : 'closed'; e.polyDoors = 0; }
   return e; }
 /* The parts, worked out and laid flat in rows. */
-function dzBoxParts(s) { const e = dzBoxEngineSpec(s); let pl;
+function dzBoxParts(s) { return dzBoxLay(dzBoxEngineSpec(s)); }
+/* Any engine spec (box, drawer, cupboard, cabinet) worked out and laid flat in rows. */
+function dzBoxLay(e) { let pl;
   /* a setting the engine cannot build shows as a message in the panel, never as a broken page */
   try { pl = DZ_BOX.plan(e); } catch (err) { console.warn(err); return { error: 'That box could not be made: ' + err.message }; } if (pl.error) return { error: pl.error };
   let pans; try { pans = DZ_BOX.panels(pl, Math.max(0, +e.fit || 0)); } catch (err) { console.warn(err); return { error: 'That box could not be made: ' + err.message }; }
@@ -1409,6 +2052,7 @@ function dzBoxParts(s) { const e = dzBoxEngineSpec(s); let pl;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const r of rings) for (const q of r) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
     items.push({ name: pn.name, rings, bb: { x0, y0, w: x1 - x0, h: y1 - y0 } }); }
   if (!items.length) return { error: 'That box made no parts' };
+  items.sort((a, b) => b.bb.h - a.bb.h);   /* tallest first, so each row is about one height */
   const gap = Math.max(6, pl.T * 2), area = items.reduce((a, it) => a + (it.bb.w + gap) * (it.bb.h + gap), 0), rowMax = Math.max(...items.map(it => it.bb.w), Math.sqrt(area) * 1.5);
   let x = 0, y = 0, rowH = 0, W = 0;
   for (const it of items) { if (x > 0 && x + it.bb.w > rowMax) { x = 0; y += rowH + gap; rowH = 0; } it.dx = x - it.bb.x0; it.dy = y - it.bb.y0; x += it.bb.w + gap; rowH = Math.max(rowH, it.bb.h); W = Math.max(W, x - gap); }

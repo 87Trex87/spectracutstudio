@@ -397,3 +397,10 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-bxpart { fill: rgba(232,154,69,.16); stroke: var(--accent); stroke-width: 1.2; } .dz-bxlbl { fill: var(--ink2); stroke: none; font-family: var(--cond); text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
 .dz-bxerr { color: var(--danger, #e5484d); font-size: 12.5px; } .dz-bxact { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
 .dz-apppanel { overflow-y: auto; } .btn.dz-off { opacity: .45; cursor: not-allowed; }
+
+/* Cupboard, drawer and cabinet maker (build 23) */
+.dz-bxwide { grid-column: 1 / -1; }
+.dz-cabcol { border: 1px solid var(--line2); border-radius: 3px; padding: 8px; margin: 6px 0; display: grid; gap: 6px; }
+.dz-cabhead { display: flex; gap: 8px; align-items: end; } .dz-cabhead b { font-size: 12.5px; margin-right: auto; align-self: center; }
+.dz-cabcell { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } .dz-cabcell .unit-in input { width: 58px; } .dz-cabcell select { width: auto; padding: 4px 6px; }
+.dz-cabn { font: 11px var(--mono); color: var(--ink3); width: 14px; }
