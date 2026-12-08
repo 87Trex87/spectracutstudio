@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 56, when: '2026-12-08', added: [
+    'Cabinet maker: the strip on the left now holds the Front, Parts and 3D views and the zoom buttons.',
+    'Cabinet maker: sizes and shelves step with arrows either side of their box (Shift for ten times), with a button back to the default. Auto and Default are icons, and the help sits behind the little i and the tooltips.',
+  ], test: 'Open the Cabinet maker, step a size with the arrows and reset it, then switch views from the strip.' },
   { build: 55, when: '2026-12-08', added: [
     'Box maker: the strip on the left now holds the Parts and 3D views and the zoom buttons, in place of the switch and buttons over the preview.',
     'Box maker: every size steps with arrows either side of its box (Shift for ten times), with a button beside it back to its default. The help sits behind the little i and the tooltips, and Default is an icon.',
