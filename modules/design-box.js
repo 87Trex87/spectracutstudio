@@ -2179,7 +2179,8 @@ function dzBoxPreview(el, s) { const svg = $('#dz-appsvg', el), st = $('#dz-bxst
   svg.innerHTML = P.items.map(it => `<path d="${it.rings.map(r => 'M' + r.map(q => r2(q.x + it.dx) + ' ' + r2(q.y + it.dy)).join('L') + 'Z').join('')}" class="dz-bxpart" fill-rule="evenodd" vector-effect="non-scaling-stroke"/>
     <text x="${r2(it.bb.x0 + it.dx + it.bb.w / 2)}" y="${r2(it.bb.y0 + it.dy + it.bb.h / 2)}" font-size="${r2(Math.max(fs * 0.4, Math.min(fs, it.bb.h * 0.16, it.bb.w * 0.1)))}" class="dz-bxlbl">${esc(it.name)}</text>`).join('');
   el._fit = [-pad, -pad, P.W + 2 * pad, P.H + 2 * pad]; el._zoomFit?.();
-  st.innerHTML = `<p class="muted tiny">${P.items.length} parts · laid out ${r2(P.W)} × ${r2(P.H)} mm · ${r2(P.pl.T)} mm stock</p>`; $('#dz-bxsend', el).disabled = false; }
+  const trayW = (s.kind || 'box') === 'box' && s.tray && !(s.lid === 'book') ? (s.lid === 'hinged' ? 'The hinge pins cross the top of the box, so the tray will not lift out past them' : (s.support && (s.lid === 'lift' || s.lid === 'open')) ? 'The support top overhangs the walls, so the tray will not lift out past it' : '') : '';
+  st.innerHTML = (trayW ? `<p class="dz-bxwarn">${esc(trayW)}. It can only go in while the box is put together, and will be stuck inside after.</p>` : '') + `<p class="muted tiny">${P.items.length} parts · laid out ${r2(P.W)} × ${r2(P.H)} mm · ${r2(P.pl.T)} mm stock</p>`; $('#dz-bxsend', el).disabled = false; }
 function dzBoxMount(el) { const s = dzBoxSpec(), host = $('#dz-bxform', el);
   dzAppViewSeg(el, s, [['parts', 'Parts', 'The parts laid out flat, as they will be cut'], ['3d', '3D', 'The box put together: drag to turn it, open the lid, lift the tray']], () => { dzBoxSave(s); dzBoxPreview(el, s); });
   const redo = (form) => { dzBoxSave(s); if (form) host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s); };

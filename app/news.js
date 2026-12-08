@@ -1,6 +1,8 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 32, when: '2026-12-08', added: [
+    'Box maker: a warning when the tray could not lift out, because a hinged lid has pins across the top or a support top overhangs the walls.' ], test: 'Turn on Tray, then pick Hinged, or Lift-off with a Support top: an orange warning shows above the parts count.' },
   { build: 31, when: '2026-12-08', added: [
     'Box maker and cabinet maker: a 3D view. It builds the box or cabinet put together, to its real sizes, on a grid of 10 mm squares (bold every 100 mm). Drag to turn it, right-drag or Shift-drag to move, wheel to zoom.',
     '3D view: Open swings a hinged lid or the doors, lifts a lift-off lid, slides a sliding lid and pulls the drawers out. Tray lifts the tray out. Reset closes everything and frames it again. Swatches change its colour. It follows every change you make.',
