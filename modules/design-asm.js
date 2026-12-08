@@ -125,7 +125,9 @@ function dzAsmRouter(rects) { const G = DZ_BELT_G, M = 120, DX = [1, 0, -1, 0], 
       if (mark) used[c] |= st ? o : 3; }
     /* the ends leave the card square to its side and step onto the grid, then only the corners are kept */
     const c0 = pt(cells[0]), c1 = pt(cells[cells.length - 1]);
-    const raw = [{ x: ax, y: ay }, ad % 2 ? { x: ax, y: c0.y } : { x: c0.x, y: ay }, ...cells.map(pt), bd % 2 ? { x: bx, y: c1.y } : { x: c1.x, y: by }, { x: bx, y: by }], pts = [raw[0]];
+    /* leave and arrive on the grid line itself, so the run off the card is straight with no small jog */
+    const sa = ad % 2 ? { x: c0.x, y: ay } : { x: ax, y: c0.y }, sb = bd % 2 ? { x: c1.x, y: by } : { x: bx, y: c1.y };
+    const raw = [sa, ad % 2 ? { x: sa.x, y: c0.y } : { x: c0.x, y: sa.y }, ...cells.map(pt), bd % 2 ? { x: sb.x, y: c1.y } : { x: c1.x, y: sb.y }, sb], pts = [raw[0]];
     for (let n = 1; n < raw.length - 1; n++) { const p = pts[pts.length - 1], q = raw[n], r = raw[n + 1]; if (Math.abs((q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x)) > 0.01) pts.push(q); }
     pts.push(raw[raw.length - 1]); return { pts, br }; }
   return { lay }; }
@@ -467,7 +469,7 @@ function dzAsmMapDraw(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(
     for (let j = 0; j < n; j++) { const t = (j + 0.5) * L / n, cx = p.x + ux * t, cy = p.y + uy * t; o += `<path class="dz-belt-arr" d="M${r2(cx - ux * 3 - uy * 3.5)} ${r2(cy - uy * 3 + ux * 3.5)}L${r2(cx + ux * 2)} ${r2(cy + uy * 2)}L${r2(cx - ux * 3 + uy * 3.5)} ${r2(cy - uy * 3 - ux * 3.5)}"/>`; } } return o; };
   const belt = (pts, br, cls, on) => { const d = dOf(pts);
     return `<path class="dz-belt-base" d="${d}"/><path class="dz-belt-top ${on ? 'on' : ''}" d="${d}"/>${arrows(pts)}` + br.map(q => { const L = DZ_BELT_G * 1.3, W = DZ_BELT_G * 1.1, seg = q.hz ? `M${r2(q.x - W)} ${r2(q.y)}L${r2(q.x + W)} ${r2(q.y)}` : `M${r2(q.x)} ${r2(q.y - W)}L${r2(q.x)} ${r2(q.y + W)}`;
-      return `<rect class="dz-bridge" x="${r2(q.hz ? q.x - W : q.x - L)}" y="${r2(q.hz ? q.y - L : q.y - W)}" width="${r2(q.hz ? 2 * W : 2 * L)}" height="${r2(q.hz ? 2 * L : 2 * W)}" rx="3"/><path class="dz-belt-base" d="${seg}"/><path class="dz-belt-top ${on ? 'on' : ''}" d="${seg}"/>`; }).join(''); };
+      return `<path class="dz-bridge-gap" d="${seg}"/><path class="dz-belt-base" d="${seg}"/><path class="dz-belt-top ${on ? 'on' : ''}" d="${seg}"/>`; }).join(''); };
   const links = (A.links || []).map((l, i) => { const pa = by.get(l.a[0]), pb = by.get(l.b[0]); const a = pa && dzAsmEdgePt(A, pa, l.a[1]), b = pb && dzAsmEdgePt(A, pb, l.b[1]); if (!a || !b) return '';
     const { pts, br } = lay(a.x, a.y, dirOf(a.nx, a.ny), b.x, b.y, dirOf(b.nx, b.ny)), d = dOf(pts);
     return `<g data-link="${i}" class="dz-beltj ${SL ? sel.link === i ? 'top' : 'dim' : ''}"><path class="dz-asmlhit" d="${d}"/>${belt(pts, br, '', sel.link === i)}</g>`; }).join('');

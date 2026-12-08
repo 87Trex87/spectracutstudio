@@ -518,3 +518,4 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-belt-run { display:none; }
 .dz-belt-arr { fill:none; stroke:#06201d; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
 [data-link].dim .dz-belt-arr { opacity:.2; }
+.dz-bridge-gap { fill:none; stroke:rgb(21,18,14); stroke-width:14; stroke-linecap:butt; pointer-events:none; }

@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 53, when: '2026-12-08', added: [
+    'Assemble: belt crossings are simpler, the lower belt just breaks where the other passes over it, and belts now leave and reach a card in a straight line with no small kink.',
+  ], test: 'Open a box map in Assemble and look where belts cross and where they meet the cards.' },
   { build: 52, when: '2026-12-08', added: [
     'Assemble: belt bridges now lie across the belt they pass over, and small arrows on each belt show its direction in place of the moving surface.',
   ], test: 'Open a box map in Assemble and look where two belts cross.' },
