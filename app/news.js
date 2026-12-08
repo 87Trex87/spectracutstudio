@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 45, when: '2026-12-08', added: [
+    'Assemble: any part can have slots. Turn Slots on in its panel, then set each slot: Across and Down for where it sits on the part as drawn, Angle for which way it lies, Length, and whether what goes in it stands out of the Outside or into the Inside. Add as many as you like.',
+    'Assemble: each slot is an extra purple edge on the card. Drag from it to another part, like a handle, and in 3D that part stands up through the slot, centred on it, and follows the slot when you move it.' ], test: 'Pick the Lid, turn Slots on, then drag from the purple slot to the edge of another part: it should stand up out of the lid in 3D and lift with it. Move the slot with Across and it moves too.' },
   { build: 44, when: '2026-12-08', added: [
     'Assemble: a new part type, Handle. Choose what it goes on (Lid, Door, Wall or Floor) and which one. On a lid or door it opens with it, unless you set Moves with to No.',
     'Assemble: a handle is tied to its part on the map by a gold dash-and-dot string out of the left of the cards, with a knob at the handle end, and shows as a little knob on the lid in the little box.',
