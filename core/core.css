@@ -489,7 +489,10 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asmride { fill: none; stroke: #5fc9bf; stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; opacity: .9; pointer-events: none; }
 .dz-asmgrip { fill: none; stroke: #d4b44a; stroke-width: 2.2; stroke-dasharray: 10 4 2 4; stroke-linecap: round; pointer-events: none; } .dz-asmgrip.still { opacity: .5; }
 .dz-asmgripknob { fill: var(--bg); stroke: #d4b44a; stroke-width: 2.2; pointer-events: none; } .dz-asmgripend { fill: #d4b44a; pointer-events: none; }
-.dz-isoknob { cursor: pointer; } .dz-isoknob ellipse, .dz-isoknob rect { fill: #d4b44a; stroke: var(--ink); stroke-width: .008; } .dz-isoknob.on ellipse, .dz-isoknob.on rect { fill: var(--accent); }
+.dz-isoknob { cursor: pointer; } .dz-isoknob .hit { fill: transparent; stroke: none; }
+.dz-isoknob path { fill: none; stroke: #d4b44a; stroke-width: .024; stroke-linecap: round; } .dz-isoknob circle { fill: #d4b44a; }
+.dz-isoknob path.sh { stroke: #1a1a1a; stroke-width: .05; } .dz-isoknob circle { stroke: #1a1a1a; stroke-width: .012; }
+.dz-isoknob.on path:not(.sh) { stroke: var(--accent); } .dz-isoknob.on circle { fill: var(--accent); } .dz-isoknob:hover path:not(.sh) { stroke: var(--ink); }
 .dz-asmslots { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; } .dz-asmslots .dz-tb { height: 24px; padding: 0 8px; font-size: 10.5px; } .dz-asmslots .dz-tb.on { border-color: var(--accent); color: var(--ink); } .dz-asmslots .dz-sp { flex: 1; }
 .dz-asmslot { stroke-linecap: butt; stroke-dasharray: none; }
 .dz-asmlidto { width: 100%; height: 26px; font-size: 11.5px; }

@@ -1,6 +1,8 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 46, when: '2026-12-08', added: [
+    'Assemble: the little box shows a handle symbol on whichever face each Handle is on (the lid, a wall, the bottom or the top support), side by side when there is more than one. Click it to pick that handle.' ], test: 'Make one part a Handle on the Lid and another on a wall: both faces on the little box show a gold handle symbol.' },
   { build: 45, when: '2026-12-08', added: [
     'Assemble: any part can have slots. Turn Slots on in its panel, then set each slot: Across and Down for where it sits on the part as drawn, Angle for which way it lies, Length, and whether what goes in it stands out of the Outside or into the Inside. Add as many as you like.',
     'Assemble: each slot is an extra purple edge on the card. Drag from it to another part, like a handle, and in 3D that part stands up through the slot, centred on it, and follows the slot when you move it.' ], test: 'Pick the Lid, turn Slots on, then drag from the purple slot to the edge of another part: it should stand up out of the lid in 3D and lift with it. Move the slot with Across and it moves too.' },
