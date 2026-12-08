@@ -192,6 +192,8 @@ async function dzCabSend(el, s) { const P = el._box; if (!P || P.error) return;
   const objs = P.items.map(it => { const o = { id: dzId(), t: 'path', c: '#000000', name: it.name, g };
     dzSetSubs(o, it.rings.map(r => ({ z: true, p: r.map(q => N(r2(q.x + it.dx + ox), r2(q.y + it.dy + oy))) }))); return o; });
   const kind = s.kind || 'cupboard', name = kind === 'cabinet' ? `Cabinet ${r2(s.cab.w)}×${r2(s.cab.h)}×${r2(s.cab.d)}` : kind === 'drawer' ? `Drawers ${s.drawers || 1} × ${r2(s.w)}×${r2(s.h)}` : `Cupboard ${(s.dWidths || []).length}×${(s.dHeights || []).length}`;
-  const id = await Rec.insert('designs', { name, sheet_w: W, sheet_h: H, machine_id: m?.id || null, doc: JSON.stringify({ objs }) });
+  /* the parts arrive joined up on Assemble's map, as the app's 3D view has them */
+  let asm = null; try { asm = await dzAsmFromModel(objs, { src: [{ e: dzCabEngineSpec(s) }] }); } catch (err) { console.warn(err); }
+  const id = await Rec.insert('designs', { name, sheet_w: W, sheet_h: H, machine_id: m?.id || null, doc: JSON.stringify(asm ? { objs, asm } : { objs }) });
   toast(`${name}: ${objs.length} parts sent to a new design.${W > (+m?.bed_w || 400) || H > (+m?.bed_h || 400) ? ' The sheet was made bigger than your bed to fit them all.' : ''}`, 3200);
   location.hash = '#design-edit/' + id; }

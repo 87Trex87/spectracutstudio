@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 35, when: '2026-12-08', added: [
+    'Assemble: a box or cabinet sent from the Box maker or cabinet maker now arrives already joined up on the map, laid out as a tree, and goes together in 3D just as the app shows it. Doors, drawers, trays and lids open as they do there.',
+    'Assemble: hover over an edge for quick tools: Detach takes away everything joined to it, and Fingers, Slots, Tabs and Plain set its joint.',
+    'Assemble: the picked card has a turn handle (click for 15 degrees, drag to turn in 15 degree steps, Shift-click to turn back) and a turn-over button, so the other side faces out.',
+    'Assemble: drag the bar between the map and the 3D view to give either one more room. Double-click it for half and half.' ], test: 'Send a cabinet from the cabinet maker and open Assemble: it should match the cabinet maker 3D. Hover an edge and Detach it, turn and turn over a card, drag the middle bar, then undo it all.' },
   { build: 34, when: '2026-12-08', added: [
     'Design Studio: Assemble, in the top bar. A map of every part as a card beside a 3D view. Give a part a type (Floor, Wall, Lid, Door, Divider), then drag from one of its edges to an edge of another part and watch it fold up in 3D.',
     'Assemble: click an edge to set its joint (Fingers, Slots, Tabs or Plain). Click a link to change its fold angle, nudge it along, up or in, or flip it. Lids open hinged, lift-off or sliding with the Open button. Click a part in 3D to pick its card.',

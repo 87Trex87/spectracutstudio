@@ -2199,6 +2199,8 @@ async function dzBoxSend(el, s) { const P = el._box; if (!P || P.error) return;
   const objs = P.items.map(it => { const o = { id: dzId(), t: 'path', c: '#000000', name: it.name }; if (g) o.g = g;
     dzSetSubs(o, it.rings.map(r => ({ z: true, p: r.map(q => N(r2(q.x + it.dx + ox), r2(q.y + it.dy + oy))) }))); return o; });
   const name = `${kind} ${r2(s.w)}×${r2(s.h)}${s.kind === 'poly' ? '' : '×' + r2(s.d)}`;
-  const id = await Rec.insert('designs', { name, sheet_w: W, sheet_h: H, machine_id: m?.id || null, doc: JSON.stringify({ objs }) });
+  /* the parts arrive joined up on Assemble's map, as the app's 3D view has them */
+  let asm = null; try { asm = await dzAsmFromModel(objs, dzBox3dModel(s, P)); } catch (err) { console.warn(err); }
+  const id = await Rec.insert('designs', { name, sheet_w: W, sheet_h: H, machine_id: m?.id || null, doc: JSON.stringify(asm ? { objs, asm } : { objs }) });
   toast(`${name}: ${objs.length} parts sent to a new design.${W > (+m?.bed_w || 400) || H > (+m?.bed_h || 400) ? ' The sheet was made bigger than your bed to fit them all.' : ''}`, 3200);
   location.hash = '#design-edit/' + id; }

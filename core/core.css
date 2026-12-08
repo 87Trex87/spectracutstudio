@@ -452,10 +452,17 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asmtop { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--bg2); min-width: 0; }
 .dz-asmtop .dz-sp { flex: 1; } .dz-asmtop .dz-asmtip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 .dz-asmtop .dz-ib.on { color: var(--accent); border-color: var(--accent); } .dz-asmtop .dz-ib[disabled] { opacity: .35; }
-.dz-asmbody { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
-.dz-asm[data-full=map] .dz-asmbody, .dz-asm[data-full="3d"] .dz-asmbody { grid-template-columns: 1fr; }
-.dz-asm[data-full=map] .dz-asmright, .dz-asm[data-full="3d"] .dz-asmleft { display: none; }
-.dz-asmleft { display: grid; grid-template-rows: 1fr auto; min-height: 0; border-right: 1px solid var(--line); }
+.dz-asmbody { display: grid; grid-template-columns: minmax(0, var(--asm-a, 1fr)) 6px minmax(0, var(--asm-b, 1fr)); min-height: 0; }
+.dz-asm[data-full=map] .dz-asmbody, .dz-asm[data-full="3d"] .dz-asmbody { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.dz-asm[data-full=map] .dz-asmright, .dz-asm[data-full="3d"] .dz-asmleft, .dz-asm[data-full=map] .dz-asmsplit, .dz-asm[data-full="3d"] .dz-asmsplit { display: none; }
+.dz-asmleft { display: grid; grid-template-rows: 1fr auto; min-height: 0; min-width: 0; }
+.dz-asmsplit { background: var(--line); cursor: col-resize; touch-action: none; position: relative; } .dz-asmsplit:hover, .dz-asmsplit:active { background: var(--accent); }
+.dz-asmsplit::after { content: ''; position: absolute; left: 50%; top: 50%; width: 2px; height: 28px; transform: translate(-50%, -50%); background: var(--ink3); border-radius: 1px; }
+.dz-asmpop { position: absolute; z-index: 4; display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 5px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.dz-asmpop[hidden] { display: none; } .dz-asmpop .dz-tb { height: 24px; padding: 0 7px; font-size: 10.5px; } .dz-asmpop .dz-tb.on { border-color: var(--accent); color: var(--ink); } .dz-asmpop .dz-tb[disabled] { opacity: .4; }
+.dz-asmpopt { font-size: 10.5px; color: var(--ink3); padding: 0 4px; } .dz-asmpop .dz-div { width: 1px; height: 18px; background: var(--line2); margin: 0 2px; }
+.dz-asmtool { cursor: pointer; } .dz-asmtool rect { fill: var(--bg2); stroke: var(--line2); } .dz-asmtool path { fill: none; stroke: var(--ink2); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.dz-asmtool:hover rect, .dz-asmtool.on rect { stroke: var(--accent); } .dz-asmtool:hover path, .dz-asmtool.on path { stroke: var(--accent); }
 .dz-asmmap { position: relative; min-height: 0; overflow: hidden; background: var(--bg) radial-gradient(circle, var(--line) 1px, transparent 1.2px) 0 0 / 20px 20px; }
 #dz-asmsvg { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; }
 .dz-asmzoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 2px; padding: 2px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 4px; }
@@ -473,4 +480,4 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asmlink { fill: none; stroke: #1fb5a8; stroke-width: 2.5; pointer-events: none; } .dz-asmlink.on { stroke: var(--accent); stroke-width: 4; }
 .dz-asmlhit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; } .dz-asmldot { fill: #1fb5a8; pointer-events: none; }
 .dz-asmrub { stroke-dasharray: 6 4; }
-@media (max-aspect-ratio: 1/1) { .dz-asmbody { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } .dz-asmprops { max-height: 24vh; } .dz-asmleft { border-right: 0; border-bottom: 1px solid var(--line); } .dz-asmtop .dz-asmtip { display: none; } }
+@media (max-aspect-ratio: 1/1) { .dz-asmbody { grid-template-columns: 1fr; grid-template-rows: minmax(0, var(--asm-a, 1fr)) 8px minmax(0, var(--asm-b, 1fr)); } .dz-asmsplit { cursor: row-resize; } .dz-asmsplit::after { width: 28px; height: 2px; } .dz-asmprops { max-height: 24vh; } .dz-asmtop .dz-asmtip { display: none; } }
