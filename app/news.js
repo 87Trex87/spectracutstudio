@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 44, when: '2026-12-08', added: [
+    'Assemble: a new part type, Handle. Choose what it goes on (Lid, Door, Wall or Floor) and which one. On a lid or door it opens with it, unless you set Moves with to No.',
+    'Assemble: a handle is tied to its part on the map by a gold dash-and-dot string out of the left of the cards, with a knob at the handle end, and shows as a little knob on the lid in the little box.',
+    'Assemble: fixed a Lid attachment string always pointing at the first lid, whichever lid was picked.' ], test: 'Make a part a Handle: it goes on the Lid, a gold string joins them and Open moves both. Set Moves with to No, then try Wall.' },
   { build: 43, when: '2026-12-08', added: [
     'Assemble: a new part type, Top support, with its own place on the little box. A Box or Poly box now has two tops there: the Top support across the walls and the Lid above it, which sits a sheet higher when both are placed.',
     'Assemble: the little box shows each Lid attachment as a small plate hung under the lid. Click it to pick that part.',

@@ -487,6 +487,9 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asmiso { position: absolute; left: 8px; top: 8px; z-index: 3; display: flex; gap: 6px; align-items: stretch; padding: 6px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 .dz-asmridedot { fill: #5fc9bf; pointer-events: none; }
 .dz-asmride { fill: none; stroke: #5fc9bf; stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; opacity: .9; pointer-events: none; }
+.dz-asmgrip { fill: none; stroke: #d4b44a; stroke-width: 2.2; stroke-dasharray: 10 4 2 4; stroke-linecap: round; pointer-events: none; } .dz-asmgrip.still { opacity: .5; }
+.dz-asmgripknob { fill: var(--bg); stroke: #d4b44a; stroke-width: 2.2; pointer-events: none; } .dz-asmgripend { fill: #d4b44a; pointer-events: none; }
+.dz-isoknob { cursor: pointer; } .dz-isoknob ellipse, .dz-isoknob rect { fill: #d4b44a; stroke: var(--ink); stroke-width: .008; } .dz-isoknob.on ellipse, .dz-isoknob.on rect { fill: var(--accent); }
 .dz-asmlidto { width: 100%; height: 26px; font-size: 11.5px; }
 .dz-asmiso[hidden] { display: none; } .dz-asmisol { width: 200px; display: flex; flex-direction: column; }
 .dz-af.dz-asmy { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; width: 52px; }
