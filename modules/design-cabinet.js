@@ -115,11 +115,11 @@ function dzCabPreview(el, s, fit = true) { const svg = $('#dz-appsvg', el), st =
       <text x="${r2(it.bb.x0 + it.dx + it.bb.w / 2)}" y="${r2(it.bb.y0 + it.dy + it.bb.h / 2)}" font-size="${r2(Math.max(fs * 0.4, Math.min(fs, it.bb.h * 0.16, it.bb.w * 0.1)))}" class="dz-bxlbl">${esc(it.name)}</text>`).join('');
     el._fit = [-pad, -pad, P.W + 2 * pad, P.H + 2 * pad]; if (fit) el._zoomFit?.(); }
   st.innerHTML = P.error ? `<p class="dz-bxerr">${esc(P.error)}</p>` : `<p class="muted tiny">${P.items.length} parts · laid out ${r2(P.W)} × ${r2(P.H)} mm · ${r2(P.pl.T)} mm stock</p>`; }
-function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el), svg = $('#dz-appsvg', el);
-  const redo = (form, fit = true) => { dzCabSave(s); if (form) host.innerHTML = dzCabForm(el, s); dzCabPreview(el, s, fit); };
+function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el), svg = $('#dz-appsvg', el); let hist = null, t = null;
+  const redo = (form, fit = true) => { dzCabSave(s); if (form) host.innerHTML = dzCabForm(el, s); dzCabPreview(el, s, fit); hist?.note(); };
   $('#dz-appstage', el).insertAdjacentHTML('beforeend', `<div class="dz-viewseg" id="dz-cabview">${dzAf.seg('view', 'view', '', [['front', 'Front', 'From the front: click a section to change it, drag a line to resize'], ['parts', 'Parts', 'The parts laid out flat, as they will be cut'], ['3d', '3D', 'It put together: drag to turn it, open the doors and pull the drawers out']])}</div>`);
   $('#dz-cabview', el).addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; s.view = b.dataset.v; redo(false); });
-  redo(true);
+  redo(true); hist = dzAppHist(el, s, () => { clearTimeout(t); el._drag = null; redo(true, false); });
   host.addEventListener('click', (e) => { const b = e.target.closest('[data-cb]'), x = e.target.closest('[data-cbx]');
     if (b) { const k = b.dataset.cb, v = b.dataset.v;
       if (k.startsWith('sel.')) { const sel = dzCabSel(el, s); s.cab.cols[sel.c].cells[sel.k][k.slice(4)] = v; }
@@ -136,7 +136,7 @@ function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el), svg
     if (a === 'mergeup' || a === 'mergedown') { const o = a === 'mergeup' ? sel.k - 1 : sel.k + 1, k = cells[sel.k], n = cells[o];
       k.h = k.h != null && n.h != null ? k.h + n.h + T : null; k.shelfAt = null; cells.splice(o, 1); if (a === 'mergeup') sel.k--; }
     redo(true, false); });
-  let t = null; const later = (form) => { clearTimeout(t); t = setTimeout(() => redo(form, false), 200); };
+  const later = (form) => { clearTimeout(t); t = setTimeout(() => redo(form, false), 200); };
   const onField = (e) => { const d = e.target.dataset, raw = e.target.value;
     if (d.cbn) { const v = matNum(raw); if (v == null) return; if (d.cbn.startsWith('cab.')) s.cab[d.cbn.slice(4)] = v; else s[d.cbn] = v; return later(false); }
     if (d.cbt) { const L = dzCabList(raw); if (!L.length) return; s[d.cbt] = L; return later(false); }

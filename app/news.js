@@ -1,6 +1,8 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 33, when: '2026-12-08', added: [
+    'Box maker and cabinet maker: undo and redo. Use the arrow buttons beside the app name, or Ctrl+Z and Ctrl+Y (Ctrl+Shift+Z also redoes). Every change counts, including drags in the front view and Reset.' ], test: 'Change a few settings and drag a line in the cabinet front view, then undo and redo them all with the buttons and the keys.' },
   { build: 32, when: '2026-12-08', added: [
     'Box maker: a warning when the tray could not lift out, because a hinged lid has pins across the top or a support top overhangs the walls.' ], test: 'Turn on Tray, then pick Hinged, or Lift-off with a Support top: an orange warning shows above the parts count.' },
   { build: 31, when: '2026-12-08', added: [

@@ -409,7 +409,7 @@ body[data-view="design-edit"] #topbar { display: none; }
 #dz-ghost { stroke-dasharray: none; fill: rgba(232, 154, 69, .06); } #dz-ghost.cross { stroke-dasharray: 4 3; fill: rgba(80, 200, 120, .08); stroke: #50c878; }
 /* compact app panels (build 25): folding sections, slider rows, small buttons */
 .dz-appx { grid-template-columns: auto 1fr 264px; }
-.dz-apppanel { padding: 8px; gap: 6px; font-size: 12px; } .dz-apppanel h3 { font-size: 12.5px; margin: 2px 2px 0; }
+.dz-apppanel { padding: 8px; gap: 6px; font-size: 12px; } .dz-apppanel h3 { font-size: 12.5px; margin: 2px 2px 0; display: flex; align-items: center; } .dz-apphist { margin-left: auto; display: flex; gap: 2px; } .dz-apphist .dz-ib { width: 24px; height: 24px; } .dz-apphist .dz-ib svg { width: 15px; height: 15px; } .dz-apphist .dz-ib[disabled] { opacity: .35; cursor: default; }
 .dz-apppanel .dz-sec { margin: 0; } .dz-apppanel .dz-sb { padding: 2px 8px 8px; }
 .dz-afsec > summary span { margin-right: auto; } .dz-afsec > summary i { margin-right: 8px; font: 400 10.5px var(--ui, inherit); letter-spacing: 0; text-transform: none; font-style: normal; color: var(--ink3); }
 .dz-apppanel .dz-seg { gap: 2px; margin: 4px 0; } .dz-apppanel .dz-seg .dz-tb { flex: 1 1 auto; justify-content: center; height: 24px; padding: 0 6px; font-size: 10.5px; }

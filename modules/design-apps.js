@@ -116,6 +116,20 @@ const dzAf = {
 /* The view switch over the preview (Front, Parts, 3D) and the 3D view shown or hidden in place of the drawing. */
 function dzAppViewSeg(el, s, opts, redraw) { $('#dz-appstage', el).insertAdjacentHTML('beforeend', `<div class="dz-viewseg" id="dz-appview">${dzAf.seg('view', 'view', s.view || opts[0][0], opts)}</div>`);
   $('#dz-appview', el).addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; s.view = b.dataset.v; $$('#dz-appview [data-v]', el).forEach(x => x.classList.toggle('on', x === b)); redraw(); }); }
+/* Undo and redo for an app's settings: a snapshot after every change (the view switch left out),
+   buttons beside the app's name, and Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) while no box has the focus. */
+function dzAppHist(el, s, restore) { const snap = () => { const o = { ...s }; delete o.view; return JSON.stringify(o); };
+  const H = { past: [], fut: [], cur: snap() };
+  $('.dz-apppanel h3', el).insertAdjacentHTML('beforeend', `<span class="dz-apphist"><button type="button" class="dz-ib" data-hist="u" data-tip="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button type="button" class="dz-ib" data-hist="r" data-tip="Redo (Ctrl+Y)" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button></span>`);
+  const bu = $('[data-hist="u"]', el), br = $('[data-hist="r"]', el), upd = () => { bu.disabled = !H.past.length; br.disabled = !H.fut.length; };
+  const go = (from, to) => { if (!from.length) return; to.push(H.cur); H.cur = from.pop(); const v = s.view;
+    Object.keys(s).forEach(k => delete s[k]); Object.assign(s, JSON.parse(H.cur)); if (v !== undefined) s.view = v; restore(); upd(); };
+  H.undo = () => go(H.past, H.fut); H.redo = () => go(H.fut, H.past);
+  H.note = () => { const n = snap(); if (n === H.cur) return; H.past.push(H.cur); if (H.past.length > 100) H.past.shift(); H.fut = []; H.cur = n; upd(); };
+  bu.addEventListener('click', H.undo); br.addEventListener('click', H.redo);
+  const key = (e) => { if (!el.isConnected) return removeEventListener('keydown', key); if (!(e.ctrlKey || e.metaKey) || e.target.matches?.('input:not([type=range]), textarea, select') || DlgStack.length) return;
+    const k = e.key.toLowerCase(); if (k === 'z' && !e.shiftKey) { e.preventDefault(); H.undo(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); H.redo(); } };
+  addEventListener('keydown', key); upd(); return H; }
 function dzApp3d(el, on, model) { const svg = $('#dz-appsvg', el); svg.style.visibility = on ? 'hidden' : ''; $('.dz-zoom', el)?.toggleAttribute('hidden', on);
   if (on) dz3dShow(el, model()); else dz3dHide(el); }
 /* The shared screen. The preview zooms with the wheel or the buttons and pans by dragging. */
