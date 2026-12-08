@@ -221,6 +221,7 @@ function dzWire(S) {
     if (a === 'kerftest' && !ro) dzKerfTest(S);
     if (a === 'waffle' && !ro) dzWaffle(S);
     if (a === 'unlock' && !ro) { dzPush(S); for (const o of S.doc.objs) delete o.lock; dzChanged(S); }
+    if (a.startsWith('dmode-')) { dzPenOptSet('mode', a.slice(6)); return dzCtx(S); }
     if (!L.length || ro) return;
     if (a === 'lock') { dzPush(S); for (const o of L) o.lock = 1; S.sel = []; dzChanged(S); toast('Locked. Unlock from the sheet panel.'); }
     if (a === 'spacex' || a === 'spacey') dzSpace(S, a === 'spacex' ? 'x' : 'y');

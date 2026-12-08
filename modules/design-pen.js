@@ -24,9 +24,10 @@ function dzOpenEndAt(S, p) {
   return null;
 }
 /* Lays a finished sub-path down: back into the path it carried on from, or as a new path (mirrored by symmetry). */
-function dzLayPath(S, sub, from) {
+function dzLayPath(S, sub, from, pcl) {
   const o = from && S.doc.objs.find(x => x.id === from.id);
   if (o) { dzPush(S); o.subs[from.si] = sub; dzSetSubs(o, o.subs); S.sel = [o.id]; return dzChanged(S); }
+  if ((sub.z || pcl) && sub.p.length > 2 && dzDrawBool(S, sub)) return;
   const r = { id: dzId(), t: 'path', c: S.colour }; dzSetSubs(r, [sub]); S._addDrawn(r);
 }
 
@@ -110,7 +111,7 @@ function dzPclUp(S, d) {
 }
 /* A pencil stroke laid down: carrying on the path it started on (its end snapped onto that end), or a new path. */
 function dzPclLay(S, d, sub) {
-  if (!d.from) return dzLayPath(S, sub);
+  if (!d.from) return dzLayPath(S, sub, null, true);
   const o = S.doc.objs.find(x => x.id === d.from.id), s = o.subs[d.from.si], base = d.from.start ? dzRevNodes(s.p) : s.p.map(q => [...q]), end = base.at(-1);
   end[4] = sub.p[0][4] - sub.p[0][0] + end[0]; end[5] = sub.p[0][5] - sub.p[0][1] + end[1];
   dzLayPath(S, { z: false, p: [...base, ...sub.p.slice(1)] }, d.from);
@@ -123,12 +124,42 @@ function dzPencilDraw(S, d) {
     + (!d.line && d.cur && DZ_STEADY[dzPenOpt().steady] ? `<line x1="${d.lp.x}" y1="${d.lp.y}" x2="${d.cur.x}" y2="${d.cur.y}" stroke="${col}" stroke-dasharray="2 2" vector-effect="non-scaling-stroke" opacity=".6"/><circle cx="${d.cur.x}" cy="${d.cur.y}" r="${2 * dzPx(S)}" fill="${col}" opacity=".6"/>` : '');
 }
 
+/* Add and Subtract, as in FORMAthing: what a NEW shape does to the ones already there, shared by the pen (a shape
+   once it is closed) and the pencil (every stroke, closed across its ends, since an open arc has no inside).
+   Add welds it into whatever it overlaps most and anything else of that colour it touches; touching nothing it is
+   just a shape. Subtract cuts it out of every shape of that colour it overlaps and leaves nothing behind itself;
+   over nothing it does nothing. Locked shapes are left alone. Returns true when it took the shape. */
+function dzDrawBool(S, sub) {
+  const mode = dzPenOpt().mode || 'own'; if (mode === 'own') return false;
+  if (typeof ClipperLib === 'undefined') { toast('The shape tools didn\'t load, so that was drawn on its own.'); return false; }
+  const C = ClipperLib, NZ = C.PolyFillType.pftNonZero, EO = C.PolyFillType.pftEvenOdd, T = C.ClipType;
+  const run = (type, a, b, fa = EO, fb = EO) => { const c = new C.Clipper(), r = new C.Paths(); c.AddPaths(a, C.PolyType.ptSubject, true); if (b.length) c.AddPaths(b, C.PolyType.ptClip, true); c.Execute(type, r, fa, fb); return r; };
+  const area = (p) => Math.abs(p.reduce((s, x) => s + C.Clipper.Area(x), 0));
+  const mine = run(T.ctUnion, dzToC(dzFlatten([{ ...sub, z: true }])), [], NZ, NZ); if (!area(mine)) return false;
+  const hits = [];
+  for (const o of S.doc.objs) { if (o.lock) continue; let pc; try { pc = dzClosed(o); } catch { continue; } if (!pc.length) continue;
+    const qc = dzToC(pc), a = area(run(T.ctIntersection, qc, mine, EO, NZ)); if (a > DZ_CS * DZ_CS * 0.01) hits.push({ o, a, qc }); }
+  if (!hits.length) { if (mode === 'cut') { toast('Nothing under that to take away.'); return true; } return false; }
+  hits.sort((a, b) => b.a - a.a); const col = hits[0].o.c, use = hits.filter(h => h.o.c === col);
+  const keep = (o, paths) => { const subs = dzFromC(C.Clipper.CleanPolygons(paths, 0.01 * DZ_CS)); if (!subs.length) return null;
+    const r = { id: o.id, t: 'path', c: o.c }; if (o.g) r.g = o.g; if (o.name) r.name = o.name; dzSetSubs(r, subs); return r; };
+  dzPush(S);
+  if (mode === 'add') { let acc = mine; for (const h of use) acc = run(T.ctUnion, acc, h.qc, NZ, EO);
+    const at = S.doc.objs.indexOf(use[0].o), r = keep(use[0].o, acc); S.doc.objs = S.doc.objs.filter(o => !use.some(h => h.o === o));
+    if (r) { S.doc.objs.splice(Math.min(at, S.doc.objs.length), 0, r); S.sel = [r.id]; } else S.sel = [];
+  } else { const out = [];
+    S.doc.objs = S.doc.objs.flatMap(o => { const h = use.find(x => x.o === o); if (!h) return [o]; const r = keep(o, run(T.ctDifference, h.qc, mine, EO, NZ)); if (r) out.push(r.id); return r ? [r] : []; });
+    S.sel = out; }
+  dzChanged(S); return true;
+}
+const dzDrawModeBar = () => { const m = dzPenOpt().mode || 'own';
+  return `<span class="dz-seg dz-dmode">${[['own', 'Own', 'Each shape stays its own outline'], ['add', 'Add', 'A closed shape welds into whatever it overlaps, so an outline can be drawn in several goes'], ['cut', 'Subtract', 'A closed shape is cut out of whatever is under it, then disappears']].map(([v, l, t]) => `<button class="dz-tb ${m === v ? 'on' : ''}" data-a="dmode-${v}" data-tip="${t}">${l}</button>`).join('')}</span>`; };
 /* The context bar for the pen and pencil. */
 function dzPenBar(S) {
-  if (S.tool === 'pen') return `<span class="dz-lbl">Pen</span>${S.pen ? `<button class="dz-tb" data-a="pen-done" data-tip="Finish the path open (Enter)">Finish</button><button class="dz-tb" data-a="pen-close" data-tip="Close the path">Close</button><button class="dz-tb" data-a="pen-back" data-tip="Take the last node back (Backspace)">Undo node</button>` : ''}
+  if (S.tool === 'pen') return `<span class="dz-lbl">Pen</span>${dzDrawModeBar()}${S.pen ? `<button class="dz-tb" data-a="pen-done" data-tip="Finish the path open (Enter)">Finish</button><button class="dz-tb" data-a="pen-close" data-tip="Close the path">Close</button><button class="dz-tb" data-a="pen-back" data-tip="Take the last node back (Backspace)">Undo node</button>` : ''}
     <span class="dz-hint">Click: corner. Drag: curve. Shift: 45°. Alt while dragging: sharp turn. Space while dragging: move the node. Click the last node: straight on.</span>`;
   if (S.tool === 'pencil') { const O = dzPenOpt();
-    return `<span class="dz-lbl">Pencil</span><label class="dz-num" data-tip="Steady: the line trails the pointer, so wobbles don't show"><span>Steady</span><select class="dz-in" id="pcl-steady">${['Off', 'Low', 'Medium', 'High'].map((l, i) => `<option value="${i}" ${i === O.steady ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    return `<span class="dz-lbl">Pencil</span>${dzDrawModeBar()}<label class="dz-num" data-tip="Steady: the line trails the pointer, so wobbles don't show"><span>Steady</span><select class="dz-in" id="pcl-steady">${['Off', 'Low', 'Medium', 'High'].map((l, i) => `<option value="${i}" ${i === O.steady ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="dz-num" data-tip="Smoothing: higher is fewer nodes and smoother curves"><span>Smooth</span><input type="range" id="pcl-smooth" min="1" max="10" value="${O.smooth}"></label>
       <label class="dz-chk" data-tip="A stroke that comes back to its start closes"><input type="checkbox" id="pcl-close" ${O.close ? 'checked' : ''}><span>Close loops</span></label>
       <span class="dz-hint">Shift: straight line. Hold still: snap to a shape (Alt: don't). Start on a path's end to carry it on.</span>`; }

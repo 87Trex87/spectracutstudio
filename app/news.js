@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 26, when: '2026-12-08', added: [
+    'Pen and pencil: Own, Add and Subtract in the bar. Add welds a closed shape or pencil stroke into whatever it overlaps (same colour), so an outline can be drawn in several goes. Subtract cuts it out of what is under it, then it disappears. Own keeps each shape separate, as before.'],
+    test: 'Pick the pencil, choose Add, draw two overlapping loops: they become one outline. Choose Subtract and draw a loop inside it: a hole is cut.' },
   { build: 25, when: '2026-12-08', added: [
     'Cupboard and cabinet maker: a Front view beside Parts. Click a section to change it, drag the lines between sections, the right or bottom edge, or a shelf to resize. Shift moves 10 mm at a time.',
     'Cabinet: the long column list is now one Column and one Section editor for whatever you pick in the front view, with Split, Merge, Auto and add left or right.',
