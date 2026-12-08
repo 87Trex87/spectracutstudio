@@ -484,6 +484,11 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asmlink { fill: none; stroke: #1fb5a8; stroke-width: 2.5; pointer-events: none; } .dz-asmlink.on { stroke: var(--accent); stroke-width: 4; }
 .dz-asmlhit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; } .dz-asmldot { fill: #1fb5a8; pointer-events: none; }
 .dz-asmrub { stroke-dasharray: 6 4; }
+.dz-asmiso { position: absolute; left: 8px; top: 8px; z-index: 3; display: flex; gap: 6px; align-items: stretch; padding: 6px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.dz-asmiso[hidden] { display: none; } .dz-asmisol { width: 200px; display: flex; flex-direction: column; }
+.dz-af.dz-asmy { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; width: 52px; }
+.dz-af.dz-asmy input[type=range] { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 120px; flex: 1; touch-action: none; }
+.dz-af.dz-asmy input.in { width: 52px; height: 22px; padding: 0 3px; font-size: 11px; text-align: center; }
 .dz-isobox { display: flex; justify-content: center; padding: 4px 0; } .dz-iso { width: 100%; max-width: 230px; height: auto; max-height: 190px; stroke: none; fill: none; } .dz-iso text { stroke: none; }
 .dz-isof { cursor: pointer; } .dz-isof path { fill: var(--bg3); fill-opacity: .9; stroke: var(--ink3); stroke-width: .012; stroke-linejoin: round; }
 .dz-isof.full path { fill-opacity: .55; } .dz-isof:hover path { fill: var(--accent); fill-opacity: .35; } .dz-isof.on path { fill: var(--accent); fill-opacity: .85; stroke: var(--ink); stroke-width: .02; }

@@ -1,6 +1,8 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 40, when: '2026-12-08', added: [
+    'Assemble: the little box for placing a part now sits at the top left of the 3D view, with a Y slider and number box beside it. Y lifts the picked part up or down on its own, so a top or bottom can sit level with the slots it fits into.' ], test: 'Send a poly box, open Assemble, pick the Bottom and drag Y or type a value: only the Bottom moves in 3D, and Undo puts it back.' },
   { build: 39, when: '2026-12-08', added: [
     'Full screen button now also sits in the design editor and Assemble top bars, so it is always in reach.',
     'Assemble: picking a link fades the other links and tags both ends with which edge they join, so it stands out from the tangle.',
