@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 73, when: '2026-12-09', added: [
+    'Assemble: doors now hang on blue hinge belts from the edge they turn on. Pick a door to set how far it swings, which way it opens, and how far it sits out, up or in from its hinge.',
+  ], test: 'Make a cabinet with doors, send it to a design, open Assemble and press Open. Pick a door, try Other way and change Swing.' },
   { build: 72, when: '2026-12-09', added: [
     'Assemble: shelves, dividers and partitions now join up with purple belts of their own. Each stands in a slot line drawn on the face it rests on, so moving or turning that slot moves the part along the face.',
     'Assemble: a new tool strip button shows or hides the purple belts, and the card of a shelf or divider says what it stands on, with a button to open that slot.',
