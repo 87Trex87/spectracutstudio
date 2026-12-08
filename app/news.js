@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 50, when: '2026-12-08', added: [
+    'Cabinet maker: knobs (cap, neck and peg) and bar handles sent to a design now arrive in Assemble as Handles on their own door or drawer front, joined by a gold handle string, and they open with it.',
+    'Cabinet maker: fixed the cabinet itself sliding out with a drawer when you pressed Open in Assemble. Parts are now only joined up automatically to parts that move with them.' ], test: 'Send a Cabinet with doors, drawers and Knob handles, open Assemble: each knob piece is a Handle with a gold string to its door or drawer front, and Open moves only the drawers, doors and knobs.' },
   { build: 49, when: '2026-12-08', added: [
     'Box maker: a box sent to a design now uses Sits on in Assemble. A Lift-off lid sits on the Bottom, resting on the walls (or the Top support), and a tray sits right on the Bottom, so moving or nudging them keeps them lined up. They land exactly where the Box maker puts them. A hinged lid still hinges, and a slide lid stays in its grooves.',
     'Assemble: Sits on keeps the way a part faces, so a tray floor stays inside up and a lid inside down.' ], test: 'Send a Box with a Lift-off lid and a tray: the Lid and Tray Bottom show Sits on Bottom with grey strings, and the 3D box looks the same as in the Box maker.' },

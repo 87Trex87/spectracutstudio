@@ -202,19 +202,26 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
     const type = p.door ? 'door' : /^(Lid|Top)$/.test(p.name) && p.role === 'lid' ? 'lid' : /(^| )(Bottom|Base|Floor)$/.test(p.name) ? 'floor' : /Shelf|Divider/.test(p.name) ? 'divider' : 'wall';
     const v = (x) => [r2(x.x), r2(x.y), r2(x.z)], anim = p.role ? (p.turn ? { role: p.role, turn: { o: v(p.turn.o), ax: v(p.turn.ax), a: p.turn.a } } : p.move ? { role: p.role, move: v(p.move) } : null) : null;
     const E3 = g.edges.map(E => { const a = V3(E.a.x, E.a.y, 0).applyMatrix4(m), b = V3(E.b.x, E.b.y, 0).applyMatrix4(m); return { a, b, dir: b.clone().sub(a).normalize(), L: a.distanceTo(b) }; });
-    L.push({ id: o.id, name: o.name, g, m, ec, type, anim, E3, lidg: p.role === 'lid' }); }
+    /* parts that move together: each drawer or door with its own pieces (named after it), or the still ones */
+    const mg = p.role ? (o.name.match(/^(Drawer|Door) [\d.]+/)?.[0] || p.role) : '';
+    L.push({ id: o.id, name: o.name, g, m, ec, type, anim, E3, lidg: p.role === 'lid', mg }); }
   /* the other pieces that come off with a lift-off or sliding lid ride on it as Lid attachments */
   const mainLid = L.find(P => P.type === 'lid'); if (mainLid) for (const P of L) if (P.lidg && P !== mainLid && P.type !== 'door') { P.type = 'lidpart'; P.to = mainLid.id; }
   /* edges that lie along each other, nearest first; an edge joins one other */
   const cand = [];
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const P = L[i], Q = L[j];
-    if (Math.abs(P.ec.dot(Q.ec)) > 0.9 || P.type === 'door' || Q.type === 'door' || (mainLid && P.lidg !== Q.lidg)) continue;
+    if (Math.abs(P.ec.dot(Q.ec)) > 0.9 || P.type === 'door' || Q.type === 'door' || (mainLid && P.lidg !== Q.lidg) || P.mg !== Q.mg) continue;
     P.E3.forEach((a, x) => Q.E3.forEach((b, y) => { if (Math.abs(a.dir.dot(b.dir)) < 0.995) return;
       const mid = b.a.clone().add(b.b).multiplyScalar(0.5).sub(a.a), dist = mid.clone().addScaledVector(a.dir, -mid.dot(a.dir)).length(); if (dist > T * 1.6) return;
       const t1 = b.a.clone().sub(a.a).dot(a.dir), t2 = b.b.clone().sub(a.a).dot(a.dir), ov = Math.min(Math.max(t1, t2), a.L) - Math.max(Math.min(t1, t2), 0);
       if (ov < 0.5 * Math.min(a.L, b.L)) return; cand.push({ i, x, j, y, dist }); })); }
   cand.sort((a, b) => a.dist - b.dist); const used = new Set(), links = [];
   for (const c of cand) { const ka = c.i + ':' + c.x, kb = c.j + ':' + c.y; if (used.has(ka) || used.has(kb)) continue; used.add(ka); used.add(kb); links.push({ a: [L[c.i].id, c.x], b: [L[c.j].id, c.y], ang: 90 }); }
+  /* the cabinet maker's knobs and bars (each piece named after its door or drawer): Handles on that door, or on the
+     drawer's Front */
+  for (const P of L) { const h = P.name.match(/^((?:Drawer|Door) [\d.]+) (?:knob|bar|handle)\b/); if (!h) continue;
+    const host = L.find(Q => Q.name === h[1] && Q.type === 'door') || L.find(Q => Q.name === h[1] + ' Front'); if (!host) continue;
+    P.type = 'handle'; P.on = host.type === 'door' ? 'door' : host.type; P.to = host.id; }
   /* the Box maker's key handle: a Handle on the Lid, standing in the Lid's key slots. The slots are read off the
      lid's small holes; the key's prong ends go in the first, and the fit below lands it where the app puts it */
   { const key = L.find(P => P.name === 'Key handle'), lidP = L.find(P => P.type === 'lid');
