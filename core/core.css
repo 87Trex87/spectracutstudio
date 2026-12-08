@@ -496,6 +496,13 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asmslots { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; } .dz-asmslots .dz-tb { height: 24px; padding: 0 8px; font-size: 10.5px; } .dz-asmslots .dz-tb.on { border-color: var(--accent); color: var(--ink); } .dz-asmslots .dz-sp { flex: 1; }
 .dz-asmslot { stroke-linecap: butt; stroke-dasharray: none; }
 .dz-asmsitA { fill: none; stroke: #9aa0a6; stroke-width: 6; pointer-events: none; } .dz-asmsitB { fill: none; stroke: var(--bg); stroke-width: 2; pointer-events: none; } .dz-asmsittip { fill: #9aa0a6; pointer-events: none; }
+.dz-belt-base { fill: none; stroke: #0b1413; stroke-width: 8; stroke-linejoin: round; pointer-events: none; }
+.dz-belt-top { fill: none; stroke: #1fb5a8; stroke-width: 5; stroke-linejoin: round; pointer-events: none; } .dz-belt-top.on { stroke: var(--accent); }
+.dz-belt-run { fill: none; stroke: rgba(6, 18, 17, .5); stroke-width: 5; stroke-dasharray: 2 6; stroke-linejoin: round; pointer-events: none; animation: dzbelt 1.4s linear infinite; }
+.dz-beltg .dz-belt-top { stroke: #d4b44a; } .dz-beltg.still .dz-belt-run { animation: none; } .dz-beltg.still { opacity: .55; }
+.dz-bridge { fill: #0b1413; stroke: #56706c; stroke-width: 1.2; pointer-events: none; }
+[data-link].dim .dz-belt-base, [data-link].dim .dz-belt-top, [data-link].dim .dz-belt-run, [data-link].dim .dz-bridge { opacity: .2; }
+@keyframes dzbelt { to { stroke-dashoffset: -16; } } @media (prefers-reduced-motion: reduce) { .dz-belt-run { animation: none; } }
 .dz-asmlidto { width: 100%; height: 26px; font-size: 11.5px; }
 .dz-asmiso[hidden] { display: none; } .dz-asmisol { width: 200px; display: flex; flex-direction: column; }
 .dz-af.dz-asmy { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; width: 52px; }

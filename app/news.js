@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 51, when: '2026-12-08', added: [
+    'Assemble: the map connections are now belts. Each runs round the cards in straight runs and square turns, never across a card, and goes over a little bridge where it has to cross another.',
+    'Assemble: edge joins are teal belts with a moving surface, handles are gold belts, Lid attachments a dotted teal string and Sits on a grey double string, all routed the same way. While a card is dragged they draw straight, and route again when it is let go.',
+    'Assemble: new sends and Sort leave wider gaps between the cards, so the belts have room.' ], test: 'Open Assemble on a sent box or cabinet: no connection should cross a card, crossings show a bridge, and dragging a card stays smooth.' },
   { build: 50, when: '2026-12-08', added: [
     'Cabinet maker: knobs (cap, neck and peg) and bar handles sent to a design now arrive in Assemble as Handles on their own door or drawer front, joined by a gold handle string, and they open with it.',
     'Cabinet maker: fixed the cabinet itself sliding out with a drawer when you pressed Open in Assemble. Parts are now only joined up automatically to parts that move with them.' ], test: 'Send a Cabinet with doors, drawers and Knob handles, open Assemble: each knob piece is a Handle with a gold string to its door or drawer front, and Open moves only the drawers, doors and knobs.' },
