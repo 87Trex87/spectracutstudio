@@ -596,3 +596,6 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asmright > .dz-asmiso .dz-af.dz-asmy { display:grid; grid-template-columns:auto minmax(0,1fr) 24px; gap:3px 4px; align-items:center; }
 .dz-asmright > .dz-asmiso .dz-af.dz-asmy > span:first-child { font-size:10px; } .dz-asmright > .dz-asmiso .dz-af.dz-asmy input[type=range] { grid-column:2 / 4; height:18px; }
 .dz-asmright > .dz-asmiso .dz-af.dz-asmy input.in { grid-column:1 / 3; width:100%; height:22px !important; min-height:0; padding:0 4px; } .dz-asmright > .dz-asmiso .dz-af.dz-asmy > span.muted { display:none; }
+.dz-beltm .dz-belt-top { stroke: #9a74d0; } .dz-beltm .dz-belt-top.on { stroke: var(--accent); }
+.dz-asm[data-mounts="0"] .dz-beltm { display: none; }
+.dz-apmount { display:flex; align-items:center; gap:6px; font-size:12px; } .dz-apmount span { flex:1; min-width:0; }

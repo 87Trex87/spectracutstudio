@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 72, when: '2026-12-09', added: [
+    'Assemble: shelves, dividers and partitions now join up with purple belts of their own. Each stands in a slot line drawn on the face it rests on, so moving or turning that slot moves the part along the face.',
+    'Assemble: a new tool strip button shows or hides the purple belts, and the card of a shelf or divider says what it stands on, with a button to open that slot.',
+    'Assemble: a cabinet is now built out from its own Bottom, not from a drawer.'
+  ], test: 'Send a Cabinet from the Cabinet maker, pick a shelf in Assemble, open its slot and move it up or down.' },
   { build: 71, when: '2026-12-08', added: [
     'Assemble: rebuilt so every part stands only where its belts fold it from the Floor, the same way you would join it by hand. A part is never shown mirrored, and Turn it over on a card is what puts its other side inside.',
     'Assemble: Box maker and Cabinet maker designs now arrive joined up exactly as if you had joined them by hand, so unhooking and rejoining a belt leaves every part where it was.',
