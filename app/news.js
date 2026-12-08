@@ -2,14 +2,8 @@
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
   { build: 70, when: '2026-12-08', added: [
-    'Assemble: unhooking one belt from a Box maker box no longer shifts a side that is still held on by its other belts. Each belt now places its parts the same whichever end the build starts from, so removing and rejoining a belt leaves everything where it was.'
-  ], test: 'In a Poly box, remove the belt between the Bottom and one side, check the side stays put, then drag it back on.' },
-  { build: 69, when: '2026-12-08', added: [
-    'Assemble: a part from the Box maker that was fully unhooked, so it stood apart, now goes back to its own place when you join it again, instead of landing in the middle of the edge.'
-  ], test: 'In a Poly box, remove every belt from one side, then drag it back onto the Bottom and check it returns to its spot.' },
-  { build: 68, when: '2026-12-08', added: [
-    'Assemble: joining two parts that already stand together, such as a side you unhooked from the Bottom and hooked back on, now keeps everything where it was. The new belt takes its fold from where the part really stands, instead of starting square and flat, which could tip a side and lift the lid.'
-  ], test: 'In a Poly box, remove the belt between the Bottom and one side, drag it back on, and check nothing moves in 3D.' },
+    'Assemble: unhooking a belt from a Box maker box and joining it again now leaves every part where it was. A side held on by its other belts stays put, and a part you fully unhooked goes back to its own place.'
+  ], test: 'In a Poly box, remove the belt between the Bottom and one side, check it stays put, then drag it back on.' },
   { build: 67, when: '2026-12-08', added: [
     'Assemble: the arrows on a belt now point the way the parts really fold, from the part that stays put to the part that folds onto it, whichever way you dragged it. Handle belts point from the part to its handle.',
     'Assemble: Sort no longer stops when a part is joined by one of its slots.'
