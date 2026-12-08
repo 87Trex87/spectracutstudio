@@ -546,3 +546,9 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-apppanel .dz-apstp { grid-template-columns:44px 20px minmax(0,1fr) 20px 20px; gap:2px; } .dz-apppanel .dz-apstp .dz-ib { width:20px; height:22px; }
 .dz-apppanel .dz-apv em { display:none; } .dz-apppanel .dz-apv input { height:22px; }
 .dz-appstrip #dz-cabview { display:none !important; } .dz-af.dz-afauto .dz-tb svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+/* board panel: steppers, move pad, icon actions */
+#dz-panel .dz-apstp { grid-template-columns:48px 22px minmax(0,1fr) 22px 22px; gap:2px; } #dz-panel .dz-apstp .dz-ib, #dz-panel .dz-appadg .dz-ib { width:22px; height:22px; }
+#dz-panel .dz-ib svg { fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; } #dz-panel .dz-apstp svg, #dz-panel .dz-appadg svg { width:14px; height:14px; stroke-width:1.9; }
+#dz-panel .dz-apv input { height:24px; } .dz-bdpad { grid-template-columns:repeat(3, 22px); grid-template-rows:repeat(3, 22px); }
+.dz-icacts .dz-ib { width:32px; height:30px; } .dz-icacts .dz-ib svg { width:18px; height:18px; stroke-width:1.7; }
+#dz-panel summary .dz-apinfo, .dz-lh .dz-apinfo { margin-left:6px; vertical-align:middle; }

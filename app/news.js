@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 57, when: '2026-12-08', added: [
+    'Board panel: a picked shape moves with an arrow pad (Shift for 10 mm) and the middle centres it on the sheet. Width, height, rotate, corners, sides, points and text size step with arrows, with a reset where there is a default.',
+    'Board panel: Kerf test, Waffle grid, Grid and snapping, Unlock, Simplify and Edit nodes are icons, and the notes sit behind the little i and the tooltips.',
+  ], test: 'Draw a rectangle, nudge it with the pad, centre it, turn it 15 degrees and reset it.' },
   { build: 56, when: '2026-12-08', added: [
     'Cabinet maker: the strip on the left now holds the Front, Parts and 3D views and the zoom buttons.',
     'Cabinet maker: sizes and shelves step with arrows either side of their box (Shift for ten times), with a button back to the default. Auto and Default are icons, and the help sits behind the little i and the tooltips.',

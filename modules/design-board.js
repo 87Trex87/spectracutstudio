@@ -274,6 +274,12 @@ function dzWire(S) {
       pop.style.left = Math.max(8, Math.min(side ? r.left : r.right + 6, innerWidth - pop.offsetWidth - 8)) + 'px'; pop.style.top = Math.max(8, Math.min(side ? r.bottom + 4 : r.top, innerHeight - pop.offsetHeight - 8)) + 'px'; return; }
     if (d.matches?.('.dz-menu') && d.open) { const r = d.querySelector('summary').getBoundingClientRect(), pop = d.querySelector('.dz-pop');
       pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + 'px'; pop.style.top = Math.min(r.bottom + 4, innerHeight - pop.offsetHeight - 8) + 'px'; } }, true);
+  /* panel steppers: set the box and let it act as if typed in; the pad's middle centres the one picked on the sheet */
+  el.addEventListener('click', (e) => { const sv = e.target.closest('#dz-panel [data-bdv], #dz-panel [data-bddef], #dz-panel [data-bdc]'); if (!sv) return; e.stopPropagation();
+    const set = (attr, k, v) => { const i = $(`#dz-panel input[${attr}="${k}"]`, el); if (!i) return; i.value = r2(v); i.dispatchEvent(new Event('change', { bubbles: true })); };
+    if (sv.dataset.bdc) { const o = dzOne(S); if (!o) return; const b = dzBounds(o); set('data-p', 'x', (o.x ?? b.x) + (S.rec.sheet_w - b.w) / 2 - b.x); set('data-p', 'y', (o.y ?? b.y) + (S.rec.sheet_h - b.h) / 2 - b.y); return; }
+    const attr = sv.dataset.bda, k = sv.dataset.bdv || sv.dataset.bddef, i = $(`#dz-panel input[${attr}="${k}"]`, el); if (!i) return;
+    set(attr, k, sv.dataset.bdv ? (matNum(i.value) || 0) + +sv.dataset.d * (e.shiftKey ? 10 : 1) : +sv.dataset.v); }, true);
   el.addEventListener('click', (e) => { if (dzShapeClick(S, e)) return; const t = e.target.closest('[data-tool]'); if (t) return setTool(t.dataset.tool);
     const md = e.target.closest('[data-mod]'); if (md) { S.mods[md.dataset.mod] = !S.mods[md.dataset.mod]; md.classList.toggle('on', S.mods[md.dataset.mod]); return; }
     if (!e.target.closest('.dz-menu')) $$('.dz-menu[open]', el).forEach(m => m.open = false);

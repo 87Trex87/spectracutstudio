@@ -99,34 +99,42 @@ function dzCtx(S) {
     + dzB('lock', 'lock', 'Lock: unlock from the sheet panel') + dzB('del', 'del', 'Delete (Del)', 'danger');
 }
 
-/* The panel: the sheet when nothing is picked, else what was picked, in folding sections. */
+/* The panel: the sheet when nothing is picked, else what was picked, in folding sections. Numbers step with arrows
+   (Shift ten times), positions move with an arrow pad, and help sits behind tooltips. */
+const DZ_PIC = { kerf: '<path d="M3 6h18M5 6v12M9 6v9M13 6v12M17 6v9M21 6v12"/>', waffle: '<path d="M3 8h18M3 16h18M8 3v18M16 3v18"/>', unlock: '<rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
+  simp: '<path d="M4 18C8 6 16 18 20 6" stroke-dasharray="2 3"/><path d="M4 18L20 6"/>', centre: '<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>' };
 function dzSide(S) {
-  const p = $('#dz-panel', S.el); if (!p) return; const L = dzObjs(S), o = dzOne(S);
-  const n = (k, v, l, u = 'mm', attr = 'data-p') => `<label><span>${l}</span><div class="unit-in"><input class="in" inputmode="decimal" ${attr}="${k}" value="${r2(v ?? 0)}"><span>${u}</span></div></label>`;
-  const sec = (key, title, body, open = true) => `<details class="dz-sec" data-sec="${key}" ${(S.secs?.[key] ?? open) ? 'open' : ''}><summary>${title}</summary><div class="dz-sb">${body}</div></details>`;
+  const p = $('#dz-panel', S.el); if (!p) return; const L = dzObjs(S), o = dzOne(S), I = (k) => `<svg viewBox="0 0 24 24">${DZ_PIC[k] || DZ_ASM_SIC[k] || DZ_IC[k] || ''}</svg>`;
+  const stp = (k, v, l, u = 'mm', attr = 'data-p', st = 1, def = null, tip = l) => `<div class="dz-apstp" data-tip="${esc(tip + '. The arrows step ' + st + (u ? ' ' + u : '') + ', with Shift ten times that')}"><span>${l}</span>`
+    + `<button type="button" class="dz-ib" data-bdv="${k}" data-bda="${attr}" data-d="${-st}" aria-label="Less">${I('al')}</button><span class="dz-apv"><input class="in" inputmode="decimal" ${attr}="${k}" value="${r2(v ?? 0)}" aria-label="${esc(l)}">${u ? `<em>${u}</em>` : ''}</span>`
+    + `<button type="button" class="dz-ib" data-bdv="${k}" data-bda="${attr}" data-d="${st}" aria-label="More">${I('ar')}</button>`
+    + (def == null ? '<i></i>' : `<button type="button" class="dz-ib dz-apdef ${r2(+v) === +def ? 'off' : ''}" data-bddef="${k}" data-bda="${attr}" data-v="${def}" data-tip="Back to ${def}${u ? ' ' + u : ''}" aria-label="Default">${I('reset')}</button>`) + `</div>`;
+  const ib = (a, ic, tip) => `<button type="button" class="dz-ib" data-a="${a}" data-tip="${esc(tip)}" aria-label="${esc(tip)}">${I(ic)}</button>`;
+  const sec = (key, title, body, open = true, tip = '') => `<details class="dz-sec" data-sec="${key}" ${(S.secs?.[key] ?? open) ? 'open' : ''}><summary>${title}${tip ? `<span class="dz-apinfo" data-tip="${esc(tip)}">${I('info')}</span>` : ''}</summary><div class="dz-sb">${body}</div></details>`;
   const head = (t, sub = '') => `<div class="dz-lh"><b>${esc(t)}</b>${sub}<span class="dz-sp"></span>${dzB('fold', 'fold', 'Fold the panel away')}</div>`;
   if (!L.length) {
-    p.innerHTML = head('Sheet') + sec('sheet', 'Size and machine', `<div class="dz-pg">${n('sheet_w', S.rec.sheet_w, 'Width', 'mm', 'data-s')}${n('sheet_h', S.rec.sheet_h, 'Height', 'mm', 'data-s')}
-        ${Modules.on('machines') ? `<label class="wide"><span>Machine</span><select class="in" data-s="machine_id" id="dz-mach"><option value="">None</option></select></label>` : ''}</div>`)
-      + sec('make', 'Make', `<div class="dz-acts"><button class="btn small" data-a="kerftest" data-tip="A comb of slots to find your kerf">Kerf test</button><button class="btn small" data-a="waffle" data-tip="Slotted strips for a lattice">Waffle grid</button>
-        <button class="btn small" data-a="board" data-tip="Grid, snapping and symmetry">Grid and snapping…</button>${S.doc.objs.some(x => x.lock) ? '<button class="btn small" data-a="unlock">Unlock all</button>' : ''}</div>`)
-
-      + `<p class="dz-note">${S.doc.objs.length} object${S.doc.objs.length === 1 ? '' : 's'}. Drag on empty space with a mouse to select several: left to right takes what is wholly inside, right to left anything the box touches. Shift adds to the selection. Two fingers pan and pinch.</p>`;
+    p.innerHTML = head('Sheet', `<span class="dz-apinfo" data-tip="${esc(`${S.doc.objs.length} object${S.doc.objs.length === 1 ? '' : 's'}. Drag on empty space with a mouse to select several: left to right takes what is wholly inside, right to left anything the box touches. Shift adds to the selection. Two fingers pan and pinch`)}">${I('info')}</span>`)
+      + sec('sheet', 'Size and machine', stp('sheet_w', S.rec.sheet_w, 'Width', 'mm', 'data-s', 10, null, 'The sheet width') + stp('sheet_h', S.rec.sheet_h, 'Height', 'mm', 'data-s', 10, null, 'The sheet height')
+        + (Modules.on('machines') ? `<div class="dz-pg"><label class="wide"><span>Machine</span><select class="in" data-s="machine_id" id="dz-mach"><option value="">None</option></select></label></div>` : ''))
+      + sec('make', 'Make', `<div class="dz-acts dz-icacts">${ib('kerftest', 'kerf', 'Kerf test: a comb of slots to find your kerf')}${ib('waffle', 'waffle', 'Waffle grid: slotted strips for a lattice')}${ib('board', 'grid', 'Grid, snapping and symmetry')}${S.doc.objs.some(x => x.lock) ? ib('unlock', 'unlock', 'Unlock everything') : ''}</div>`);
     if ($('#dz-mach', p)) DB.all('SELECT id, name, bed_w, bed_h FROM machines WHERE ghost = 0 ORDER BY is_default DESC, name').then(ms => { const s = $('#dz-mach', p); if (!s) return;
       s.innerHTML += ms.map(m => `<option value="${m.id}" ${m.id === S.rec.machine_id ? 'selected' : ''}>${esc(m.name)} (${r2(m.bed_w || 0)} × ${r2(m.bed_h || 0)})</option>`).join(''); });
     return; }
   const layer = (c) => `<div class="dz-layer"><span class="dz-sw" style="background:${esc(c)}"></span><span>${esc(mchName(c))}</span><small>${dzIsFill(S, c) ? 'engraves' : 'cuts'}</small></div>`;
   if (!o) { const b = dzBoxOf(L), cols = [...new Set(L.map(x => String(x.c).toUpperCase()))];
-    p.innerHTML = head(`${L.length} selected`, `<small class="muted">${r2(b.w)} × ${r2(b.h)} mm</small>`) + sec('layers', 'Colours', cols.map(layer).join('') + '<p class="dz-note">Pick a colour along the bottom to move them all to it.</p>'); return; }
+    p.innerHTML = head(`${L.length} selected`, `<small class="muted">${r2(b.w)} × ${r2(b.h)} mm</small>`) + sec('layers', 'Colours', cols.map(layer).join(''), true, 'Pick a colour along the bottom to move them all to it'); return; }
   const kind = { rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', poly: o.star ? 'Star' : 'Polygon', text: 'Text', image: 'Picture', svg: o.name || 'Imported SVG', path: o.name || 'Path' }[o.t];
   const nodes = o.t === 'path' ? o.subs.reduce((k, s) => k + s.p.length, 0) : 0;
+  const ar = (k, d, ic, t) => `<button type="button" class="dz-ib" data-bdv="${k}" data-bda="data-p" data-d="${d}" data-tip="${esc(t)}" aria-label="${esc(t)}">${I(ic)}</button>`;
+  const pad = `<div class="dz-appad" data-tip="Move it: each arrow moves 1 mm, with Shift 10 mm. The middle centres it on the sheet"><div class="dz-appadg dz-bdpad"><i></i>${ar('y', -1, 'au', 'Up')}<i></i>${ar('x', -1, 'al', 'Left')}<button type="button" class="dz-ib" data-bdc="1" data-tip="Centre it on the sheet" aria-label="Centre">${I('centre')}</button>${ar('x', 1, 'ar', 'Right')}<i></i>${ar('y', 1, 'ad', 'Down')}<i></i></div>`
+    + `<div class="dz-appadv"><label><span>X</span><input class="in" inputmode="decimal" data-p="x" value="${r2(o.x ?? 0)}" aria-label="X"></label><label><span>Y</span><input class="in" inputmode="decimal" data-p="y" value="${r2(o.y ?? 0)}" aria-label="Y"></label></div></div>`;
   p.innerHTML = head(kind, o.g ? '<small class="muted">in a group</small>' : nodes ? `<small class="muted">${nodes} node${nodes === 1 ? '' : 's'}</small>` : '')
-    + sec('pos', 'Position and size', `<div class="dz-pg">${n('x', o.x, 'X')}${n('y', o.y, 'Y')}${n('w', o.w, 'Width')}${n('h', o.h, 'Height')}${o.t === 'path' ? '' : n('rot', o.rot, 'Rotate', '°')}
-      <label class="dz-lock"><input type="checkbox" id="dz-lock" ${S.lock !== false ? 'checked' : ''}> Keep proportions</label></div>`)
-    + (['rect', 'poly', 'text'].includes(o.t) ? sec('shape', o.t === 'text' ? 'Text' : 'Shape', `<div class="dz-pg">${o.t === 'rect' ? n('rx', o.rx, 'Corners') : ''}${o.t === 'poly' ? n('n', o.n || (o.star ? 5 : 6), o.star ? 'Points' : 'Sides', '') : ''}${o.t === 'poly' && o.star ? n('inner', (o.inner || 0.45) * 100, 'Inner', '%') : ''}
-      ${o.t === 'text' ? `<label class="wide"><span>Text</span><input class="in" data-p="text" value="${esc(o.text)}"></label><label><span>Font</span><select class="in" data-p="font">${DZ_FONTS.map(f => `<option ${f === o.font ? 'selected' : ''}>${f}</option>`).join('')}</select></label>${n('size', o.size, 'Size')}` : ''}</div>`) : '')
-    + sec('layer', 'Laser colour', layer(o.c) + '<p class="dz-note">The colour is the LightBurn layer. Pick another along the bottom.</p>')
-    + (o.t === 'path' && nodes > 12 ? sec('simp', 'Nodes', `<div class="dz-acts"><button class="btn small" data-a="simpobj" data-tip="Fewer nodes, the same shape">Simplify</button><button class="btn small" data-a="nodeedit">Edit nodes</button></div>`) : '');
+    + sec('pos', 'Position and size', pad + stp('w', o.w, 'Width', 'mm', 'data-p', 1, null, 'Its width') + stp('h', o.h, 'Height', 'mm', 'data-p', 1, null, 'Its height') + (o.t === 'path' ? '' : stp('rot', o.rot, 'Rotate', '°', 'data-p', 15, 0, 'Turn it'))
+      + `<label class="dz-lock" data-tip="Width and height change together"><input type="checkbox" id="dz-lock" ${S.lock !== false ? 'checked' : ''}> Keep proportions</label>`)
+    + (['rect', 'poly', 'text'].includes(o.t) ? sec('shape', o.t === 'text' ? 'Text' : 'Shape', (o.t === 'rect' ? stp('rx', o.rx, 'Corners', 'mm', 'data-p', 1, 0, 'Round the corners') : '') + (o.t === 'poly' ? stp('n', o.n || (o.star ? 5 : 6), o.star ? 'Points' : 'Sides', '', 'data-p', 1, o.star ? 5 : 6, o.star ? 'How many points' : 'How many sides') : '') + (o.t === 'poly' && o.star ? stp('inner', (o.inner || 0.45) * 100, 'Inner', '%', 'data-p', 5, 45, 'How deep the points go') : '')
+      + (o.t === 'text' ? `<div class="dz-pg"><label class="wide"><span>Text</span><input class="in" data-p="text" value="${esc(o.text)}"></label><label class="wide"><span>Font</span><select class="in" data-p="font">${DZ_FONTS.map(f => `<option ${f === o.font ? 'selected' : ''}>${f}</option>`).join('')}</select></label></div>` + stp('size', o.size, 'Size', 'mm', 'data-p', 1, null, 'The letter height') : '')) : '')
+    + sec('layer', 'Laser colour', layer(o.c), true, 'The colour is the LightBurn layer. Pick another along the bottom')
+    + (o.t === 'path' && nodes > 12 ? sec('simp', 'Nodes', `<div class="dz-acts dz-icacts">${ib('simpobj', 'simp', 'Simplify: fewer nodes, the same shape')}${ib('nodeedit', 'node', 'Edit nodes (A)')}</div>`) : '');
 }
 
 /* Bottom left: position and size of the selection (a node's position in the node tool), and the zoom. */
