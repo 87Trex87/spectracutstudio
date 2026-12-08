@@ -352,7 +352,7 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
     let mv = null; if (cd.type === 'lid' || cd.type === 'door') { const op = cd.type === 'door' ? 'hinged' : cd.opens;
       const dc = A.cards[ch.id] || {}, sw = (+dc.swing || 100) * (dc.sdir === -1 ? -1 : 1);
       /* a door turns about a line half a sheet in from its hinge edge, in the middle of its thickness */
-      mv = op === 'hinged' ? { role: cd.type, turn: { o: cd.type === 'door' ? F.O.clone().addScaledVector(F.d, T / 2).addScaledVector(F.nc, T / 2) : F.O.clone(), ax, a: cd.type === 'door' ? -sw : -105 } } : op === 'lift' ? { role: 'lid', move: V3(0, Math.max(40, span * 0.5), 0) } : { role: 'lid', move: F.d.clone().multiplyScalar(span * 0.8) }; }
+      mv = op === 'hinged' ? { role: cd.type, turn: { o: cd.type === 'door' ? Array.isArray(dc.piv) ? V3(...dc.piv).applyMatrix4(F.m) : F.O.clone().addScaledVector(F.d, T / 2).addScaledVector(F.nc, T / 2) : F.O.clone(), ax, a: cd.type === 'door' ? -sw : -105 } } : op === 'lift' ? { role: 'lid', move: V3(0, Math.max(40, span * 0.5), 0) } : { role: 'lid', move: F.d.clone().multiplyScalar(span * 0.8) }; }
     mv ||= anim(cd); put(ch, F.m, F.nc, mv || {}); return mv || {}; };
   /* roots: floors first, then the parts with the most links; each group of linked parts set beside the last */
   const deg = (id) => links.filter(l => l.a[0] === id || l.b[0] === id).length, rank = (p) => dzAsmRank(A, A.cards?.[p.id] || dzAsmCard(A, p), deg(p.id));
@@ -437,7 +437,7 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
   const cand = [];
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const P = L[i], Q = L[j];
     if (Math.abs(P.ec.dot(Q.ec)) > 0.9 || P.type === 'door' || Q.type === 'door' || (mainLid && P.lidg !== Q.lidg) || P.mg !== Q.mg) continue;
-    P.E3.forEach((a, x) => Q.E3.forEach((b, y) => { if (Math.abs(a.dir.dot(b.dir)) < 0.995) return;
+    P.E3.forEach((a, x) => Q.E3.forEach((b, y) => { if (Math.abs(a.dir.dot(b.dir)) < 0.9995) return;
       const mid = b.a.clone().add(b.b).multiplyScalar(0.5).sub(a.a), dist = mid.clone().addScaledVector(a.dir, -mid.dot(a.dir)).length(); if (dist > T * 1.6) return;
       const t1 = b.a.clone().sub(a.a).dot(a.dir), t2 = b.b.clone().sub(a.a).dot(a.dir), ov = Math.min(Math.max(t1, t2), a.L) - Math.max(Math.min(t1, t2), 0);
       if (ov < 0.5 * Math.min(a.L, b.L)) return; cand.push({ i, x, j, y, dist }); })); }
@@ -515,7 +515,9 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
     if (doors.length && AV.g0) { const G0 = new THREE.Matrix4().fromArray(AV.g0); for (const D of doors) cards[D.id].swing = r2(Math.abs(D.anim.turn.a) || 100);
       let M = null; try { M = dzAsmModel({ doc: { objs, asm: { T, cards, links, v: 2, g0: AV.g0 } } }); } catch (err) { console.warn(err); }
       for (const D of doors) { const it = M?.parts?.find(q => q.id === D.id); if (!it?.turn) continue; const axA = V3(...D.anim.turn.ax).transformDirection(G0);
-        if (Math.sign(it.turn.ax.dot(axA)) * Math.sign(it.turn.a) !== Math.sign(D.anim.turn.a)) cards[D.id].sdir = -1; } } }
+        if (Math.sign(it.turn.ax.dot(axA)) * Math.sign(it.turn.a) !== Math.sign(D.anim.turn.a)) cards[D.id].sdir = -1;
+        /* the line it turns on, kept in the door's own frame so it moves with the door */
+        const pv = V3(...D.anim.turn.o).applyMatrix4(G0).applyMatrix4(it.m.clone().invert()); cards[D.id].piv = [r2(pv.x), r2(pv.y), r2(pv.z)]; } } }
   return { T, cards, links, v: 2, ...(AV.g0 ? { g0: AV.g0 } : {}), kind: opts.kind || 'custom', ...(opts.kind === 'poly' ? { sides: opts.sides } : {}) }; }
 
 /* ---------- Project kinds and places ----------

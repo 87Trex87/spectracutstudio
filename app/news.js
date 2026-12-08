@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 74, when: '2026-12-09', added: [
+    'Assemble: overlay cabinet doors now open exactly where the 3D view swings them, and a sloped box with a sliding lid no longer shifts a side when you unhook and rejoin a belt.',
+  ], test: 'Make an overlay cabinet, send it to a design and press Open in Assemble. Make a sloped box with a sliding lid, unhook a side and rejoin it.' },
   { build: 73, when: '2026-12-09', added: [
     'Assemble: doors now hang on blue hinge belts from the edge they turn on. Pick a door to set how far it swings, which way it opens, and how far it sits out, up or in from its hinge.',
   ], test: 'Make a cabinet with doors, send it to a design, open Assemble and press Open. Pick a door, try Other way and change Swing.' },
