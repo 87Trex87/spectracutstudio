@@ -184,6 +184,16 @@ function dzAsmSlotInset(g, ei, T) { const E = g.edges[ei], L = E.L || 1, fx = (E
     if (ext(fx, fy) >= ext(nx, ny)) ds.push(d); }
   if (!ds.length) return T; ds.sort((a, b) => a - b); return Math.max(0, ds[Math.floor(ds.length / 2)] - T / 2); }
 const dzV3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+/* Which way each link folds, walked as dzAsmModel walks it: roots are floors first, then the parts with the most
+   links, and each part folds off the one it is reached from. A link that only closes a loop points from the part
+   placed first. Per link index: true when its b end stays put. */
+function dzAsmFoldFrom(A, parts) { const ids = new Set(parts.map(p => p.id)), L = (A.links || []).map((l, i) => ({ l, i })).filter(({ l }) => ids.has(l.a[0]) && ids.has(l.b[0]) && l.a[1] >= 0 && l.b[1] >= 0 && l.a[0] !== l.b[0]);
+  const deg = (id) => L.filter(({ l }) => l.a[0] === id || l.b[0] === id).length, rank = (p) => (dzAsmCard(A, p).type === 'floor' ? 1000 : 0) + deg(p.id);
+  const out = [], placed = new Map(), add = (id) => placed.set(id, placed.size);
+  for (const r of parts.slice().sort((a, b) => rank(b) - rank(a))) { if (placed.has(r.id)) continue; add(r.id); const q = [r.id];
+    while (q.length) { const id = q.shift(); for (const { l, i } of L) { const o = l.a[0] === id ? l.b[0] : l.b[0] === id ? l.a[0] : null; if (o == null || placed.has(o)) continue; out[i] = l.b[0] === id; add(o); q.push(o); } } }
+  for (const { l, i } of L) if (out[i] == null) out[i] = placed.get(l.b[0]) < placed.get(l.a[0]);
+  return out; }
 /* The line a part folds on: the parent's edge e, its middle M, the parent's inside normal n, the way w into the
    parent, and O0, where the child's edge goes before any nudge (set in to the slots, or up onto a Plain edge). */
 function dzAsmHinge(pp, pg, pe, pj, T) { const tf = (q) => new THREE.Vector3(q.x, q.y, 0).applyMatrix4(pp.m), Ep = pg.edges[pe], P1 = tf(Ep.a), P2 = tf(Ep.b), M = P1.clone().add(P2).multiplyScalar(0.5);
@@ -455,7 +465,7 @@ function dzAsmOpen(S) { if ($('#dz-asm', S.el)) return;
    its own edge faces that one; where that spot is taken it moves on outwards. Groups side by side, loose parts below.
    Turning a card is for the map only, so nothing moves in 3D. */
 function dzAsmSort(S, A) { const parts = dzAsmParts(S), by = new Map(parts.map(p => [p.id, p])), links = (A.links || []).filter(l => by.get(l.a[0])?.g.edges[l.a[1]] && by.get(l.b[0])?.g.edges[l.b[1]] && l.a[0] !== l.b[0]);
-  const base = (p) => dzAsmXf(S._asmGeo.get(p.o), 0, !!A.cards[p.id]?.flip), W = DZ_ASM_CW, Hc = DZ_ASM_CH, gap = 84;
+  const gS = (p) => dzAsmSlotted(S._asmGeo.get(p.o), A.cards[p.id]?.slots), base = (p) => dzAsmXf(gS(p), 0, !!A.cards[p.id]?.flip), W = DZ_ASM_CW, Hc = DZ_ASM_CH, gap = 84;
   const deg = (id) => links.filter(l => l.a[0] === id || l.b[0] === id).length, rank = (p) => (dzAsmCard(A, p).type === 'floor' ? 1000 : 0) + deg(p.id);
   const done = new Set(); let gx = 10; const loose = [];
   const outN = (g, e) => { const E = g.edges[e], mx = (E.a.x + E.b.x) / 2, my = (E.a.y + E.b.y) / 2, L = E.L || 1; let nx = (E.b.y - E.a.y) / L, ny = -(E.b.x - E.a.x) / L;
@@ -464,7 +474,7 @@ function dzAsmSort(S, A) { const parts = dzAsmParts(S), by = new Map(parts.map(p
     if (!deg(r.id)) { loose.push(r); done.add(r.id); continue; }
     const pos = new Map([[r.id, { x: 0, y: 0, rot: A.cards[r.id]?.rot || 0 }]]); done.add(r.id); const q = [r.id];
     const hit = (x, y) => [...pos.values()].some(p => Math.abs(p.x - x) < W + 10 && Math.abs(p.y - y) < Hc + 10);
-    while (q.length) { const id = q.shift(), pp = pos.get(id), pg = dzAsmXf(S._asmGeo.get(by.get(id).o), pp.rot, !!A.cards[id]?.flip);
+    while (q.length) { const id = q.shift(), pp = pos.get(id), pg = dzAsmXf(gS(by.get(id)), pp.rot, !!A.cards[id]?.flip);
       for (const l of links) { const mine = l.a[0] === id ? [l.a, l.b] : l.b[0] === id ? [l.b, l.a] : null; if (!mine || done.has(mine[1][0])) continue;
         const ch = by.get(mine[1][0]), n = outN(pg, mine[0][1]), cn = outN(base(ch), mine[1][1]);
         /* turn the child so its edge's outward side points back at the parent */
@@ -513,16 +523,17 @@ function dzAsmMapDraw(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(
   const dOf = (pts) => 'M' + pts.map(q => r2(q.x) + ' ' + r2(q.y)).join('L');
   const arrows = (pts) => { let o = ''; for (let k = 1; k < pts.length; k++) { const p = pts[k - 1], q = pts[k], dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy); if (L < 30) continue; const n = Math.max(1, Math.floor(L / 56)), ux = dx / L, uy = dy / L;
     for (let j = 0; j < n; j++) { const t = (j + 0.5) * L / n, cx = p.x + ux * t, cy = p.y + uy * t; o += `<path class="dz-belt-arr" d="M${r2(cx - ux * 3 - uy * 3.5)} ${r2(cy - uy * 3 + ux * 3.5)}L${r2(cx + ux * 2)} ${r2(cy + uy * 2)}L${r2(cx - ux * 3 + uy * 3.5)} ${r2(cy - uy * 3 - ux * 3.5)}"/>`; } } return o; };
-  const belt = (pts, br, cls, on) => { const d = dOf(pts);
-    return `<path class="dz-belt-base" d="${d}"/><path class="dz-belt-top ${on ? 'on' : ''}" d="${d}"/>${arrows(pts)}` + br.map(q => { const L = DZ_BELT_G * 1.3, W = DZ_BELT_G * 1.1, seg = q.hz ? `M${r2(q.x - W)} ${r2(q.y)}L${r2(q.x + W)} ${r2(q.y)}` : `M${r2(q.x)} ${r2(q.y - W)}L${r2(q.x)} ${r2(q.y + W)}`;
+  const belt = (pts, br, cls, on, rev) => { const d = dOf(pts);
+    return `<path class="dz-belt-base" d="${d}"/><path class="dz-belt-top ${on ? 'on' : ''}" d="${d}"/>${arrows(rev ? pts.slice().reverse() : pts)}` + br.map(q => { const L = DZ_BELT_G * 1.3, W = DZ_BELT_G * 1.1, seg = q.hz ? `M${r2(q.x - W)} ${r2(q.y)}L${r2(q.x + W)} ${r2(q.y)}` : `M${r2(q.x)} ${r2(q.y - W)}L${r2(q.x)} ${r2(q.y + W)}`;
       return `<path class="dz-bridge-gap" d="${seg}"/><path class="dz-belt-base" d="${seg}"/><path class="dz-belt-top ${on ? 'on' : ''}" d="${seg}"/>`; }).join(''); };
+  const fromB = dzAsmFoldFrom(A, P);
   const links = (A.links || []).map((l, i) => { const pa = by.get(l.a[0]), pb = by.get(l.b[0]); const a = pa && dzAsmEdgePt(A, pa, l.a[1]), b = pb && dzAsmEdgePt(A, pb, l.b[1]); if (!a || !b) return '';
     const { pts, br } = lay(a.x, a.y, dirOf(a.nx, a.ny), b.x, b.y, dirOf(b.nx, b.ny)), d = dOf(pts);
-    return `<g data-link="${i}" class="dz-beltj ${SL ? sel.link === i ? 'top' : 'dim' : ''}"><path class="dz-asmlhit" d="${d}"/>${belt(pts, br, '', sel.link === i)}</g>`; }).join('');
+    return `<g data-link="${i}" class="dz-beltj ${SL ? sel.link === i ? 'top' : 'dim' : ''}"><path class="dz-asmlhit" d="${d}"/>${belt(pts, br, '', sel.link === i, fromB[i])}</g>`; }).join('');
   /* a handle: a gold belt from the handle's card to the part it is on */
   const grips = P.map(p => { const c = dzAsmCard(A, p); if (c.type !== 'handle') return ''; const hid = dzAsmHost(A, P, c); if (!hid || hid === p.id || !rc.get(hid)) return '';
     const [ax, ay, ad, bx, by2, bd] = sides(rc.get(p.id), rc.get(hid)), { pts, br } = lay(ax, ay, ad, bx, by2, bd);
-    return `<g class="dz-beltg ${c.ride === false ? 'still' : ''}">${belt(pts, br, '', false)}</g>`; }).join('');
+    return `<g class="dz-beltg ${c.ride === false ? 'still' : ''}">${belt(pts, br, '', false, true)}</g>`; }).join('');
   /* a Lid attachment: a dotted teal string to its lid */
   const lidIds = P.filter(p => dzAsmCard(A, p).type === 'lid').map(p => p.id);
   const rides = P.map(p => { const c = dzAsmCard(A, p); if (c.type !== 'lidpart' || !lidIds.length) return ''; const to = lidIds.includes(c.to) ? c.to : lidIds[0];

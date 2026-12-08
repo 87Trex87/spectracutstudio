@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 67, when: '2026-12-08', added: [
+    'Assemble: the arrows on a belt now point the way the parts really fold, from the part that stays put to the part that folds onto it, whichever way you dragged it. Handle belts point from the part to its handle.',
+    'Assemble: Sort no longer stops when a part is joined by one of its slots.'
+  ], test: 'Make a Floor, join walls to it in either direction, and check every arrow points away from the Floor. Then press Sort.' },
   { build: 66, when: '2026-12-08', added: [
     'Assemble: on a phone held upright the mini map column is a little wider and its controls are packed tighter, so it fits without a scroll bar.'
   ], test: 'On a phone held upright, pick a part in Assemble and check the mini map column has no scroll bar.' },
