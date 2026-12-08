@@ -434,7 +434,7 @@ async function dzAsmKindAsk(S) { const d = dialog(`<h2>What are you assembling?<
 /* ---------- The screen ---------- */
 function dzAsmOpen(S) { if ($('#dz-asm', S.el)) return;
   S.asmUI = { sel: null, full: localStorage.getItem('scs_asm_full') || 'split', view: null };
-  const ov = document.createElement('div'); ov.className = 'dz-asm'; ov.id = 'dz-asm'; ov.dataset.full = S.asmUI.full; ov.dataset.insp = localStorage.getItem('scs_asm_insp') || '1';
+  const ov = document.createElement('div'); ov.className = 'dz-asm'; ov.id = 'dz-asm'; ov.dataset.full = S.asmUI.full; ov.dataset.insp = localStorage.getItem('scs_asm_insp') || '1'; ov.dataset.iso = localStorage.getItem('scs_asm_iso') || '1';
   const vb = (f, tip, ic) => `<button type="button" class="dz-ib" data-asv="${f}" data-tip="${tip}" aria-label="${tip}"><svg viewBox="0 0 24 24">${ic}</svg></button>`;
   ov.innerHTML = `<div class="dz-asmtop"><b>Assemble</b><span class="dz-apinfo" data-tip="Drag from an edge of one part to an edge of another to join them">${dzAsmI('info')}</span><span class="dz-sp"></span>
       ${dzB('asm-undo', 'undo', 'Undo (Ctrl+Z)')}${dzB('asm-redo', 'redo', 'Redo (Ctrl+Y)')}<span class="dz-div"></span>
@@ -611,7 +611,8 @@ const dzAp = {
 function dzAsmStrip(S) { const ov = S._asmEl, el = ov && $('#dz-asmstrip', ov); if (!el) return; const A = dzAsmDoc(S), sel = S.asmUI.sel || {}, b = dzAp.btn;
   let h = `<button type="button" class="dz-ib" data-a="asm-sort" data-tip="Sort: lay the map out like an unfolded box, each part turned to face the part it joins" aria-label="Sort the map">${dzAsmI('sort')}</button>`
     + `<button type="button" class="dz-ib" data-asz="0.8" data-tip="Zoom in" aria-label="Zoom in">${dzAsmI('plus')}</button><button type="button" class="dz-ib" data-asz="1.25" data-tip="Zoom out" aria-label="Zoom out">${dzAsmI('minus')}</button><button type="button" class="dz-ib" data-asz="0" data-tip="Fit every card" aria-label="Fit">${dzAsmI('fit')}</button>`
-    + `<button type="button" class="dz-ib" data-a="asm-insp" data-tip="Show or hide the settings panel" aria-label="Settings panel">${dzAsmI('panel')}</button>`;
+    + `<button type="button" class="dz-ib" data-a="asm-insp" data-tip="Show or hide the settings panel" aria-label="Settings panel">${dzAsmI('panel')}</button>`
+    + `<button type="button" class="dz-ib ${ov.dataset.iso !== '0' ? 'on' : ''}" data-a="asm-iso" data-tip="Show or hide the mini map" aria-label="Mini map">${dzAsmI('akind:cube')}</button>`;
   const l = sel.link != null && A.links?.[sel.link], c = sel.card && A.cards?.[sel.card];
   if (l) h += `<span class="dz-asmstripd"></span>` + b('unlink', '1', 'trash', 'Remove the link (Delete). Undo brings it back');
   else if (sel.card) h += `<span class="dz-asmstripd"></span>` + b('crot', '-15', 'turnl', 'Turn the card 15° left on the map (nothing moves in 3D)') + b('crot', '15', 'turnr', 'Turn the card 15° right on the map (nothing moves in 3D)') + (c?.sit ? b('sit', '', 'unsit', 'Stop it sitting on the other part') : '');
@@ -686,6 +687,7 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
     if (b.dataset.asv) { U().full = ov.dataset.full = b.dataset.asv; localStorage.setItem('scs_asm_full', b.dataset.asv); dzAsmDraw(S); requestAnimationFrame(() => ov._3d?.draw?.()); return; }
     const a = b.dataset.a;
     if (a === 'asm-close') return dzAsmClose(S);
+    if (a === 'asm-iso') { ov.dataset.iso = ov.dataset.iso === '0' ? '1' : '0'; localStorage.setItem('scs_asm_iso', ov.dataset.iso); return dzAsmStrip(S); }
     if (a === 'asm-insp') { ov.dataset.insp = ov.dataset.insp === '0' ? '1' : '0'; localStorage.setItem('scs_asm_insp', ov.dataset.insp); return dzAsmStrip(S); }
     if (a === 'asm-sort') { dzAsmMut(S, (A) => dzAsmSort(S, A)); return dzAsmFitView(S); }
     if (a === 'asm-undo' || a === 'asm-redo') { const from = a === 'asm-undo' ? S.undo : S.redo, to = a === 'asm-undo' ? S.redo : S.undo; if (!from.length) return;
@@ -821,6 +823,6 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
   const vv = window.visualViewport, fit = () => { if (!vv) return; const kb = innerHeight - vv.height > 80; ov.style.height = kb ? vv.height + 'px' : ''; ov.style.top = kb ? vv.offsetTop + 'px' : ''; };
   vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
   ov.addEventListener('focusin', (e) => { if (e.target.matches('input:not([type=range]), select, textarea')) setTimeout(() => e.target.isConnected && e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }), 350); });
-  const mq = matchMedia('(max-aspect-ratio: 1/1)'), isoPut = () => { const iso = $('#dz-asmiso', ov), to = mq.matches ? $('.dz-asmright', ov) : $('.dz-asmside', ov); if (iso && to && iso.parentNode !== to) to.appendChild(iso); };
+  const mq = matchMedia('(max-aspect-ratio: 1/1)'), isoPut = () => { const iso = $('#dz-asmiso', ov), to = mq.matches ? $('.dz-asmright', ov) : $('.dz-asmside', ov); if (iso && to && iso.parentNode !== to) mq.matches ? to.prepend(iso) : to.appendChild(iso); };
   isoPut(); mq.addEventListener('change', isoPut);
   ov._off = [() => mq.removeEventListener('change', isoPut), () => removeEventListener('keydown', key, true), () => ro.disconnect(), () => { vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); }]; }

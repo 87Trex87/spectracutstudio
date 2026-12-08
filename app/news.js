@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 65, when: '2026-12-08', added: [
+    'Assemble: on a phone held upright the mini map now sits beside the 3D view instead of over it, so it no longer covers the 3D buttons.',
+    'Assemble: a new button on the tool strip shows or hides the mini map, and remembers your choice.'
+  ], test: 'On a phone held upright, pick a part in Assemble, then hide and show the mini map from the tool strip.' },
   { build: 64, when: '2026-12-08', added: [
     'Assemble: on a phone held upright the mini map sits in the corner of the 3D view, leaving the side panel for settings. Turn the phone sideways and it goes back to the bottom of the panel.'
   ], test: 'Pick a part in Assemble on a phone, then turn it between upright and sideways.' },
