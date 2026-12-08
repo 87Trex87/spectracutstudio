@@ -362,8 +362,11 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
   /* v2: a part is in the build once a belt joins it. The anchor always is, and so is a part an app placed (a knob)
      until its belts are taken off; a knob goes with the part it is on */
   const anc = v2 ? parts.slice().sort((a, b) => rank(b) - rank(a))[0]?.id : null;
-  const in2 = (p) => { const c = A.cards[p.id] || {}; return deg(p.id) > 0 || p.id === anc || (!!c.m && !c.off); };
-  const shown = v2 ? (p) => { if (!in2(p)) return false; const c = dzAsmCard(A, p); if (c.type !== 'handle' || deg(p.id) > 0) return true; const h = parts.find(q => q.id === dzAsmHost(A, parts, c)); return !h || in2(h); }
+  /* a part set to sit on a part in the build is in it too */
+  const in2 = (p, k = 0) => { const c = A.cards[p.id] || {}; if (deg(p.id) > 0 || p.id === anc || (!!c.m && !c.off)) return true;
+    const on = c.sit && c.sit !== p.id && by.get(c.sit); return !!on && k < 8 && in2(on, k + 1); };
+  const shown = v2 ? (p) => { if (!in2(p)) return false; const c = dzAsmCard(A, p); if (deg(p.id) > 0 || (c.type !== 'handle' && c.type !== 'lidpart')) return true;
+      const lids = parts.filter(q => dzAsmCard(A, q).type === 'lid'), h = c.type === 'handle' ? parts.find(q => q.id === dzAsmHost(A, parts, c)) : lids.find(q => q.id === c.to) || lids[0]; return !h || in2(h); }
     : (p) => deg(p.id) > 0 || dzAsmCard(A, p).type !== 'other';
   if (!parts.some(shown)) return { error: 'Click a part on the map and make it the Floor, then drag from its edges to the other parts.' };
   let x0 = 0; for (const p of parts.filter(shown)) { const m = fixed(dzAsmCard(A, p), p.g, p); if (m) for (const q of p.g.rings[0]) x0 = Math.max(x0, tf(m, q).x + 40); }
@@ -891,7 +894,9 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
           dzAsmMut(S, (A) => { A.links = A.links.filter(l => l.a[0] !== id && l.b[0] !== id); }); })(); }
       if (k === 'clearall') { const n = (dzAsmDoc(S).links || []).length;
         return (async () => { if (!await ask(`Take all ${n} belts off every card, to start the build again? Only the Floor stays in the 3D view. Undo brings them back.`)) return;
-          dzAsmMut(S, (A) => { A.links = []; }); U().sel = null; dzAsmDraw(S); })(); }
+          /* every part comes off, belted or not, and nothing sits on anything: lid attachments and knobs go with their part */
+          dzAsmMut(S, (A) => { A.links = []; const P = dzAsmParts(S), anc = P.slice().sort((a, b) => dzAsmRank(A, dzAsmCard(A, b), 0) - dzAsmRank(A, dzAsmCard(A, a), 0))[0]?.id;
+            for (const p of P) { const c = A.cards[p.id]; if (c) { delete c.sit; delete c.sitAuto; } const t = dzAsmCard(A, p).type; if (p.id !== anc && t !== 'handle' && t !== 'lidpart') dzAsmCardSet(S, A, p.id, 'off', 1); } }); U().sel = null; dzAsmDraw(S); })(); }
       if (k === 'flip') return dzAsmMut(S, (A) => { A.links[sel.link].flip = v === '1'; });
       if (k === 'swap') { if (!v) return; return dzAsmMut(S, (A) => dzAsmSwap(S, A, sel.card, v)); }
       if (k === 'lostclear') return dzAsmMut(S, (A) => { delete A.cards[sel.card]?.lost; });

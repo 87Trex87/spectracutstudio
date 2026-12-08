@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 76, when: '2026-12-09', added: [
+    'Assemble: start again now takes every part out of the 3D view, belted or not, and stops parts sitting on others. Lid attachments and knobs go and come back with their part.',
+    'Assemble: a part set to sit on a part in the build now shows in 3D, so a lid can sit on the Floor again.',
+    'Assemble: buttons that are switched on show their icon again instead of a plain orange block.',
+  ], test: 'In Assemble press start again, then set the Lid to sit on the Bottom. Check the top bar and strip buttons all show icons.' },
   { build: 75, when: '2026-12-09', added: [
     'Assemble: a card with no belts left now leaves the 3D view until a belt joins it again. The Floor always stays.',
     'Assemble: pick a card for an eye button that hides its part in 3D to see behind it, and a button that takes every belt off that card.',

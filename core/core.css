@@ -603,3 +603,5 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asm[data-mounts="0"] .dz-beltm { display: none; }
 .dz-apmount { display:flex; align-items:center; gap:6px; font-size:12px; } .dz-apmount span { flex:1; min-width:0; }
 .dz-belth .dz-belt-top { stroke: #4f8fd0; } .dz-belth .dz-belt-top.on { stroke: var(--accent); }
+/* Assemble's toggles that are on: an orange icon on a tinted button, not orange on orange */
+.dz-asmtop .dz-ib.on, .dz-asmstrip .dz-ib.on, .dz-asmiso .dz-ib.on, .dz-asmpop .dz-ib.on { background: color-mix(in srgb, var(--accent) 16%, var(--bg3)); }
