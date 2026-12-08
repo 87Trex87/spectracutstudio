@@ -1,6 +1,12 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 25, when: '2026-12-08', added: [
+    'Cupboard and cabinet maker: a Front view beside Parts. Click a section to change it, drag the lines between sections, the right or bottom edge, or a shelf to resize. Shift moves 10 mm at a time.',
+    'Cabinet: the long column list is now one Column and one Section editor for whatever you pick in the front view, with Split, Merge, Auto and add left or right.',
+    'Box and cabinet panels are smaller and simpler: folding sections, sliders with a box beside them, and the longer words moved into tooltips.',
+    'Fixed: custom shelf heights in a cabinet or cupboard no longer stop it being made.'],
+    test: 'Open Apps, Cupboard drawer and cabinet, pick Cabinet, then drag the line between the two columns and click a section to edit it. Try the Parts button, and the sliders in Box maker.' },
   { build: 24, when: '2026-12-08', added: [
     'Selection box: drag left to right to take only what is wholly inside the box (solid outline), or right to left to take anything the box touches (dashed green).',
     'The Design Studio side panel has an Apps section, so Box maker and the cabinet maker open from there as well as from the top bar.'

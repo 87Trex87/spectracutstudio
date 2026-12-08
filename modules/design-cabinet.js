@@ -1,80 +1,191 @@
 'use strict';
-/* Module: design-cabinet (build 23). The cupboard, drawer and cabinet maker app. It runs on FORMAthing's engine in
+/* Module: design-cabinet (build 25). The cupboard, drawer and cabinet maker app. It runs on FORMAthing's engine in
    design-box.js (DZ_BOX), so the carcass, drawers, doors, hinge pins, handles and catches are FORMAthing's own.
    Three tabs: Drawer (a stack of drawers in a carcass sized from them), Cupboard (a grid of openings, each with a
-   hinged door) and Cabinet (columns of sections, each open, a door or a drawer). Drawn without kerf: Export adds it. */
+   hinged door) and Cabinet (columns of sections, each open, a door or a drawer). Drawn without kerf: Export adds it.
+   Cupboard and Cabinet have a front view as well as the parts: click a section to change it, drag a line between
+   two to trade size between them, drag the right or bottom edge to change the whole, drag a shelf to move it.
+   Millimetre steps, ten with Shift. Ported from FORMAthing's designer window, without its snapping. */
 const DZ_CAB_KEY = 'scs_cab';
 function dzCabSpec() { let s = {}; try { s = JSON.parse(localStorage.getItem(DZ_CAB_KEY) || '{}'); } catch {}
-  const d = Object.assign(DZ_BOX.defaults(), { kind: 'cupboard', w: 300, h: 120, d: 250, dWidths: [300], dHeights: [400] }, s);
+  const d = Object.assign(DZ_BOX.defaults(), { kind: 'cupboard', w: 300, h: 120, d: 250, dWidths: [300], dHeights: [400], view: 'front' }, s);
   if (!d.cab || !Array.isArray(d.cab.cols)) d.cab = DZ_BOX.cabDefault(); return d; }
 const dzCabSave = (s) => localStorage.setItem(DZ_CAB_KEY, JSON.stringify(s));
 const dzCabList = (v) => String(v || '').split(/[,;\s]+/).map(x => matNum(x)).filter(x => x != null && x > 0);
 function dzCabEngineSpec(s) { const e = { ...s, kerf: 0, shape: s.kind || 'cupboard' };
   if (e.shape === 'drawer') { e.dWidths = null; e.dHeights = null; }
   return e; }
-function dzCabForm(s) {
-  const kind = s.kind || 'cupboard', cab = s.cab;
-  const seg = (k, v, opts) => `<div class="dz-seg">${opts.map(([id, l, t]) => `<button type="button" class="dz-tb ${String(v) === id ? 'on' : ''}" data-cb="${k}" data-v="${id}" data-tip="${esc(t)}">${l}</button>`).join('')}</div>`;
-  const num = (k, l, v, t, u = 'mm') => `<label class="dz-bxf" data-tip="${esc(t)}"><span>${l}</span><span class="unit-in"><input class="in" inputmode="decimal" data-cbn="${k}" value="${v ?? ''}"><span>${u}</span></span></label>`;
-  const txt = (k, l, v, t) => `<label class="dz-bxf dz-bxwide" data-tip="${esc(t)}"><span>${l}</span><input class="in" data-cbt="${k}" value="${esc(v)}"></label>`;
+const dzCabFrontOn = (s) => s.kind !== 'drawer' && s.view !== 'parts';
+function dzCabSetShelfRow(s, r, v) { const rows = Array.isArray(s.shelfRows) ? s.shelfRows.slice() : [];
+  while (rows.length <= r) rows.push(null); rows[r] = v; s.shelfRows = rows.some(Boolean) ? rows : null; }
+/* What the front view draws: the cabinet itself, or the cupboard as columns of door sections. real holds the sizes
+   the engine worked out (Auto ones filled in), or null when the sizes do not add up. */
+function dzCabFront(s) { const T = +s.t || 3; let pl = null; try { pl = DZ_BOX.plan(dzCabEngineSpec(s)); } catch {}
+  const ok = pl && !pl.error;
+  if (s.kind === 'cabinet') return { cab: s.cab, real: ok ? pl : null, T };
+  const { widths, heights } = DZ_BOX.drawerLists(s), C = widths.length;
+  const sides = ok && pl.sides ? pl.sides : widths.map((_, c) => s.hinge === 'left' ? 'L' : s.hinge === 'right' ? 'R' : (c > (C - 1) / 2 ? 'R' : 'L'));
+  const n = Math.max(0, Math.min(6, Math.round(+(s.bayShelves ?? 1) || 0)));
+  const cab = { cupboard: true, w: widths.reduce((a, w) => a + w, 0) + (C + 1) * T, h: heights.reduce((a, h) => a + h, 0) + (heights.length + 1) * T,
+    cols: widths.map((w, c) => ({ w, cells: heights.map((h, r) => ({ h, type: 'door', hinge: sides[c], shelves: n, shelfAt: Array.isArray(s.shelfRows) ? s.shelfRows[r] || null : null })) })) };
+  return { cab, real: { cols: cab.cols.map(c => ({ w: c.w, cells: c.cells.map(k => ({ h: k.h })) })) }, T }; }
+/* A layout that never refuses, for the picture: sizes that do not add up are drawn scaled to fit. */
+function dzCabLoose(cab, T) { const X = +cab.w || 600, Y = +cab.h || 720, C = cab.cols.length;
+  const share = (list, total) => { const fixed = list.filter(v => v != null).reduce((a, v) => a + v, 0), autos = list.filter(v => v == null).length;
+    const sz = list.map(v => v == null ? Math.max(10, (total - fixed) / Math.max(1, autos)) : v), sum = sz.reduce((a, v) => a + v, 0);
+    return sum > 0 ? sz.map(v => v * total / sum) : sz; };
+  const ws = share(cab.cols.map(c => c.w), Math.max(10, X - (C + 1) * T)); let x = T;
+  const cols = cab.cols.map((col, c) => { const n = col.cells.length, hs = share(col.cells.map(k => k.h), Math.max(10, Y - 2 * T - (n - 1) * T));
+    let y = T; const cells = col.cells.map((k, i) => { const r = { ...k, x, y, w: ws[c], h: hs[i] }; y += hs[i] + T; return r; });
+    const o = { x, w: ws[c], cells }; x += ws[c] + T; return o; });
+  return { X, Y, T, cols }; }
+function dzCabSvg(F, L, sel, drag) { const { cab, real } = F, X = L.X, Y = L.Y, T = L.T, fs = Math.max(X, Y) / 40, grip = fs * 0.9;
+  const rw = (c) => real ? real.cols[c].w : null, rh = (c, i) => real ? real.cols[c].cells[i].h : null;
+  let s = `<rect x="0" y="0" width="${X}" height="${Y}" fill="#b98a55" stroke="#5c4128" stroke-width="${fs * 0.08}"/>`; const grips = [];
+  L.cols.forEach((col, c) => {
+    s += `<text x="${col.x + col.w / 2}" y="${-fs * 0.8}" font-size="${fs * 0.75}" text-anchor="middle" class="dz-cabtop">${cab.cols[c].w == null ? 'auto ' : ''}${rw(c) == null ? '' : Math.round(rw(c))}</text>`;
+    col.cells.forEach((k, i) => { const on = !cab.cupboard && sel && c === sel.c && i === sel.k, x = k.x, y = k.y, w = k.w, h = k.h, m = Math.min(w, h) * 0.05;
+      s += `<g data-cell="${c},${i}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${k.type === 'door' ? '#e9c99a' : k.type === 'drawer' ? '#dcb483' : '#2a2622'}"/>`;
+      if ((k.type === 'open' || k.type === 'door') && k.shelves) { const H = rh(c, i) || h, sc = h / H;
+        DZ_BOX.shelfYs(H, k.shelves, k.shelfAt, T).forEach((yv, j) => { const top = y + h - (yv + T) * sc;
+          s += k.type === 'open' ? `<rect x="${x}" y="${top}" width="${w}" height="${T * sc}" fill="#b98a55"/>`
+            : `<line x1="${x + m * 1.5}" y1="${top + T * sc / 2}" x2="${x + w - m * 1.5}" y2="${top + T * sc / 2}" stroke="#a88760" stroke-width="${fs * 0.12}" stroke-dasharray="${fs * 0.5} ${fs * 0.3}"/>`;
+          const hot = drag && drag.kind === 'shelf' && drag.c === c && drag.k === i && drag.j === j;
+          grips.push(`<rect class="dz-cabgrip${hot ? ' on' : ''}" data-drag="shelf:${c}:${i}:${j}" x="${x + m}" y="${top + T * sc / 2 - fs * 0.45}" width="${w - 2 * m}" height="${fs * 0.9}" style="cursor:ns-resize"><title>Shelf ${j + 1}: ${Math.round(yv)} mm up. Drag to move it</title></rect>`); }); }
+      if (k.type === 'door') { const leaves = k.hinge === 'D' ? [[x + m, x + w / 2 - m * 0.3, 'L'], [x + w / 2 + m * 0.3, x + w - m, 'R']] : [[x + m, x + w - m, k.hinge === 'R' ? 'R' : 'L']];
+        for (const [a, b, sd] of leaves) { const hx = sd === 'L' ? a + m * 0.9 : b - m * 0.9, kx = sd === 'L' ? b - m * 1.6 : a + m * 1.6;
+          s += `<rect x="${a}" y="${y + m}" width="${b - a}" height="${h - 2 * m}" fill="none" stroke="#8a6238" stroke-width="${fs * 0.12}"/>
+            <circle cx="${hx}" cy="${y + h * 0.14}" r="${fs * 0.22}" fill="#5c4128"/><circle cx="${hx}" cy="${y + h * 0.86}" r="${fs * 0.22}" fill="#5c4128"/><circle cx="${kx}" cy="${y + h / 2}" r="${fs * 0.32}" fill="#3a2a1a"/>`; }
+        if (k.shelves) s += `<text x="${x + w / 2}" y="${y + h * 0.3}" font-size="${fs * 0.62}" text-anchor="middle" fill="#6b4c2c">${k.shelves} shel${k.shelves === 1 ? 'f' : 'ves'} inside</text>`; }
+      if (k.type === 'drawer') s += `<rect x="${x + m}" y="${y + m}" width="${w - 2 * m}" height="${h - 2 * m}" fill="none" stroke="#8a6238" stroke-width="${fs * 0.12}"/>
+        <line x1="${x + w * 0.38}" y1="${y + h * 0.32}" x2="${x + w * 0.62}" y2="${y + h * 0.32}" stroke="#3a2a1a" stroke-width="${fs * 0.3}" stroke-linecap="round"/>`;
+      const hh = rh(c, i), label = (k.type === 'door' ? (k.hinge === 'D' ? 'Double door' : 'Door') : k.type === 'drawer' ? 'Drawer' : 'Open') + ' · ' + (cab.cols[c].cells[i].h == null ? 'auto ' : '') + (hh == null ? '' : Math.round(hh));
+      s += `<text x="${x + w / 2}" y="${y + h - Math.min(h * 0.1, fs * 0.7)}" font-size="${Math.min(fs * 0.7, h * 0.2)}" text-anchor="middle" fill="${k.type === 'open' ? '#d8cbb8' : '#3a2a1a'}">${label}</text>`;
+      if (on) s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="rgba(232,154,69,.12)" stroke="#e89a45" stroke-width="${fs * 0.25}"/>`;
+      s += '</g>'; }); });
+  const hot = (id) => drag && drag.key === id ? ' on' : '';
+  L.cols.forEach((col, c) => {
+    if (c < L.cols.length - 1) s += `<rect class="dz-cabgrip${hot('col:' + c)}" data-drag="col:${c}" x="${col.x + col.w + T / 2 - grip / 2}" y="0" width="${grip}" height="${Y}" style="cursor:ew-resize"><title>Drag to share width between these columns</title></rect>`;
+    col.cells.forEach((k, i) => { if (i < col.cells.length - 1 && !(cab.cupboard && c)) s += `<rect class="dz-cabgrip${hot('cell:' + c + ':' + i)}" data-drag="cell:${c}:${i}" x="${cab.cupboard ? 0 : col.x}" y="${k.y + k.h + T / 2 - grip / 2}" width="${cab.cupboard ? X : col.w}" height="${grip}" style="cursor:ns-resize"><title>Drag to share height between these sections</title></rect>`; }); });
+  s += grips.join('') + `<rect class="dz-cabgrip${hot('W')}" data-drag="W" x="${X - grip / 2}" y="0" width="${grip}" height="${Y}" style="cursor:ew-resize"><title>Drag to change the width</title></rect>
+    <rect class="dz-cabgrip${hot('H')}" data-drag="H" x="0" y="${Y - grip / 2}" width="${X}" height="${grip}" style="cursor:ns-resize"><title>Drag to change the height</title></rect>`;
+  return s; }
+/* The selected column and section, kept inside the cabinet. */
+function dzCabSel(el, s) { const cols = s.cab.cols, sel = el._sel ||= { c: 0, k: 0 };
+  sel.c = Math.max(0, Math.min(sel.c, cols.length - 1)); sel.k = Math.max(0, Math.min(sel.k, cols[sel.c].cells.length - 1)); return sel; }
+function dzCabForm(el, s) {
+  const kind = s.kind || 'cupboard', cab = s.cab, sec = dzAf.sec, seg = (k, v, o) => dzAf.seg('cb', k, v, o), num = (k, l, v, t, a, b, st, u) => dzAf.num('cbn', k, l, v, t, a, b, st, u);
   let h = seg('kind', kind, [['drawer', 'Drawer', 'Drawers that slide into a carcass sized from them, one above another'], ['cupboard', 'Cupboard', 'Openings in a grid, each with its own hinged door'], ['cabinet', 'Cabinet', 'Columns of sections, each open, a door or a drawer']]);
-  if (kind === 'drawer') h += `<div class="dz-shg">Drawers</div><div class="dz-bxgrid">${num('w', 'Width', s.w, 'Each drawer, outside, left to right')}${num('h', 'Height', s.h, 'Each drawer, outside')}${num('d', 'Depth', s.d, 'Front to back')}${num('drawers', 'How many', s.drawers || 1, 'Drawers one above another, 1 to 8', '')}</div>`;
-  if (kind === 'cupboard') h += `<div class="dz-shg">Openings</div><div class="dz-bxgrid">${txt('dWidths', 'Widths', (s.dWidths || [s.w]).join(', '), 'Each column of openings, left to right, in mm, up to 6, separated by commas')}${txt('dHeights', 'Heights', (s.dHeights || [s.h]).join(', '), 'Each row of openings, top to bottom, in mm, up to 8')}${num('d', 'Depth', s.d, 'Outside, front to back')}${num('bayShelves', 'Shelves', s.bayShelves ?? 1, 'Shelves inside each opening, 0 to 6', '')}</div>
-    <div class="dz-shg">Hinges</div>${seg('hinge', ['left', 'right', 'out'].includes(s.hinge) ? s.hinge : 'out', [['left', 'Left', 'Every door hinged on its left'], ['right', 'Right', 'Every door hinged on its right'], ['out', 'Outward', 'Left-hand columns hinged left, right-hand columns right; two columns make a double door']])}`;
-  if (kind === 'cabinet') {
-    h += `<div class="dz-shg">Cabinet</div><div class="dz-bxgrid">${num('cab.w', 'Width', cab.w, 'Outside, left to right')}${num('cab.h', 'Height', cab.h, 'Outside')}${num('cab.d', 'Depth', cab.d, 'Outside, front to back')}</div>
-      ${seg('cab.front', cab.front === 'overlay' ? 'overlay' : 'inset', [['inset', 'Inset', 'Doors and drawer fronts sit inside the openings, doors on laser-cut pins'], ['overlay', 'Overlay', 'Doors and drawer faces sit in front of the carcass and cover its edges']])}
-      <div class="dz-shg">Columns and sections</div><p class="muted tiny">Leave a width or height blank for Auto: the Auto ones share what is left. Sections run top to bottom.</p>`;
-    cab.cols.forEach((col, c) => {
-      h += `<div class="dz-cabcol"><div class="dz-cabhead"><b>Column ${c + 1}</b><label class="dz-bxf" data-tip="Blank for Auto"><span>Width</span><span class="unit-in"><input class="in" inputmode="decimal" data-cbc="${c}" data-f="w" value="${col.w ?? ''}" placeholder="auto"><span>mm</span></span></label>
-        ${cab.cols.length > 1 ? `<button type="button" class="dz-tb" data-cbx="delcol" data-c="${c}" data-tip="Remove this column">Remove</button>` : ''}</div>`;
-      col.cells.forEach((k, i) => {
-        h += `<div class="dz-cabcell"><span class="dz-cabn">${i + 1}</span><span class="unit-in" data-tip="Height, blank for Auto"><input class="in" inputmode="decimal" data-cbc="${c}" data-ci="${i}" data-f="h" value="${k.h ?? ''}" placeholder="auto"><span>mm</span></span>
-          <select class="in" data-cbc="${c}" data-ci="${i}" data-f="type" data-tip="What this section is">${[['open', 'Open'], ['door', 'Door'], ['drawer', 'Drawer']].map(([v, l]) => `<option value="${v}" ${k.type === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-          ${k.type === 'door' ? `<select class="in" data-cbc="${c}" data-ci="${i}" data-f="hinge" data-tip="Which side the door hinges on">${[['L', 'Hinge left'], ['R', 'Hinge right'], ['D', 'Double door']].map(([v, l]) => `<option value="${v}" ${k.hinge === v ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}
-          ${k.type !== 'drawer' ? `<span class="unit-in" data-tip="Shelves in this section, 0 to 6"><input class="in" inputmode="decimal" data-cbc="${c}" data-ci="${i}" data-f="shelves" value="${k.shelves || 0}"><span>shelves</span></span>` : ''}
-          ${col.cells.length > 1 ? `<button type="button" class="dz-tb" data-cbx="delcell" data-c="${c}" data-i="${i}" data-tip="Remove this section">×</button>` : ''}</div>`; });
-      h += `${col.cells.length < 10 ? `<button type="button" class="dz-tb" data-cbx="addcell" data-c="${c}" data-tip="Add a section at the bottom of this column">Add section</button>` : ''}</div>`; });
-    if (cab.cols.length < 8) h += `<button type="button" class="dz-tb" data-cbx="addcol" data-tip="Add a column on the right">Add column</button>`;
-  }
-  h += `<div class="dz-shg">Material</div><div class="dz-bxgrid">${num('t', 'Thickness', s.t, 'The sheet thickness')}${num('finger', 'Finger', s.finger, 'About how wide each finger is')}${num('fit', 'Fit', s.fit, 'Extra gap in every joint. Kerf is added at Export, not here')}</div>`;
-  h += `<div class="dz-shg">Handles</div>${seg('handle', s.handle || 'cutout', DZ_BOX.handles)}`;
-  if (kind !== 'drawer') h += `<div class="dz-shg">Door catch</div>${seg('doorCatch', s.doorCatch || 'none', DZ_BOX.doorCatches)}`;
-  if (kind !== 'cupboard') h += `<div class="dz-shg">Drawer catch</div>${seg('drawerCatch', s.drawerCatch === 'grip' ? 'grip' : 'none', [['none', 'No catch', 'The drawers just slide'], ['grip', 'Catch', 'Two tabs off each drawer press into notches a hair narrower than them, so it stays shut']])}`;
-  return h;
-}
-function dzCabPreview(el, s) { const svg = $('#dz-appsvg', el), st = $('#dz-bxstat', el), P = dzBoxLay(dzCabEngineSpec(s)); el._box = P;
-  if (P.error) { svg.innerHTML = ''; st.innerHTML = `<p class="dz-bxerr">${esc(P.error)}</p>`; $('#dz-bxsend', el).disabled = true; return; }
-  const big = Math.max(P.W, P.H), pad = big * 0.05, fs = big / 55;
-  svg.innerHTML = P.items.map(it => `<path d="${it.rings.map(r => 'M' + r.map(q => r2(q.x + it.dx) + ' ' + r2(q.y + it.dy)).join('L') + 'Z').join('')}" class="dz-bxpart" fill-rule="evenodd" vector-effect="non-scaling-stroke"/>
-    <text x="${r2(it.bb.x0 + it.dx + it.bb.w / 2)}" y="${r2(it.bb.y0 + it.dy + it.bb.h / 2)}" font-size="${r2(Math.max(fs * 0.4, Math.min(fs, it.bb.h * 0.16, it.bb.w * 0.1)))}" class="dz-bxlbl">${esc(it.name)}</text>`).join('');
-  el._fit = [-pad, -pad, P.W + 2 * pad, P.H + 2 * pad]; el._zoomFit?.();
-  st.innerHTML = `<p class="muted tiny">${P.items.length} parts · laid out ${r2(P.W)} × ${r2(P.H)} mm · ${r2(P.pl.T)} mm stock</p>`; $('#dz-bxsend', el).disabled = false; }
-function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el);
-  const redo = (form) => { dzCabSave(s); if (form) host.innerHTML = dzCabForm(s); dzCabPreview(el, s); };
-  host.innerHTML = dzCabForm(s); dzCabPreview(el, s);
+  if (kind === 'drawer') h += sec('cab-drw', 'Drawers', num('w', 'Width', s.w, 'Each drawer, outside, left to right', 20, 800) + num('h', 'Height', s.h, 'Each drawer, outside', 10, 400) + num('d', 'Depth', s.d, 'Front to back', 20, 800) + num('drawers', 'How many', s.drawers || 1, 'Drawers one above another', 1, 8, 1, ''));
+  if (kind === 'cupboard') { const txt = (k, l, v, t) => `<div class="dz-af dz-aftxt" data-tip="${esc(t)}"><span>${l}</span><input class="in" data-cbt="${k}" value="${esc(v)}"></div>`;
+    h += sec('cab-cup', 'Openings', txt('dWidths', 'Widths', (s.dWidths || [s.w]).join(', '), 'Each column of openings, left to right, in mm, up to 6, separated by commas. Or drag the lines in the front view')
+      + txt('dHeights', 'Heights', (s.dHeights || [s.h]).join(', '), 'Each row of openings, top to bottom, in mm, up to 8. Or drag the lines in the front view')
+      + num('d', 'Depth', s.d, 'Outside, front to back', 20, 800) + num('bayShelves', 'Shelves', s.bayShelves ?? 1, 'Shelves inside each opening', 0, 6, 1, '')
+      + seg('hinge', ['left', 'right', 'out'].includes(s.hinge) ? s.hinge : 'out', [['left', 'Left', 'Every door hinged on its left'], ['right', 'Right', 'Every door hinged on its right'], ['out', 'Outward', 'Left-hand columns hinged left, right-hand columns right; two columns make a double door']])); }
+  if (kind === 'cabinet') { const sel = dzCabSel(el, s), col = cab.cols[sel.c], cell = col.cells[sel.k], F = dzCabFront(s), r = F.real;
+    const auto = (f, l, v, shown, t) => `<div class="dz-af dz-afauto" data-tip="${esc(t)}"><span>${l}</span><span class="dz-afv"><input class="in" inputmode="decimal" data-cbs="${f}" value="${v == null ? '' : r2(v)}" placeholder="${shown == null ? 'auto' : 'auto · ' + Math.round(shown)}"><em>mm</em></span><button type="button" class="dz-tb ${v == null ? 'on' : ''}" data-cbx="auto${f}" data-tip="Let this one share whatever room is left">Auto</button></div>`;
+    const btn = (x, l, t, off) => `<button type="button" class="dz-tb" data-cbx="${x}" data-tip="${esc(t)}" ${off ? 'disabled' : ''}>${l}</button>`;
+    h += sec('cab-size', 'Cabinet', num('cab.w', 'Width', cab.w, 'Outside, left to right. Or drag the right edge in the front view', 100, 2400) + num('cab.h', 'Height', cab.h, 'Outside. Or drag the bottom edge in the front view', 100, 2400) + num('cab.d', 'Depth', cab.d, 'Outside, front to back', 60, 1000)
+      + seg('cab.front', cab.front === 'overlay' ? 'overlay' : 'inset', [['inset', 'Inset', 'Doors and drawer fronts sit inside the openings, doors on laser-cut pins'], ['overlay', 'Overlay', 'Doors and drawer faces sit in front of the carcass and cover its edges']]));
+    h += sec('cab-col', `Column ${sel.c + 1} of ${cab.cols.length}`, auto('colw', 'Width', col.w, r?.cols[sel.c]?.w, 'Inside width of this column. Blank or Auto shares what is left')
+      + `<div class="dz-seg">${btn('addleft', '+ Left', 'A new column to the left of this one', cab.cols.length >= 8)}${btn('addright', '+ Right', 'A new column to the right of this one', cab.cols.length >= 8)}${btn('delcol', 'Remove', 'Remove this column', cab.cols.length < 2)}</div>`);
+    h += sec('cab-cell', `Section ${sel.k + 1} of ${col.cells.length}`, seg('sel.type', cell.type, [['open', 'Open', 'Open shelving'], ['door', 'Door', 'A door, with shelves behind it'], ['drawer', 'Drawer', 'A drawer']])
+      + auto('cellh', 'Height', cell.h, r?.cols[sel.c]?.cells[sel.k]?.h, 'Inside height of this section. Blank or Auto shares what is left')
+      + (cell.type !== 'drawer' ? dzAf.num('cbs', 'shelves', 'Shelves', cell.shelves || 0, 'Shelves in this section. Drag one in the front view to move it', 0, 6, 1, '') : '')
+      + (cell.type === 'door' ? seg('sel.hinge', cell.hinge, [['L', 'Left', 'Hinged on the left'], ['R', 'Right', 'Hinged on the right'], ['D', 'Double', 'Two doors, hinged on the outer edges']]) : '')
+      + `<div class="dz-seg">${btn('split', 'Split', 'Divide this section into two', col.cells.length >= 10)}${btn('mergeup', 'Merge up', 'Join this section with the one above', !sel.k)}${btn('mergedown', 'Merge down', 'Join this section with the one below', sel.k >= col.cells.length - 1)}</div>`); }
+  h += sec('cab-hw', 'Handles and catches', `<div class="dz-shg">Handle</div>${seg('handle', s.handle || 'cutout', DZ_BOX.handles)}`
+    + (kind !== 'drawer' ? `<div class="dz-shg">Door catch</div>${seg('doorCatch', s.doorCatch || 'none', DZ_BOX.doorCatches)}` : '')
+    + (kind !== 'cupboard' ? `<div class="dz-shg">Drawer catch</div>${seg('drawerCatch', s.drawerCatch === 'grip' ? 'grip' : 'none', [['none', 'None', 'The drawers just slide'], ['grip', 'Catch', 'Two tabs off each drawer press into notches a hair narrower than them, so it stays shut']])}` : ''), false);
+  h += sec('cab-mat', 'Material', num('t', 'Thickness', s.t, 'The sheet thickness', 1, 12, 0.5) + num('finger', 'Finger', s.finger, 'About how wide each finger is', 3, 40) + num('fit', 'Fit', s.fit, 'Extra gap in every joint. Kerf is added at Export, not here', 0, 1, 0.05), false, `${r2(s.t)} mm`);
+  if (kind !== 'drawer') h += `<p class="muted tiny dz-afhint" data-tip="Drag a line between two sections to trade size between them, the right or bottom edge to change the whole, or a shelf to move it. Shift moves 10 mm at a time">${kind === 'cabinet' ? 'Click a section in the front view to change it, or drag a line.' : 'Drag the lines in the front view to resize.'}</p>`;
+  return h; }
+/* The front, drawn into the preview. fit re-frames the view; a drag leaves it where it is. */
+function dzCabDrawFront(el, s, fit) { const svg = $('#dz-appsvg', el), F = dzCabFront(s), L = dzCabLoose(F.cab, F.T), pad = Math.max(L.X, L.Y) * 0.08;
+  el._front = { F, L }; svg.innerHTML = dzCabSvg(F, L, s.kind === 'cabinet' ? dzCabSel(el, s) : null, el._drag);
+  el._fit = [-pad, -pad * 1.4, L.X + 2 * pad, L.Y + 2.4 * pad]; if (fit) el._zoomFit?.(); }
+function dzCabPreview(el, s, fit = true) { const svg = $('#dz-appsvg', el), st = $('#dz-bxstat', el), P = dzBoxLay(dzCabEngineSpec(s)); el._box = P;
+  const vs = $('#dz-cabview', el); if (vs) { vs.hidden = s.kind === 'drawer'; vs.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === (dzCabFrontOn(s) ? 'front' : 'parts'))); }
+  $('#dz-bxsend', el).disabled = !!P.error;
+  if (dzCabFrontOn(s)) dzCabDrawFront(el, s, fit);
+  else if (P.error) svg.innerHTML = '';
+  else { const big = Math.max(P.W, P.H), pad = big * 0.05, fs = big / 55;
+    svg.innerHTML = P.items.map(it => `<path d="${it.rings.map(r => 'M' + r.map(q => r2(q.x + it.dx) + ' ' + r2(q.y + it.dy)).join('L') + 'Z').join('')}" class="dz-bxpart" fill-rule="evenodd" vector-effect="non-scaling-stroke"/>
+      <text x="${r2(it.bb.x0 + it.dx + it.bb.w / 2)}" y="${r2(it.bb.y0 + it.dy + it.bb.h / 2)}" font-size="${r2(Math.max(fs * 0.4, Math.min(fs, it.bb.h * 0.16, it.bb.w * 0.1)))}" class="dz-bxlbl">${esc(it.name)}</text>`).join('');
+    el._fit = [-pad, -pad, P.W + 2 * pad, P.H + 2 * pad]; if (fit) el._zoomFit?.(); }
+  st.innerHTML = P.error ? `<p class="dz-bxerr">${esc(P.error)}</p>` : `<p class="muted tiny">${P.items.length} parts · laid out ${r2(P.W)} × ${r2(P.H)} mm · ${r2(P.pl.T)} mm stock</p>`; }
+function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el), svg = $('#dz-appsvg', el);
+  const redo = (form, fit = true) => { dzCabSave(s); if (form) host.innerHTML = dzCabForm(el, s); dzCabPreview(el, s, fit); };
+  $('#dz-appstage', el).insertAdjacentHTML('beforeend', `<div class="dz-viewseg" id="dz-cabview">${dzAf.seg('view', 'view', '', [['front', 'Front', 'From the front: click a section to change it, drag a line to resize'], ['parts', 'Parts', 'The parts laid out flat, as they will be cut']])}</div>`);
+  $('#dz-cabview', el).addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; s.view = b.dataset.v; redo(false); });
+  redo(true);
   host.addEventListener('click', (e) => { const b = e.target.closest('[data-cb]'), x = e.target.closest('[data-cbx]');
-    if (b) { const k = b.dataset.cb, v = b.dataset.v; if (k.startsWith('cab.')) s.cab[k.slice(4)] = v; else s[k] = v; return redo(true); }
-    if (!x) return; const cols = s.cab.cols, c = +x.dataset.c;
-    if (x.dataset.cbx === 'addcol') cols.push({ w: null, cells: [{ h: null, type: 'door', hinge: 'R', shelves: 1 }] });
-    if (x.dataset.cbx === 'delcol') cols.splice(c, 1);
-    if (x.dataset.cbx === 'addcell') cols[c].cells.push({ h: null, type: 'open', hinge: 'L', shelves: 0 });
-    if (x.dataset.cbx === 'delcell') cols[c].cells.splice(+x.dataset.i, 1);
-    redo(true); });
-  let t = null; const later = (form) => { clearTimeout(t); t = setTimeout(() => redo(form), 250); };
-  const onField = (e) => { const d = e.target.dataset;
-    if (d.cbn) { const v = matNum(e.target.value); if (v == null) return; if (d.cbn.startsWith('cab.')) s.cab[d.cbn.slice(4)] = v; else s[d.cbn] = v; return later(false); }
-    if (d.cbt) { const L = dzCabList(e.target.value); if (!L.length) return; s[d.cbt] = L; return later(false); }
-    if (d.cbc != null) { const col = s.cab.cols[+d.cbc], f = d.f, raw = e.target.value;
-      if (d.ci == null) { col.w = raw.trim() === '' ? null : matNum(raw); return later(false); }
-      const k = col.cells[+d.ci];
-      if (f === 'type' || f === 'hinge') { k[f] = raw; return redo(true); }
-      if (f === 'h') k.h = raw.trim() === '' ? null : matNum(raw);
-      if (f === 'shelves') k.shelves = Math.max(0, Math.min(6, Math.round(matNum(raw) || 0)));
+    if (b) { const k = b.dataset.cb, v = b.dataset.v;
+      if (k.startsWith('sel.')) { const sel = dzCabSel(el, s); s.cab.cols[sel.c].cells[sel.k][k.slice(4)] = v; }
+      else if (k.startsWith('cab.')) s.cab[k.slice(4)] = v; else s[k] = v;
+      return redo(true, k === 'kind'); }
+    if (!x || x.disabled) return; const cols = s.cab.cols, sel = dzCabSel(el, s), col = cols[sel.c], cells = col.cells, T = +s.t || 3, a = x.dataset.cbx;
+    const blank = () => ({ w: null, cells: [{ h: null, type: 'door', hinge: 'L', shelves: 1 }] });
+    if (a === 'addleft') { cols.splice(sel.c, 0, blank()); sel.k = 0; }
+    if (a === 'addright') { cols.splice(sel.c + 1, 0, blank()); sel.c++; sel.k = 0; }
+    if (a === 'delcol') cols.splice(sel.c, 1);
+    if (a === 'autocolw') col.w = null;
+    if (a === 'autocellh') cells[sel.k].h = null;
+    if (a === 'split') { const k = cells[sel.k], half = k.h == null ? null : Math.max(5, (k.h - T) / 2); k.h = half; k.shelfAt = null; cells.splice(sel.k + 1, 0, { ...k, h: half, shelfAt: null }); }
+    if (a === 'mergeup' || a === 'mergedown') { const o = a === 'mergeup' ? sel.k - 1 : sel.k + 1, k = cells[sel.k], n = cells[o];
+      k.h = k.h != null && n.h != null ? k.h + n.h + T : null; k.shelfAt = null; cells.splice(o, 1); if (a === 'mergeup') sel.k--; }
+    redo(true, false); });
+  let t = null; const later = (form) => { clearTimeout(t); t = setTimeout(() => redo(form, false), 200); };
+  const onField = (e) => { const d = e.target.dataset, raw = e.target.value;
+    if (d.cbn) { const v = matNum(raw); if (v == null) return; if (d.cbn.startsWith('cab.')) s.cab[d.cbn.slice(4)] = v; else s[d.cbn] = v; return later(false); }
+    if (d.cbt) { const L = dzCabList(raw); if (!L.length) return; s[d.cbt] = L; return later(false); }
+    if (d.cbs) { const sel = dzCabSel(el, s), col = s.cab.cols[sel.c], k = col.cells[sel.k], v = raw.trim() === '' ? null : matNum(raw);
+      if (d.cbs === 'colw') col.w = v; if (d.cbs === 'cellh') k.h = v;
+      if (d.cbs === 'shelves') { const n = Math.max(0, Math.min(6, Math.round(v || 0))); if (n !== k.shelves) k.shelfAt = null; k.shelves = n; }
       return later(false); } };
-  host.addEventListener('input', onField); host.addEventListener('change', (e) => { if (e.target.tagName === 'SELECT') onField(e); });
+  host.addEventListener('input', onField);
+  host.addEventListener('change', (e) => { if (e.target.dataset.cbs && e.target.type !== 'range') redo(true, false); });
+  /* the front view: click a section to pick it, drag a line to resize */
+  let down = null;
+  svg.addEventListener('pointerdown', (e) => { if (!dzCabFrontOn(s) || !el._front) return; const g = e.target.closest('[data-drag]'), cell = e.target.closest('[data-cell]');
+    if (cell && !g) { down = { x: e.clientX, y: e.clientY, cell: cell.dataset.cell }; return; }
+    if (!g) return; e.preventDefault();
+    const { F, L } = el._front, cab = F.cab, T = F.T, cup = !!cab.cupboard, real = F.real;
+    const colW = (c) => real ? real.cols[c].w : L.cols[c].w, cellH = (c, k) => real ? real.cols[c].cells[k].h : L.cols[c].cells[k].h;
+    const [kind, s1, s2, s3] = g.dataset.drag.split(':'), c = +s1, k = +s2, inv = svg.getScreenCTM().inverse();
+    const d = el._drag = { kind, key: g.dataset.drag, c, k, T, cup, inv, id: e.pointerId, p0: new DOMPoint(e.clientX, e.clientY).matrixTransform(inv),
+      a: kind === 'col' ? colW(c) : kind === 'cell' ? cellH(c, k) : kind === 'W' ? +cab.w : kind === 'H' ? +cab.h : 0,
+      b: kind === 'col' ? colW(c + 1) : kind === 'cell' ? cellH(c, k + 1) : 0,
+      widths: cab.cols.map((_, i) => colW(i)), heights: cab.cols.map((col, i) => col.cells.map((_, j) => cellH(i, j))) };
+    if (kind === 'shelf') { const cl = cab.cols[c].cells[k], rh = cellH(c, k); Object.assign(d, { j: +s3, n: cl.shelves, h: rh, sc: L.cols[c].cells[k].h / rh, ys: DZ_BOX.shelfYs(rh, cl.shelves, cl.shelfAt, T) }); }
+    if (!cup && (kind === 'cell' || kind === 'shelf')) el._sel = { c, k };
+    try { svg.setPointerCapture(e.pointerId); } catch {} });
+  svg.addEventListener('pointermove', (e) => { const d = el._drag; if (!d || e.pointerId !== d.id) return;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(d.inv), delta = (d.kind === 'col' || d.kind === 'W') ? p.x - d.p0.x : p.y - d.p0.y;
+    const step = e.shiftKey ? 10 : 1, snap = (v) => Math.round(v / step) * step, min = 3 * d.T + 10, pair = (raw) => Math.max(min, Math.min(d.a + d.b - min, snap(raw)));
+    if (d.kind === 'shelf') { const lo = (d.j ? d.ys[d.j - 1] + d.T : 0) + 10, hi = (d.j < d.n - 1 ? d.ys[d.j + 1] : d.h) - d.T - 10, ys = d.ys.slice();
+      ys[d.j] = Math.max(lo, Math.min(hi, snap(d.ys[d.j] - (p.y - d.p0.y) / d.sc)));
+      if (d.cup) dzCabSetShelfRow(s, d.k, ys); else s.cab.cols[d.c].cells[d.k].shelfAt = ys; }
+    else if (d.cup) { const W = d.widths.slice(), H = d.heights[0].slice();
+      if (d.kind === 'col') { const na = pair(d.a + delta); W[d.c] = na; W[d.c + 1] = d.a + d.b - na; }
+      else if (d.kind === 'cell') { const na = pair(d.a + delta); H[d.k] = na; H[d.k + 1] = d.a + d.b - na; }
+      else if (d.kind === 'W') { const i = W.length - 1; W[i] = Math.max(min, snap(d.widths[i] + delta)); }
+      else { const i = H.length - 1; H[i] = Math.max(min, snap(d.heights[0][i] + delta)); }
+      s.dWidths = W; s.dHeights = H; }
+    else { const cab = s.cab;
+      if (d.kind === 'col') { const na = pair(d.a + delta); cab.cols[d.c].w = na; cab.cols[d.c + 1].w = d.a + d.b - na; }
+      else if (d.kind === 'cell') { const na = pair(d.a + delta), cells = cab.cols[d.c].cells; cells[d.k].h = na; cells[d.k + 1].h = d.a + d.b - na; }
+      else if (d.kind === 'W') { const nw = Math.max(40, snap(d.a + delta)); cab.w = nw;
+        /* with no Auto column to take it up, the last column does */
+        if (!cab.cols.some(c => c.w == null)) { const i = cab.cols.length - 1; cab.cols[i].w = Math.max(min, d.widths[i] + nw - d.a); } }
+      else { const nh = Math.max(40, snap(d.a + delta)); cab.h = nh;
+        cab.cols.forEach((col, i) => { if (!col.cells.some(k => k.h == null)) { const j = col.cells.length - 1; col.cells[j].h = Math.max(min, d.heights[i][j] + nh - d.a); } }); } }
+    dzCabDrawFront(el, s, false); });
+  const end = (e) => { if (down && e.type === 'pointerup' && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5 && s.kind === 'cabinet') { const [c, k] = down.cell.split(',').map(Number); el._sel = { c, k }; down = null; return redo(true, false); }
+    down = null; const d = el._drag; if (!d || e.pointerId !== d.id) return; el._drag = null; redo(true, false); };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
   $('#dz-bxsend', el).addEventListener('click', () => dzCabSend(el, s));
-  $('#dz-bxreset', el).addEventListener('click', async () => { if (!await ask('Put every cupboard, drawer and cabinet setting back to its default?')) return; localStorage.removeItem(DZ_CAB_KEY); Object.keys(s).forEach(k => delete s[k]); Object.assign(s, dzCabSpec()); redo(true); }); }
+  $('#dz-bxreset', el).addEventListener('click', async () => { if (!await ask('Put every cupboard, drawer and cabinet setting back to its default?')) return; localStorage.removeItem(DZ_CAB_KEY); Object.keys(s).forEach(k => delete s[k]); Object.assign(s, dzCabSpec()); el._sel = null; redo(true); }); }
 async function dzCabSend(el, s) { const P = el._box; if (!P || P.error) return;
   const m = await dzMachine(), W = Math.max(+m?.bed_w || 400, P.W + 10), H = Math.max(+m?.bed_h || 400, P.H + 10), ox = (W - P.W) / 2, oy = (H - P.H) / 2, g = dzId();
   const objs = P.items.map(it => { const o = { id: dzId(), t: 'path', c: '#000000', name: it.name, g };

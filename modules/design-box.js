@@ -2012,9 +2012,22 @@ function boxDoorGripOver(o,T,V){
     }
   }
   return parts;
-}const BOX_START = JSON.stringify(boxSpec);
+}
+const boxShelfClean=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>isFinite(+x))?v.map(x=>Math.round(+x*10)/10):null;
+// what is wrong with a set of shelf heights, or null
+function boxShelfProblem(h,ys,T){
+  let prev=0;
+  for(let j=0;j<ys.length;j++){
+    if(ys[j]-prev<10-1e-6)return 'shelf '+(j+1)+' is less than 10mm above '+(j?'the shelf below it':'the bottom');
+    prev=ys[j]+T;
+  }
+  if(ys.length&&h-prev<10-1e-6)return 'the top shelf is less than 10mm below the top';
+  return null;
+}
+const BOX_START = JSON.stringify(boxSpec);
 return { defaults: () => JSON.parse(BOX_START), plan: (e) => { boxSpec = e; return boxPlan(); }, panels: boxPanels, rings: boxPanelRings, bookLatches: BOX_BOOK_LATCHES, bendPatterns: BEND_PATTERNS,
-  handles: BOX_HANDLES, doorCatches: BOX_DOOR_CATCHES, cabDefault: () => JSON.parse(JSON.stringify(CAB_DEFAULT)) };
+  handles: BOX_HANDLES, doorCatches: BOX_DOOR_CATCHES, cabDefault: () => JSON.parse(JSON.stringify(CAB_DEFAULT)),
+  shelfYs: boxShelfYs, shelfClean: boxShelfClean, drawerLists: boxDrawerLists };
 })();
 
 /* ---------- Box maker app ---------- */
@@ -2060,23 +2073,24 @@ function dzBoxLay(e) { let pl;
 }
 function dzBoxForm(s) {
   const kind = s.kind || 'box', lids = DZ_BOX_LIDS[kind], lid = lids.some(x => x[0] === s.lid) ? s.lid : lids[0][0], book = kind === 'box' && lid === 'book';
-  const seg = (k, v, opts) => `<div class="dz-seg">${opts.map(([id, l, t]) => `<button type="button" class="dz-tb ${String(v) === id ? 'on' : ''}" data-bx="${k}" data-v="${id}" data-tip="${esc(t)}">${l}</button>`).join('')}</div>`;
-  const num = (k, l, v, t, u = 'mm') => `<label class="dz-bxf" data-tip="${esc(t)}"><span>${l}</span><span class="unit-in"><input class="in" inputmode="decimal" data-bxn="${k}" value="${v ?? ''}"><span>${u}</span></span></label>`;
+  const sec = dzAf.sec, seg = (k, v, o) => dzAf.seg('bx', k, v, o), num = (k, l, v, t, a, b, st, u) => dzAf.num('bxn', k, l, v, t, a, b, st, u);
   let h = seg('kind', kind, [['box', 'Box', 'Six square panels, jointed on every edge'], ['slope', 'Slope', 'A front lower than the back, like a recipe card holder or a display tray'], ['poly', 'Poly', '3 to 12 sides, with fingers up every corner and the base slotted through the walls']]);
-  h += `<div class="dz-shg">${book ? 'Book' : 'Size'}</div><div class="dz-bxgrid">`;
-  if (book) h += num('w', 'Width', s.w, 'The cover width, from the outside of the spine to the fore-edge') + num('h', 'Height', s.h, 'The cover height') + num('d', 'Thick', s.d, 'Cover to cover; the spine bends round this');
-  else if (kind === 'slope') h += num('w', 'Width', s.w, 'Left to right') + num('h', 'Back', s.h, 'Height at the back') + num('hf', 'Front', s.hf, 'Height at the front, no taller than the back') + num('d', 'Depth', s.d, 'Front to back');
-  else if (kind === 'poly') h += num('w', 'Across', s.w, 'Across the polygon') + num('h', 'Height', s.h, 'Height of the walls') + num('sides', 'Sides', s.sides, '3 to 12 walls', '');
-  else h += num('w', 'Width', s.w, 'Left to right') + num('h', 'Height', s.h, 'Height') + num('d', 'Depth', s.d, 'Front to back');
-  h += `</div>${book ? '' : seg('inside', s.inside ? '1' : '0', [['0', 'Outside', 'The sizes are the outside of the box'], ['1', 'Inside', 'The sizes are the space inside; the panels are added round it']])}`;
-  h += `<div class="dz-shg">Material and fingers</div><div class="dz-bxgrid">${num('t', 'Thickness', s.t, 'The sheet thickness')}${num('finger', 'Finger', s.finger, 'About how wide each finger is')}${num('fit', 'Fit', s.fit, 'Extra gap in every joint, for a looser fit. Kerf is added at Export, not here')}</div>`;
-  h += `<div class="dz-shg">${kind === 'poly' ? 'Top' : 'Lid and hinge'}</div>${seg('lid', lid, lids)}`;
-  if (book) h += `<div class="dz-bxgrid">${num('bkOver', 'Overhang', s.bkOver, 'How far the covers stand past the walls')}</div>${seg('bkSpine', s.bkSpine === 'square' ? 'square' : 'round', [['round', 'Round spine', 'The spine curves round in a half circle'], ['square', 'Square spine', 'A flat spine, with a bend at each corner']])}
-    <div class="dz-shg">Latch</div>${seg('bkLatchType', s.bkLatchType || 'tab', DZ_BOX.bookLatches)}
-    <div class="dz-shg">Flex cut at the spine</div>${seg('bkPat', s.bkPat || 'straight', DZ_BOX.bendPatterns.filter(p => p.id !== 'custom').map(p => [p.id, p.name, p.tip]))}
-    <div class="dz-bxgrid">${num('bkSlit', 'Slit', s.bkSlit, 'How wide each cut is')}${num('bkPitch', 'Pitch', s.bkPitch, 'From one column of cuts to the next; smaller bends more easily')}${num('bkLen', 'Length', s.bkLen, 'How long each cut is between bridges')}${num('bkBridge', 'Bridge', s.bkBridge, 'Solid wood left between two cuts in a column')}</div>`;
-  if (kind === 'box' && !book) h += `<div class="dz-shg">Inside</div><div class="dz-bxgrid">${num('cols', 'Across', s.cols || 1, 'Compartments left to right, 1 to 12', '')}${num('rows', 'Deep', s.rows || 1, 'Compartments front to back, 1 to 12', '')}</div>${seg('tray', s.tray ? '1' : '0', [['0', 'No tray', 'No inner tray'], ['1', 'Tray', 'A lift-out tray inside, with a finger slot each end']])}${s.tray ? `<div class="dz-bxgrid">${num('trayH', 'Tray depth', s.trayH || 30, 'How deep the tray is, outside')}</div>` : ''}`;
-  if (kind === 'slope') h += `<div class="dz-shg">Inside</div><div class="dz-bxgrid">${num('cols', 'Across', s.cols || 1, 'Compartments left to right', '')}${num('rows', 'Deep', s.rows || 1, 'Compartments front to back', '')}</div>`;
+  let z = '';
+  if (book) z = num('w', 'Width', s.w, 'The cover width, from the outside of the spine to the fore-edge', 30, 600) + num('h', 'Height', s.h, 'The cover height', 30, 600) + num('d', 'Thick', s.d, 'Cover to cover; the spine bends round this', 10, 200);
+  else if (kind === 'slope') z = num('w', 'Width', s.w, 'Left to right', 20, 600) + num('h', 'Back', s.h, 'Height at the back', 10, 600) + num('hf', 'Front', s.hf, 'Height at the front, no taller than the back', 5, 600) + num('d', 'Depth', s.d, 'Front to back', 20, 600);
+  else if (kind === 'poly') z = num('w', 'Across', s.w, 'Across the polygon', 20, 600) + num('h', 'Height', s.h, 'Height of the walls', 10, 600) + num('sides', 'Sides', s.sides, 'How many walls', 3, 12, 1, '');
+  else z = num('w', 'Width', s.w, 'Left to right', 20, 600) + num('h', 'Height', s.h, 'Height', 10, 600) + num('d', 'Depth', s.d, 'Front to back', 20, 600);
+  if (!book) z += seg('inside', s.inside ? '1' : '0', [['0', 'Outside', 'The sizes are the outside of the box'], ['1', 'Inside', 'The sizes are the space inside; the panels are added round it']]);
+  h += sec('bx-size', book ? 'Book' : 'Size', z);
+  let l = seg('lid', lid, lids);
+  if (book) l += num('bkOver', 'Overhang', s.bkOver, 'How far the covers stand past the walls', 0, 20, 0.5) + seg('bkSpine', s.bkSpine === 'square' ? 'square' : 'round', [['round', 'Round', 'The spine curves round in a half circle'], ['square', 'Square', 'A flat spine, with a bend at each corner']])
+    + `<div class="dz-shg">Latch</div>${seg('bkLatchType', s.bkLatchType || 'tab', DZ_BOX.bookLatches)}`;
+  h += sec('bx-lid', kind === 'poly' ? 'Top' : 'Lid and hinge', l);
+  if (book) h += sec('bx-flex', 'Flex cut', seg('bkPat', s.bkPat || 'straight', DZ_BOX.bendPatterns.filter(p => p.id !== 'custom').map(p => [p.id, p.name, p.tip]))
+    + num('bkSlit', 'Slit', s.bkSlit, 'How wide each cut is', 0.2, 3, 0.1) + num('bkPitch', 'Pitch', s.bkPitch, 'From one column of cuts to the next; smaller bends more easily', 1, 10, 0.1) + num('bkLen', 'Length', s.bkLen, 'How long each cut is between bridges', 5, 60) + num('bkBridge', 'Bridge', s.bkBridge, 'Solid wood left between two cuts in a column', 1, 10, 0.5), false, s.bkPat || 'straight');
+  if ((kind === 'box' && !book) || kind === 'slope') h += sec('bx-in', 'Compartments', num('cols', 'Across', s.cols || 1, 'Compartments left to right', 1, 12, 1, '') + num('rows', 'Deep', s.rows || 1, 'Compartments front to back', 1, 12, 1, '')
+    + (kind === 'box' ? seg('tray', s.tray ? '1' : '0', [['0', 'No tray', 'No inner tray'], ['1', 'Tray', 'A lift-out tray inside, with a finger slot each end']]) + (s.tray ? num('trayH', 'Tray', s.trayH || 30, 'How deep the tray is, outside', 10, 200) : '') : ''), false, `${s.cols || 1} × ${s.rows || 1}`);
+  h += sec('bx-mat', 'Material', num('t', 'Thickness', s.t, 'The sheet thickness', 1, 12, 0.5) + num('finger', 'Finger', s.finger, 'About how wide each finger is', 3, 40) + num('fit', 'Fit', s.fit, 'Extra gap in every joint, for a looser fit. Kerf is added at Export, not here', 0, 1, 0.05), false, `${r2(s.t)} mm`);
   return h;
 }
 function dzBoxPreview(el, s) { const svg = $('#dz-appsvg', el), st = $('#dz-bxstat', el), P = dzBoxParts(s); el._box = P;

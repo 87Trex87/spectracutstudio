@@ -33,6 +33,14 @@ function dzAppsPage() {
   return `<div class="dz-apps"><p class="muted">Apps make parts in their own screen and send them into a design. They are built one at a time.</p>
     <div class="dz-appgrid">${DZ_APPS.map(a => `<a class="dz-app" href="#design-app/${a.id}"><svg viewBox="0 0 24 24">${a.icon}</svg><b>${esc(a.name)}</b><span>${esc(a.about)}</span>${a.ready ? '' : '<em>Coming next</em>'}</a>`).join('')}</div></div>`;
 }
+/* Compact panel parts shared by the apps: folding sections that remember open or shut, buttons in a row, and
+   number rows with a slider and a box that follow each other. The longer words live in the tooltips. */
+const DZ_AF_KEY = 'scs_app_secs';
+function dzAfOpen(k, def) { try { const o = JSON.parse(localStorage.getItem(DZ_AF_KEY) || '{}'); return o[k] ?? def; } catch { return def; } }
+const dzAf = {
+  sec: (k, title, body, open = true, note = '') => `<details class="dz-sec dz-afsec" data-afsec="${k}" ${dzAfOpen(k, open) ? 'open' : ''}><summary><span>${title}</span>${note ? `<i>${esc(note)}</i>` : ''}</summary><div class="dz-sb">${body}</div></details>`,
+  seg: (attr, k, v, opts) => `<div class="dz-seg">${opts.map(([id, l, t]) => `<button type="button" class="dz-tb ${String(v) === String(id) ? 'on' : ''}" data-${attr}="${k}" data-v="${id}" data-tip="${esc(t)}">${l}</button>`).join('')}</div>`,
+  num: (attr, k, l, v, t, min, max, step = 1, u = 'mm') => `<div class="dz-af" data-tip="${esc(t)}"><span>${l}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v ?? min}" data-${attr}="${k}" aria-label="${esc(l)}"><span class="dz-afv"><input class="in" inputmode="decimal" data-${attr}="${k}" value="${v ?? ''}" aria-label="${esc(l)}">${u ? `<em>${u}</em>` : ''}</span></div>` };
 /* The shared screen. The preview zooms with the wheel or the buttons and pans by dragging. */
 function dzAppPage(id) { const a = DZ_APPS.find(x => x.id === id); if (!a) return '<p class="muted">No app by that name.</p>';
   return `<div class="dz-appx" id="dz-appx"><nav class="dz-rail dz-apprail"><button type="button" class="dz-ib on" data-tip="Move the view"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button></nav>
@@ -46,7 +54,10 @@ function dzAppMount(el, id) { const svg = $('#dz-appsvg', el); if (!svg) return;
   const zoom = (k, cx = v[0] + v[2] / 2, cy = v[1] + v[3] / 2) => { if (!k) { v = el._fit ? [...el._fit] : [-20, -20, 440, 440]; return set(); } v = [cx - (cx - v[0]) * k, cy - (cy - v[1]) * k, v[2] * k, v[3] * k]; set(); };
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-z]'); if (b) zoom(+b.dataset.z); });
   svg.addEventListener('wheel', (e) => { e.preventDefault(); const r = svg.getBoundingClientRect(), s = v[2] / r.width; zoom(e.deltaY < 0 ? 0.85 : 1.18, v[0] + (e.clientX - r.left) * s, v[1] + (e.clientY - r.top) * s); }, { passive: false });
-  svg.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, v: [...v] }; svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-drag],[data-cell]')) return; drag = { x: e.clientX, y: e.clientY, v: [...v] }; svg.setPointerCapture(e.pointerId); });
   svg.addEventListener('pointermove', (e) => { if (!drag) return; const s = v[2] / svg.getBoundingClientRect().width; v = [drag.v[0] - (e.clientX - drag.x) * s, drag.v[1] - (e.clientY - drag.y) * s, v[2], v[3]]; set(); });
   svg.addEventListener('pointerup', () => { drag = null; });
+  /* a slider and its box follow each other; a folded section stays folded next time */
+  el.addEventListener('input', (e) => { const r = e.target.closest('.dz-af'); if (r) r.querySelectorAll('input').forEach(i => { if (i !== e.target) i.value = e.target.value; }); }, true);
+  el.addEventListener('toggle', (e) => { const d = e.target; if (!d.matches?.('[data-afsec]')) return; let o = {}; try { o = JSON.parse(localStorage.getItem(DZ_AF_KEY) || '{}'); } catch {} o[d.dataset.afsec] = d.open; localStorage.setItem(DZ_AF_KEY, JSON.stringify(o)); }, true);
   el._zoomFit = () => zoom(0); if (id === 'box') dzBoxMount(el); if (id === 'cabinet') dzCabMount(el); }
