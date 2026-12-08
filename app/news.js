@@ -1,6 +1,8 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 47, when: '2026-12-08', added: [
+    'Box maker: a box sent with a Key handle now brings the key into Assemble as a Handle on the Lid. The lid gets its two key holes as slots, the key stands in them exactly where the Box maker puts it, and it lifts off with the lid. Before, the key came over as a loose part.' ], test: 'Send a Box or Poly box with a Lift-off lid and a Key handle, open Assemble: the Lid card has two purple slots, the Key handle is a Handle joined to one, and in 3D the key stands on the lid and lifts with it.' },
   { build: 46, when: '2026-12-08', added: [
     'Assemble: the little box shows a handle symbol on whichever face each Handle is on (the lid, a wall, the bottom or the top support), side by side when there is more than one. Click it to pick that handle.' ], test: 'Make one part a Handle on the Lid and another on a wall: both faces on the little box show a gold handle symbol.' },
   { build: 45, when: '2026-12-08', added: [

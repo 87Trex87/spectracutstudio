@@ -171,7 +171,9 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
   let parts; try { parts = dz3dParts(model); } catch (err) { console.warn(err); return null; } if (!parts || parts.error) return null;
   const T = parts.pl?.T || 3, V = { parts: [] }, bb = new THREE.Box3(), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   for (const p of parts) { const sh = dz3dShapes(p.rings); if (!sh.length) continue; const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: p.t, bevelEnabled: false, curveSegments: 4 }));
-    mesh.matrixAutoUpdate = false; mesh.matrix.copy(p.m); mesh.updateMatrixWorld(true); V.parts.push({ ...p, mesh }); bb.union(new THREE.Box3().setFromObject(mesh)); }
+    mesh.matrixAutoUpdate = false; mesh.matrix.copy(p.m); mesh.updateMatrixWorld(true); V.parts.push({ ...p, mesh, base: p.m.clone() }); bb.union(new THREE.Box3().setFromObject(mesh)); }
+  /* the key handle, set on the lid the way the 3D view sets it */
+  if (model.key) { V.group = new THREE.Group(); try { dz3dKey(V, model.key, null, null); } catch (err) { console.warn(err); } }
   V.size = bb.getSize(V3(0, 0, 0)); try { dz3dRoles(V, parts.pl, model); } catch (err) { console.warn(err); }
   const area = (r) => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p.x * q.y - q.x * p.y; } return Math.abs(a / 2); };
   const byName = new Map(); for (const p of V.parts) if (!byName.has(p.name)) byName.set(p.name, p);
@@ -197,6 +199,16 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
       if (ov < 0.5 * Math.min(a.L, b.L)) return; cand.push({ i, x, j, y, dist }); })); }
   cand.sort((a, b) => a.dist - b.dist); const used = new Set(), links = [];
   for (const c of cand) { const ka = c.i + ':' + c.x, kb = c.j + ':' + c.y; if (used.has(ka) || used.has(kb)) continue; used.add(ka); used.add(kb); links.push({ a: [L[c.i].id, c.x], b: [L[c.j].id, c.y], ang: 90 }); }
+  /* the Box maker's key handle: a Handle on the Lid, standing in the Lid's key slots. The slots are read off the
+     lid's small holes; the key's prong ends go in the first, and the fit below lands it where the app puts it */
+  { const key = L.find(P => P.name === 'Key handle'), lidP = L.find(P => P.type === 'lid');
+    if (key && lidP) { key.type = 'handle'; key.on = 'lid'; key.to = lidP.id;
+      const bb = (r) => { const xs = r.map(q => q.x), ys = r.map(q => q.y); return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; };
+      const sl = lidP.g.rings.slice(1).map(bb).filter(b => Math.min(b.w, b.h) < 2 * T + 1.5 && Math.max(b.w, b.h) < 30).sort((a, b) => a.x - b.x || a.y - b.y)
+        .map(b => ({ x: r2(b.x), y: r2(b.y), a: b.w >= b.h ? 0 : 90, L: r2(Math.max(b.w, b.h)), side: 'out' }));
+      if (sl.length) { const n0 = lidP.g.edges.length; lidP.slots = sl; lidP.g = dzAsmSlotted(lidP.g, sl);
+        const ke = key.g.edges.map((E, i) => ({ i, y: (E.a.y + E.b.y) / 2 })).sort((a, b) => b.y - a.y)[0].i;
+        links.push({ a: [lidP.id, n0], b: [key.id, ke], ang: 90 }); } } }
   /* walk them the way the 3D view will, so every link is read parent first, and fit each fold to the app's place */
   const by = new Map(L.map(P => [P.id, P])), deg = (id) => links.filter(l => l.a[0] === id || l.b[0] === id).length, rank = (P) => (P.type === 'floor' ? 1000 : 0) + deg(P.id);
   const placed = new Map(), order = [], depth = new Map(); let grp = -1; const grpOf = new Map();
@@ -225,7 +237,7 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
   for (let gi = 0; gi <= grp; gi++) { const col = new Map(); for (const id of order) if (grpOf.get(id) === gi) { const d = depth.get(id), k = col.get(d) || 0; col.set(d, k + 1); pos.set(id, { x: k * 180 + 10, y: y0 + d * 160 }); }
     y0 += col.size * 160 + 30; }
   objs.map(o => o.id).filter(id => !placed.has(id)).forEach((id, k) => pos.set(id, { x: (k % 5) * 190 + 10, y: y0 + Math.floor(k / 5) * 150 }));
-  objs.forEach(({ id }) => { const P = by.get(id); cards[id] = { ...pos.get(id), ...(P ? { type: P.type, m: P.m.toArray().map(x => Math.round(x * 1e5) / 1e5), ...(P.anim ? { anim: P.anim } : {}), ...(P.to ? { to: P.to } : {}) } : {}) };
+  objs.forEach(({ id }) => { const P = by.get(id); cards[id] = { ...pos.get(id), ...(P ? { type: P.type, m: P.m.toArray().map(x => Math.round(x * 1e5) / 1e5), ...(P.anim ? { anim: P.anim } : {}), ...(P.to ? { to: P.to } : {}), ...(P.on ? { on: P.on } : {}), ...(P.slots ? { slots: P.slots } : {}) } : {}) };
     if (place.has(id)) cards[id].pos = place.get(id);
     if (P?.type === 'lid' && model.lid) cards[id].opens = model.lid === 'hinged' || model.lid === 'lift' || model.lid === 'slide' ? model.lid : 'lift'; });
   return { T, cards, links, kind: opts.kind || 'custom', ...(opts.kind === 'poly' ? { sides: opts.sides } : {}) }; }

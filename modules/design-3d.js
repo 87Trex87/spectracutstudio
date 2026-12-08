@@ -115,7 +115,7 @@ function dz3dKey(V, key, mat, line) { const lid = V.parts.find(p => p.name === '
   const m = new THREE.Matrix4().set(e.x, 0, c.x, o.x, e.y, -1, c.y, o.y, e.z, 0, c.z, o.z, 0, 0, 0, 1);
   const geo = new THREE.ExtrudeGeometry(dz3dShapes(key.rings), { depth: key.t, bevelEnabled: false, curveSegments: 8 }), mesh = new THREE.Mesh(geo, mat);
   mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), line)); mesh.matrixAutoUpdate = false; mesh.matrix.copy(m); V.group.add(mesh);
-  V.parts.push({ name: 'Key handle', mesh, base: m.clone() }); }
+  V.parts.push({ name: 'Key handle', mesh, base: m.clone(), rings: key.rings, m: m.clone() }); }
 function dz3dGrid(V) { if (V.grid) { V.scene.remove(V.grid); V.grid.traverse(o => o.geometry?.dispose()); }
   const n = Math.max(300, Math.ceil(Math.max(V.size.x, V.size.z) * 2.2 / 100) * 100), G = V.grid = new THREE.Group();
   const minor = new THREE.GridHelper(n, n / 10, 0x8a8f94, 0x8a8f94); minor.material.transparent = true; minor.material.opacity = 0.18;
