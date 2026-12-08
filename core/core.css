@@ -485,6 +485,7 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asmlhit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; } .dz-asmldot { fill: #1fb5a8; pointer-events: none; }
 .dz-asmrub { stroke-dasharray: 6 4; }
 .dz-asmiso { position: absolute; left: 8px; top: 8px; z-index: 3; display: flex; gap: 6px; align-items: stretch; padding: 6px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.dz-asmlidto { width: 100%; height: 26px; font-size: 11.5px; }
 .dz-asmiso[hidden] { display: none; } .dz-asmisol { width: 200px; display: flex; flex-direction: column; }
 .dz-af.dz-asmy { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; width: 52px; }
 .dz-af.dz-asmy input[type=range] { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 120px; flex: 1; touch-action: none; }

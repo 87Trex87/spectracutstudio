@@ -1,6 +1,8 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 41, when: '2026-12-08', added: [
+    'Assemble: a new part type, Lid attachment. It rides on a lid and lifts, slides or swings with it in the 3D view. It goes on the first lid by itself, and when there is more than one lid a Moves with list picks which.' ], test: 'Make one part a Lid (try Lift-off, then Hinged) and another a Lid attachment: press Open in 3D and both should move together. With two lids, switch the attachment between them.' },
   { build: 40, when: '2026-12-08', added: [
     'Assemble: the little box for placing a part now sits at the top left of the 3D view, with a Y slider and number box beside it. Y lifts the picked part up or down on its own, so a top or bottom can sit level with the slots it fits into.' ], test: 'Send a poly box, open Assemble, pick the Bottom and drag Y or type a value: only the Bottom moves in 3D, and Undo puts it back.' },
   { build: 39, when: '2026-12-08', added: [

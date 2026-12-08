@@ -1,5 +1,5 @@
 /* Offline cache for the app shell. Bump VERSION whenever shipped files change. */
-const VERSION = 'scs-v40';
+const VERSION = 'scs-v41';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
   'core/core.js', 'core/ui.js', 'core/backup.js', 'core/tour.js', 'core/start.js', 'core/records.js', 'core/region.js', 'core/table.js', 'core/exchange.js', 'core/core.css',
   'modules/bookings.js', 'modules/clients.js', 'modules/design.js', 'modules/design-fit.js', 'modules/design-board.js', 'modules/design-node.js', 'modules/design-pen.js', 'modules/design-corner.js', 'modules/design-contour.js', 'modules/design-shapes.js', 'modules/design-apps.js', 'modules/design-box.js', 'modules/design-cabinet.js', 'modules/design-3d.js', 'modules/design-asm.js', 'modules/design-ui.js', 'modules/design-tools.js', 'modules/design-parts.js', 'modules/design-joints.js', 'modules/forms.js', 'modules/loyalty.js', 'modules/machines.js', 'modules/portfolio.js', 'modules/products.js', 'modules/quotes.js', 'modules/recipes.js', 'modules/reel.js', 'modules/stats.js', 'modules/team.js', 'modules/till.js', 'modules/vouchers.js',
