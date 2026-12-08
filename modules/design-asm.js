@@ -223,12 +223,13 @@ function dzAsmFitLink(S, A, i, M) { const l = A.links[i], P = dzAsmParts(S), by 
   let cp = it(pa[0])?.root === it(ch[0])?.root ? M.placed.get(ch[0]) : null;
   if (!cp) { const fa = dzAsmFixedM(dzAsmCard(A, par), par.g), fc = dzAsmFixedM(dzAsmCard(A, C), C.g); if (!fa || !fc) return;
     cp = { m: pp.m.clone().multiply(fa.invert()).multiply(fc) }; }
+  if (pa === l.b) { l.a = pa; l.b = ch; }
   const H = dzAsmHinge(pp, par.g, pa[1], dzAsmCard(A, par).j[pa[1]] || 'fingers', T), { f, Q, g } = dzAsmChildEdge(C.g, ch[1]);
   const lin = (u) => new THREE.Vector3(u.x, u.y, 0).transformDirection(cp.m), dt = lin(g), Et = lin(f), ec = new THREE.Vector3().setFromMatrixColumn(cp.m, 2).normalize();
   const k = { ang: r2(Math.atan2(dt.dot(H.n), -dt.dot(H.w)) * 180 / Math.PI), flip: Et.dot(H.e) > 0 }, { d, nc, E } = dzAsmFoldDirs(H, k);
   const c4 = new THREE.Vector3().setFromMatrixPosition(cp.m); if (nc.dot(ec) < 0) c4.addScaledVector(ec, T);
   const off = c4.addScaledVector(E, Q.x * f.x + Q.y * f.y).addScaledVector(d, Q.x * g.x + Q.y * g.y).sub(H.O0);
-  Object.assign(l, k, { ox: r2(off.dot(E)), oy: r2(off.dot(d)), oz: r2(off.dot(nc)) }); if (!l.flip) delete l.flip; for (const q of ['ox', 'oy', 'oz']) if (!l[q]) delete l[q]; }
+  Object.assign(l, k, { ox: r2(off.dot(E)), oy: r2(off.dot(d)), oz: r2(off.dot(nc)) }); if (!l.flip) delete l.flip; }
 function dzAsmFixedM(cd, g) { if (!cd.m || cd.flip) return null; const m = new THREE.Matrix4().fromArray(cd.m); if (!cd.rot || !g.X) return m; const { cs, sn, cx, cy, x0, y0 } = g.X;
   return m.multiply(new THREE.Matrix4().set(cs, -sn, 0, cx - (cs * cx - sn * cy) - x0, sn, cs, 0, cy - (sn * cx + cs * cy) - y0, 0, 0, 1, 0, 0, 0, 0, 1).invert()); }
 const dzAsmAnim = (a) => !a ? null : a.turn ? { role: a.role, turn: { o: dzV3(a.turn.o), ax: dzV3(a.turn.ax), a: a.turn.a } } : a.move ? { role: a.role, move: dzV3(a.move) } : null;
@@ -242,7 +243,12 @@ function dzAsmModel(S) { const A = dzAsmDoc(S), parts = dzAsmParts(S), T = +A.T 
   /* turning a card only turns it on the map: the app's place is turned back to match. Turning it over does move it. */
   const fixed = dzAsmFixedM;
   /* one part folded off another's edge: parent edge pe, child edge ce */
-  const fold = (par, pe, ch, ce, l) => { const H = dzAsmHinge(placed.get(par.id), par.g, pe, dzAsmCard(A, par).j[pe] || 'fingers', T), F = dzAsmChildM(H, l, ch.g, ce);
+  /* a fitted link (the Box maker's, or one fitted when it was joined) says where its b part stands from its a part.
+     Walked the other way, that is undone: the a part goes where the b part says, so either way round it lands the same */
+  const back = (par, ch, l) => { const Ha = dzAsmHinge({ m: new THREE.Matrix4(), n: V3(0, 0, 1) }, ch.g, l.a[1], dzAsmCard(A, ch).j[l.a[1]] || 'fingers', T);
+    const m = placed.get(par.id).m.clone().multiply(dzAsmChildM(Ha, l, par.g, l.b[1]).m.invert()), mv = dzAsmAnim(dzAsmCard(A, ch).anim);
+    put(ch, m, V3(0, 0, 0).setFromMatrixColumn(m, 2).normalize(), mv || {}); return mv || {}; };
+  const fold = (par, pe, ch, ce, l) => { if (l.b[0] === par.id && ('ox' in l || l.fit) && ch.g.edges[l.a[1]]?.slot == null) return back(par, ch, l); const H = dzAsmHinge(placed.get(par.id), par.g, pe, dzAsmCard(A, par).j[pe] || 'fingers', T), F = dzAsmChildM(H, l, ch.g, ce);
     /* how it opens, for a lid or a door: about the edge it hangs on */
     const cd = dzAsmCard(A, ch), ax = H.w.clone().negate().cross(H.n).normalize(), span = Math.max(ch.g.w, ch.g.h);
     let mv = null; if (cd.type === 'lid' || cd.type === 'door') { const op = cd.type === 'door' ? 'hinged' : cd.opens;

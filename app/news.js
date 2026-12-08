@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 70, when: '2026-12-08', added: [
+    'Assemble: unhooking one belt from a Box maker box no longer shifts a side that is still held on by its other belts. Each belt now places its parts the same whichever end the build starts from, so removing and rejoining a belt leaves everything where it was.'
+  ], test: 'In a Poly box, remove the belt between the Bottom and one side, check the side stays put, then drag it back on.' },
   { build: 69, when: '2026-12-08', added: [
     'Assemble: a part from the Box maker that was fully unhooked, so it stood apart, now goes back to its own place when you join it again, instead of landing in the middle of the edge.'
   ], test: 'In a Poly box, remove every belt from one side, then drag it back onto the Bottom and check it returns to its spot.' },
