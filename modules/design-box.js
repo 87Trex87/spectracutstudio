@@ -2148,7 +2148,8 @@ function dzBoxLay(e, fix) { let pl;
 }
 function dzBoxForm(s) {
   const kind = s.kind || 'box', lids = DZ_BOX_LIDS[kind], lid = lids.some(x => x[0] === s.lid) ? s.lid : lids[0][0], book = kind === 'box' && lid === 'book';
-  const sec = dzAf.sec, seg = (k, v, o) => dzAf.seg('bx', k, v, o), num = (k, l, v, t, a, b, st, u) => dzAf.num('bxn', k, l, v, t, a, b, st, u);
+  const D = DZ_BOX.defaults(), F = { ledge: 8, keyGap: 24, trayH: 30, cols: 1, rows: 1, bkSlit: 0.5, bkPitch: 3, bkLen: 20, bkBridge: 3, bkOver: 3 };
+  const sec = dzAf.sec, seg = (k, v, o) => dzAf.seg('bx', k, v, o), num = (k, l, v, t, a, b, st = 1, u = 'mm') => dzAf.stp('bxn', k, l, v, t, a, b, st, u, D[k] ?? F[k]), hd = dzAf.hd;
   let h = seg('kind', kind, [['box', 'Box', 'Six square panels, jointed on every edge'], ['slope', 'Slope', 'A front lower than the back, like a recipe card holder or a display tray'], ['poly', 'Poly', '3 to 12 sides, with fingers up every corner and the base slotted through the walls']]);
   let z = '';
   if (book) z = num('w', 'Width', s.w, 'The cover width, from the outside of the spine to the fore-edge', 30, 600) + num('h', 'Height', s.h, 'The cover height', 30, 600) + num('d', 'Thick', s.d, 'Cover to cover; the spine bends round this', 10, 200);
@@ -2159,10 +2160,10 @@ function dzBoxForm(s) {
   h += sec('bx-size', book ? 'Book' : 'Size', z);
   let l = seg('lid', lid, lids);
   if (book) l += num('bkOver', 'Overhang', s.bkOver, 'How far the covers stand past the walls', 0, 20, 0.5) + seg('bkSpine', s.bkSpine === 'square' ? 'square' : 'round', [['round', 'Round', 'The spine curves round in a half circle'], ['square', 'Square', 'A flat spine, with a bend at each corner']])
-    + `<div class="dz-shg">Latch</div>${seg('bkLatchType', s.bkLatchType || 'tab', DZ_BOX.bookLatches)}`;
-  if ((kind === 'box' || kind === 'poly') && (lid === 'lift' || lid === 'open')) { l += `<div class="dz-shg">Support top</div>` + seg('support', s.support ? '1' : '0', [['0', 'None', 'The walls are open at the top, as usual'], ['1', 'Support top', 'A top plate jointed into the walls like the bottom, with a hole in it: holds a tall box square. A lift-off lid drops its rim into the hole']]);
+    + `${hd('Latch', 'What holds the book shut')}${seg('bkLatchType', s.bkLatchType || 'tab', DZ_BOX.bookLatches)}`;
+  if ((kind === 'box' || kind === 'poly') && (lid === 'lift' || lid === 'open')) { l += hd('Support top', 'A top plate jointed into the walls, with a hole in it: holds a tall box square') + seg('support', s.support ? '1' : '0', [['0', 'None', 'The walls are open at the top, as usual'], ['1', 'Support top', 'A top plate jointed into the walls like the bottom, with a hole in it: holds a tall box square. A lift-off lid drops its rim into the hole']]);
     if (s.support) l += seg('holeShape', s.holeShape === 'round' ? 'round' : 'same', [['same', 'Same shape', 'The hole follows the shape of the box'], ['round', 'Round', 'A round hole, the biggest that fits, centred']]) + num('ledge', 'Ledge', s.ledge || 8, 'How far the support top reaches in from the walls', 2, 40, 0.5); }
-  if ((kind === 'box' || kind === 'poly') && lid === 'lift') { l += `<div class="dz-shg">Lid handle</div>` + seg('liftKey', s.liftKey ? '1' : '0', [['0', 'None', 'No handle'], ['1', 'Key', 'Two slots through the lid and its rim, and a key that pushes into them as a handle']]);
+  if ((kind === 'box' || kind === 'poly') && lid === 'lift') { l += hd('Lid handle', 'A key through two slots in the lid, as a handle') + seg('liftKey', s.liftKey ? '1' : '0', [['0', 'None', 'No handle'], ['1', 'Key', 'Two slots through the lid and its rim, and a key that pushes into them as a handle']]);
     if (s.liftKey) l += seg('keyStyle', s.keyStyle || 'round', [['round', 'Rounded', 'A grip with rounded top corners'], ['square', 'Square', 'A plain square grip'], ['arch', 'Arch', 'A half-round grip with a finger hole'], ['ring', 'Ring', 'A round loop to hook a finger through']]) + num('keyGap', 'Prongs', s.keyGap || 24, 'From one prong of the key to the other, centre to centre', 16, 80); }
   h += sec('bx-lid', kind === 'poly' ? 'Top' : 'Lid and hinge', l);
   if (book) h += sec('bx-flex', 'Flex cut', seg('bkPat', s.bkPat || 'straight', DZ_BOX.bendPatterns.filter(p => p.id !== 'custom').map(p => [p.id, p.name, p.tip]))
@@ -2183,6 +2184,13 @@ function dzBoxPreview(el, s) { const svg = $('#dz-appsvg', el), st = $('#dz-bxst
   st.innerHTML = (trayW ? `<p class="dz-bxwarn">${esc(trayW)}. It can only go in while the box is put together, and will be stuck inside after.</p>` : '') + `<p class="muted tiny">${P.items.length} parts · laid out ${r2(P.W)} × ${r2(P.H)} mm · ${r2(P.pl.T)} mm stock</p>`; $('#dz-bxsend', el).disabled = false; }
 function dzBoxMount(el) { const s = dzBoxSpec(), host = $('#dz-bxform', el); let t = null;
   dzAppViewSeg(el, s, [['parts', 'Parts', 'The parts laid out flat, as they will be cut'], ['3d', '3D', 'The box put together: drag to turn it, open the lid, lift the tray']], () => { dzBoxSave(s); dzBoxPreview(el, s); });
+  /* the rail on the left is the tool strip: the view, and zoom for the flat parts */
+  const rail = $('.dz-apprail', el), ib = (a, ic, tip, on) => `<button type="button" class="dz-ib ${on ? 'on' : ''}" ${a} data-tip="${esc(tip)}" aria-label="${esc(tip)}">${ic}</button>`;
+  const strip = () => { const v3 = s.view === '3d'; rail.innerHTML = ib('data-bxview="parts"', dzAfIc('view', 'parts'), 'Parts: laid out flat, as they will be cut', !v3) + ib('data-bxview="3d"', dzAfIc('view', '3d'), '3D: the box put together. Drag to turn it, open the lid, lift the tray', v3)
+    + (v3 ? '' : '<span class="dz-asmstripd"></span>' + ib('data-z="0.8"', dzAsmI('plus'), 'Zoom in') + ib('data-z="1.25"', dzAsmI('minus'), 'Zoom out') + ib('data-z="0"', dzAsmI('fit'), 'Fit the parts')); };
+  el.classList.add('dz-appstrip'); strip();
+  rail.addEventListener('click', (e) => { const b = e.target.closest('[data-bxview]'); if (!b) return; $(`#dz-appview [data-v="${b.dataset.bxview}"]`, el)?.click(); strip(); });
+  { const d = $('#dz-bxreset', el); d.className = 'dz-ib'; d.innerHTML = dzAsmI('reset'); d.setAttribute('aria-label', 'Every setting back to its default'); }
   let hist = null; const redo = (form) => { dzBoxSave(s); if (form) host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s); hist?.note(); };
   host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s); hist = dzAppHist(el, s, () => { clearTimeout(t); redo(true); });
   host.addEventListener('click', (e) => { const b = e.target.closest('[data-bx]'); if (!b) return; const k = b.dataset.bx, v = b.dataset.v;

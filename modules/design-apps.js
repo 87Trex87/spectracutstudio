@@ -112,6 +112,13 @@ const dzAf = {
   seg: (attr, k, v, opts) => { const ic = opts.some(o => dzAfIc(k, o[0]));
     if (!ic && opts.length > 4) return `<select class="in dz-segsel" data-segattr="${attr}" data-segk="${k}" data-tip="${esc(opts.find(o => String(o[0]) === String(v))?.[2] || '')}">${opts.map(([id, l]) => `<option value="${id}" ${String(v) === String(id) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     return `<div class="dz-seg ${ic ? 'dz-segic' : ''}">${opts.map(([id, l, t]) => { const i = dzAfIc(k, id); return `<button type="button" class="dz-tb ${String(v) === String(id) ? 'on' : ''}" data-${attr}="${k}" data-v="${id}" data-tip="${esc(i ? l + ': ' + t : t)}" aria-label="${esc(l)}">${i || l}</button>`; }).join('')}</div>`; },
+  /* a heading with its help behind a little i */
+  hd: (t, tip) => `<div class="dz-shg dz-aphd">${t}${tip ? `<span class="dz-apinfo" data-tip="${esc(tip)}">${dzAsmI('info')}</span>` : ''}</div>`,
+  /* one value: its name, arrows either side of the box, and a button back to its default */
+  stp: (attr, k, l, v, t, min, max, step = 1, u = 'mm', def) => `<div class="dz-apstp" data-tip="${esc(t + '. The arrows step ' + step + (u ? ' ' + u : '') + ', with Shift ten times that')}"><span>${l}</span>`
+    + `<button type="button" class="dz-ib" data-afv="${k}" data-afattr="${attr}" data-d="${-step}" data-min="${min}" data-max="${max}" aria-label="Less">${dzAsmI('al')}</button><span class="dz-apv"><input class="in" inputmode="decimal" data-${attr}="${k}" value="${v ?? def ?? ''}" aria-label="${esc(l)}">${u ? `<em>${u}</em>` : ''}</span>`
+    + `<button type="button" class="dz-ib" data-afv="${k}" data-afattr="${attr}" data-d="${step}" data-min="${min}" data-max="${max}" aria-label="More">${dzAsmI('ar')}</button>`
+    + (def == null ? '<i></i>' : `<button type="button" class="dz-ib dz-apdef ${+(v ?? def) === +def ? 'off' : ''}" data-afdef="${k}" data-afattr="${attr}" data-v="${def}" data-tip="Back to ${def}${u ? ' ' + u : ''}" aria-label="Default">${dzAsmI('reset')}</button>`) + `</div>`,
   num: (attr, k, l, v, t, min, max, step = 1, u = 'mm') => `<div class="dz-af" data-tip="${esc(t)}"><span>${l}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v ?? min}" data-${attr}="${k}" aria-label="${esc(l)}"><span class="dz-afv"><input class="in" inputmode="decimal" data-${attr}="${k}" value="${v ?? ''}" aria-label="${esc(l)}">${u ? `<em>${u}</em>` : ''}</span></div>` };
 /* The view switch over the preview (Front, Parts, 3D) and the 3D view shown or hidden in place of the drawing. */
 function dzAppViewSeg(el, s, opts, redraw) { $('#dz-appstage', el).insertAdjacentHTML('beforeend', `<div class="dz-viewseg" id="dz-appview">${dzAf.seg('view', 'view', s.view || opts[0][0], opts)}</div>`);
@@ -143,7 +150,11 @@ function dzAppPage(id) { const a = DZ_APPS.find(x => x.id === id); if (!a) retur
 function dzAppMount(el, id) { const svg = $('#dz-appsvg', el); if (!svg) return; let v = [-20, -20, 440, 440], drag = null;
   const set = () => svg.setAttribute('viewBox', v.join(' '));
   const zoom = (k, cx = v[0] + v[2] / 2, cy = v[1] + v[3] / 2) => { if (!k) { v = el._fit ? [...el._fit] : [-20, -20, 440, 440]; return set(); } v = [cx - (cx - v[0]) * k, cy - (cy - v[1]) * k, v[2] * k, v[3] * k]; set(); };
-  el.addEventListener('click', (e) => { const b = e.target.closest('[data-z]'); if (b) zoom(+b.dataset.z); });
+  el.addEventListener('click', (e) => { const b = e.target.closest('[data-z]'); if (b) zoom(+b.dataset.z);
+    /* a stepper's arrows and its default button set the box, which then acts as if typed in */
+    const sv = e.target.closest('[data-afv],[data-afdef]'); if (!sv) return; const k = sv.dataset.afv || sv.dataset.afdef, inp = $(`input.in[data-${sv.dataset.afattr}="${k}"]`, el); if (!inp) return;
+    const v = sv.dataset.afv ? Math.max(+sv.dataset.min, Math.min(+sv.dataset.max, r2((matNum(inp.value) || 0) + +sv.dataset.d * (e.shiftKey ? 10 : 1)))) : +sv.dataset.v;
+    inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); const row = sv.closest('.dz-apstp'), df = row?.querySelector('.dz-apdef'); df?.classList.toggle('off', +v === +df.dataset.v); });
   svg.addEventListener('wheel', (e) => { e.preventDefault(); const r = svg.getBoundingClientRect(), s = v[2] / r.width; zoom(e.deltaY < 0 ? 0.85 : 1.18, v[0] + (e.clientX - r.left) * s, v[1] + (e.clientY - r.top) * s); }, { passive: false });
   svg.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-drag],[data-cell]')) return; drag = { x: e.clientX, y: e.clientY, v: [...v] }; svg.setPointerCapture(e.pointerId); });
   svg.addEventListener('pointermove', (e) => { if (!drag) return; const s = v[2] / svg.getBoundingClientRect().width; v = [drag.v[0] - (e.clientX - drag.x) * s, drag.v[1] - (e.clientY - drag.y) * s, v[2], v[3]]; set(); });

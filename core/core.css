@@ -537,3 +537,11 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-appadv { display:flex; flex-direction:column; gap:3px; flex:1; } .dz-appadv label { display:grid; grid-template-columns:46px 1fr; align-items:center; gap:4px; font-size:11px; color:var(--ink2); } .dz-appadv input { height:22px; text-align:center; font-size:11.5px; padding:0 3px; }
 .dz-asmslots { display:flex; align-items:center; gap:3px; flex-wrap:wrap; } .dz-asmslots .dz-seg { flex:0 0 auto; margin:0; } .dz-apchip { width:26px; height:26px; justify-content:center; padding:0; }
 .dz-asmiso .dz-ib { width:26px; height:26px; } .dz-asmiso .dz-ib.on { border-color:var(--accent); color:var(--accent); }
+/* app panels: steppers and the rail as a tool strip */
+.dz-apstp .dz-ib { width:24px; height:24px; } .dz-apstp .dz-ib svg, .dz-aphd svg, #dz-bxreset svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.dz-apppanel .dz-apstp { grid-template-columns:50px 24px 1fr 24px 24px; }
+.dz-appstrip #dz-appview, .dz-appstrip .dz-zoom { display:none !important; }
+.dz-apprail .dz-ib svg { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.dz-apprail .dz-asmstripd { height:1px; background:var(--line2); margin:3px 2px; }
+.dz-apppanel .dz-apstp { grid-template-columns:44px 20px minmax(0,1fr) 20px 20px; gap:2px; } .dz-apppanel .dz-apstp .dz-ib { width:20px; height:22px; }
+.dz-apppanel .dz-apv em { display:none; } .dz-apppanel .dz-apv input { height:22px; }

@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 55, when: '2026-12-08', added: [
+    'Box maker: the strip on the left now holds the Parts and 3D views and the zoom buttons, in place of the switch and buttons over the preview.',
+    'Box maker: every size steps with arrows either side of its box (Shift for ten times), with a button beside it back to its default. The help sits behind the little i and the tooltips, and Default is an icon.',
+  ], test: 'Open the Box maker, step a size up and back with the arrows and reset it, then switch to 3D from the strip.' },
   { build: 54, when: '2026-12-08', added: [
     'Assemble: a tool strip on the map holds Sort, zoom and fit, and the tools for what you picked: turn a card left or right, flip a link or remove it, or stop a part sitting.',
     'Assemble: a tidier panel. Choices are icon buttons, the help sits behind the little i and the tooltips, values step with arrows either side, and a reset button puts each back to its default.',
