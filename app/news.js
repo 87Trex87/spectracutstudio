@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 36, when: '2026-12-08', added: [
+    'Assemble: the edge tools now show only for the card you have picked, always in one place under it, as icon buttons. Rest on an edge a moment to choose it; the chosen edge lights up.',
+    'Assemble: a Sort button in the top bar lays the map out like an unfolded box, each part turned to face the part it joins, so the links run short. Nothing moves in 3D.',
+    'Assemble: turning a card now only turns it on the map, so a part made by the Box maker or cabinet maker stays where it was. Turning a card over still turns the part over.' ], test: 'Send a box, open Assemble and press Sort. Pick a card and hover its edges: the tools sit under the card. Turn the Bottom card: the 3D box should not move.' },
   { build: 35, when: '2026-12-08', added: [
     'Assemble: a box or cabinet sent from the Box maker or cabinet maker now arrives already joined up on the map, laid out as a tree, and goes together in 3D just as the app shows it. Doors, drawers, trays and lids open as they do there.',
     'Assemble: hover over an edge for quick tools: Detach takes away everything joined to it, and Fingers, Slots, Tabs and Plain set its joint.',

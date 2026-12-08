@@ -49,6 +49,12 @@ function dz3dShow(el, model) { const st = $('#dz-appstage', el); let V = el._3d;
   if (model.error) { $('.dz-3dmsg', V.box).textContent = model.error; $('.dz-3dmsg', V.box).hidden = false; if (V.group) V.group.visible = false; V.draw?.(); return; }
   dz3dLoad().then(() => { if (!V.scene) dz3dInit(V); if (V.model === model) dz3dBuild(V, model); })
     .catch(() => { $('.dz-3dmsg', V.box).textContent = 'The 3D view needs the internet the first time, to fetch its drawing library. Check the connection and try again.'; }); }
+/* The true box round a group's meshes, from their corners: setFromObject boxes each part's own box, which grows
+   when a part is stored turned (Assemble's turned cards). */
+function dz3dBox(g) { const bb = new THREE.Box3(), v = new THREE.Vector3();
+  g.traverse(o => { if (!o.isMesh || !o.geometry?.attributes?.position) return; const P = o.geometry.attributes.position;
+    for (let i = 0; i < P.count; i++) bb.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld)); });
+  return bb; }
 function dz3dHide(el) { if (el._3d) el._3d.box.hidden = true; }
 function dz3dInit(V) {
   const R = V.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); V.box.prepend(R.domElement);
@@ -69,7 +75,7 @@ function dz3dBuild(V, model) { $('.dz-3dmsg', V.box).hidden = true;
     V.parts.push({ ...p, mesh, base: p.m.clone() }); }
   if (model.key) dz3dKey(V, model.key, mat, line);
   /* set down on the grid, in the middle */
-  g.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g), c = bb.getCenter(new THREE.Vector3());
+  g.updateMatrixWorld(true); const bb = dz3dBox(g), c = bb.getCenter(new THREE.Vector3());
   g.position.set(-c.x, -bb.min.y, -c.z); V.size = bb.getSize(new THREE.Vector3()); V.scene.add(g);
   dz3dRoles(V, parts.pl, model);
   dz3dGrid(V); $('[data-3d="tray"]', V.box).hidden = !V.parts.some(p => p.role === 'tray'); $('[data-3d="open"]', V.box).hidden = !V.parts.some(p => p.role && p.role !== 'tray');

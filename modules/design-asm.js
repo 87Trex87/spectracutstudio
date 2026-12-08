@@ -18,6 +18,9 @@ const DZ_ASM_OPENS = [['hinged', 'Hinged', 'Swings up on the edge it is linked t
 const DZ_ASM_COL = { floor: '#3f7cac', wall: '#e89a45', lid: '#1fb5a8', door: '#b8473a', divider: '#8e6bbf', other: '#8a8f94' };
 const DZ_ASM_JCOL = { fingers: '#e89a45', slots: '#3f7cac', tabs: '#8e6bbf', plain: '#c9ccd0' };
 const DZ_ASM_CW = 150, DZ_ASM_CH = 124;
+const DZ_ASM_IC = { detach: '<path d="M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2"/><path d="M4 4l16 16"/>', fingers: '<path d="M3 16h3v-5h4v5h4v-5h4v5h3"/>',
+  slots: '<rect x="3" y="5" width="18" height="14" rx="1"/><rect x="6" y="9" width="4" height="2.5"/><rect x="14" y="9" width="4" height="2.5"/>', tabs: '<path d="M3 16h5v-6h8v6h5"/>', plain: '<path d="M3 13h18"/><path d="M3 17h18" opacity=".45"/>',
+  sort: '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>' };
 
 /* A part's flat geometry: its closed rings moved to start at 0,0 (y down, as drawn), and its edges. */
 function dzAsmGeo(o) { const subs = dzToSubs(o); if (!subs) return null;
@@ -58,7 +61,7 @@ const dzAsmName = (S, o, i) => o.name || `Part ${i + 1}`;
 function dzAsmXf(g, rot, flip) { if (!rot && !flip) return g; const k = (rot || 0) * Math.PI / 180, cs = Math.cos(k), sn = Math.sin(k), cx = g.w / 2, cy = g.h / 2;
   const f = (p) => { const x = flip ? g.w - p.x : p.x, dx = x - cx, dy = p.y - cy; return { x: cx + dx * cs - dy * sn, y: cy + dx * sn + dy * cs }; };
   const rings = g.rings.map(r => r.map(f)), xs = rings[0].map(p => p.x), ys = rings[0].map(p => p.y), x0 = Math.min(...xs), y0 = Math.min(...ys), sh = (p) => ({ x: p.x - x0, y: p.y - y0 });
-  return { rings: rings.map(r => r.map(sh)), w: Math.max(...xs) - x0, h: Math.max(...ys) - y0, edges: g.edges.map(E => ({ a: sh(f(E.a)), b: sh(f(E.b)), L: E.L })), c: sh(f(g.c)), xf: true }; }
+  return { rings: rings.map(r => r.map(sh)), w: Math.max(...xs) - x0, h: Math.max(...ys) - y0, edges: g.edges.map(E => ({ a: sh(f(E.a)), b: sh(f(E.b)), L: E.L })), c: sh(f(g.c)), X: { cs, sn, cx, cy, x0, y0 } }; }
 /* The parts the map shows: every object with a closed outline, in board order, turned the way its card is. */
 function dzAsmParts(S) { const W = S._asmGeo ||= new WeakMap(), A = dzAsmDoc(S), out = [];
   S.doc.objs.forEach((o) => { if (o.t === 'text' || o.t === 'image') return; let g = W.get(o); if (g === undefined) { g = dzAsmGeo(o); W.set(o, g); } if (!g) return;
@@ -107,7 +110,9 @@ function dzAsmModel(S) { const A = dzAsmDoc(S), parts = dzAsmParts(S), T = +A.T 
   const tf = (m, q) => V3(q.x, q.y, 0).applyMatrix4(m);
   const put = (p, m, n, extra = {}) => { placed.set(p.id, { m, n }); out.push({ id: p.id, name: dzAsmName(S, p.o, p.i), rings: p.g.rings, t: T, m, ...extra }); };
   /* a part made by an app keeps the place the app gave it, until its card is turned or turned over */
-  const fixed = (cd) => cd.m && !cd.rot && !cd.flip ? new THREE.Matrix4().fromArray(cd.m) : null;
+  /* turning a card only turns it on the map: the app's place is turned back to match. Turning it over does move it. */
+  const fixed = (cd, g) => { if (!cd.m || cd.flip) return null; const m = new THREE.Matrix4().fromArray(cd.m); if (!cd.rot || !g.X) return m; const { cs, sn, cx, cy, x0, y0 } = g.X;
+    return m.multiply(new THREE.Matrix4().set(cs, -sn, 0, cx - (cs * cx - sn * cy) - x0, sn, cs, 0, cy - (sn * cx + cs * cy) - y0, 0, 0, 1, 0, 0, 0, 0, 1).invert()); };
   /* one part folded off another's edge: parent edge pe, child edge ce */
   const fold = (par, pe, ch, ce, l) => { const H = dzAsmHinge(placed.get(par.id), par.g, pe, dzAsmCard(A, par).j[pe] || 'fingers', T), F = dzAsmChildM(H, l, ch.g, ce);
     /* how it opens, for a lid or a door: about the edge it hangs on */
@@ -120,9 +125,9 @@ function dzAsmModel(S) { const A = dzAsmDoc(S), parts = dzAsmParts(S), T = +A.T 
   /* only the parts that are linked or given a type: loose ones stay on the map */
   const shown = (p) => deg(p.id) > 0 || dzAsmCard(A, p).type !== 'other';
   if (!parts.some(shown)) return { error: 'Click a part on the map and make it the Floor, then drag from its edges to the other parts.' };
-  let x0 = 0; for (const p of parts.filter(shown)) { const m = fixed(dzAsmCard(A, p)); if (m) for (const q of p.g.rings[0]) x0 = Math.max(x0, tf(m, q).x + 40); }
+  let x0 = 0; for (const p of parts.filter(shown)) { const m = fixed(dzAsmCard(A, p), p.g); if (m) for (const q of p.g.rings[0]) x0 = Math.max(x0, tf(m, q).x + 40); }
   for (const r of parts.filter(shown).sort((a, b) => rank(b) - rank(a))) { if (placed.has(r.id)) continue;
-    const cd = dzAsmCard(A, r), ty = cd.type, stand = ty === 'wall' || ty === 'door' || ty === 'divider', fm = fixed(cd);
+    const cd = dzAsmCard(A, r), ty = cd.type, stand = ty === 'wall' || ty === 'door' || ty === 'divider', fm = fixed(cd, r.g);
     const m = fm || (stand ? new THREE.Matrix4().set(1, 0, 0, x0, 0, -1, 0, r.g.h, 0, 0, 1, 0, 0, 0, 0, 1) : new THREE.Matrix4().set(1, 0, 0, x0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1));
     const own = dzAsmAnim(cd.anim) || (ty === 'lid' ? { role: 'lid', move: V3(0, Math.max(40, Math.max(r.g.w, r.g.h) * 0.5), 0) } : null);
     const first = out.length; put(r, m, fm ? V3(0, 0, 0).setFromMatrixColumn(fm, 2).normalize() : stand ? V3(0, 0, 1) : V3(0, 1, 0), own || {});
@@ -197,6 +202,7 @@ function dzAsmOpen(S) { if ($('#dz-asm', S.el)) return;
   const vb = (f, tip, ic) => `<button type="button" class="dz-ib" data-asv="${f}" data-tip="${tip}" aria-label="${tip}"><svg viewBox="0 0 24 24">${ic}</svg></button>`;
   ov.innerHTML = `<div class="dz-asmtop"><b>Assemble</b><span class="muted tiny dz-asmtip">Drag from an edge of one part to an edge of another to join them</span><span class="dz-sp"></span>
       ${dzB('asm-undo', 'undo', 'Undo (Ctrl+Z)')}${dzB('asm-redo', 'redo', 'Redo (Ctrl+Y)')}<span class="dz-div"></span>
+      <button type="button" class="dz-ib" data-a="asm-sort" data-tip="Sort: lay the map out like an unfolded box, each part turned to face the part it joins, so the links run short" aria-label="Sort the map"><svg viewBox="0 0 24 24">${DZ_ASM_IC.sort}</svg></button><span class="dz-div"></span>
       ${vb('map', 'The map only', '<rect x="3" y="4" width="18" height="16" rx="1"/><rect x="6" y="8" width="5" height="4"/><rect x="13" y="12" width="5" height="4"/><path d="M11 10h2v4"/>')}
       ${vb('split', 'Map and 3D side by side', '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16"/>')}
       ${vb('3d', 'The 3D view only', '<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>')}<span class="dz-div"></span>
@@ -209,6 +215,32 @@ function dzAsmOpen(S) { if ($('#dz-asm', S.el)) return;
   dzAsmSplit(ov, +localStorage.getItem('scs_asm_split') || 0.5);
   $('#dz', S.el).append(ov); S._asmEl = ov;
   dzAsmWire(S, ov); dzAsmFitView(S); dzAsmDraw(S); }
+/* Sort: every group laid out as an unfolded net. A part goes beside the edge it hangs off, turned (in 15° steps) so
+   its own edge faces that one; where that spot is taken it moves on outwards. Groups side by side, loose parts below.
+   Turning a card is for the map only, so nothing moves in 3D. */
+function dzAsmSort(S, A) { const parts = dzAsmParts(S), by = new Map(parts.map(p => [p.id, p])), links = (A.links || []).filter(l => by.get(l.a[0])?.g.edges[l.a[1]] && by.get(l.b[0])?.g.edges[l.b[1]] && l.a[0] !== l.b[0]);
+  const base = (p) => dzAsmXf(S._asmGeo.get(p.o), 0, !!A.cards[p.id]?.flip), W = DZ_ASM_CW, Hc = DZ_ASM_CH, gap = 40;
+  const deg = (id) => links.filter(l => l.a[0] === id || l.b[0] === id).length, rank = (p) => (dzAsmCard(A, p).type === 'floor' ? 1000 : 0) + deg(p.id);
+  const done = new Set(); let gx = 10; const loose = [];
+  const outN = (g, e) => { const E = g.edges[e], mx = (E.a.x + E.b.x) / 2, my = (E.a.y + E.b.y) / 2, L = E.L || 1; let nx = (E.b.y - E.a.y) / L, ny = -(E.b.x - E.a.x) / L;
+    if ((g.c.x - mx) * nx + (g.c.y - my) * ny > 0) { nx = -nx; ny = -ny; } return { nx, ny }; };
+  for (const r of parts.slice().sort((a, b) => rank(b) - rank(a))) { if (done.has(r.id)) continue;
+    if (!deg(r.id)) { loose.push(r); done.add(r.id); continue; }
+    const pos = new Map([[r.id, { x: 0, y: 0, rot: A.cards[r.id]?.rot || 0 }]]); done.add(r.id); const q = [r.id];
+    const hit = (x, y) => [...pos.values()].some(p => Math.abs(p.x - x) < W + 10 && Math.abs(p.y - y) < Hc + 10);
+    while (q.length) { const id = q.shift(), pp = pos.get(id), pg = dzAsmXf(S._asmGeo.get(by.get(id).o), pp.rot, !!A.cards[id]?.flip);
+      for (const l of links) { const mine = l.a[0] === id ? [l.a, l.b] : l.b[0] === id ? [l.b, l.a] : null; if (!mine || done.has(mine[1][0])) continue;
+        const ch = by.get(mine[1][0]), n = outN(pg, mine[0][1]), cn = outN(base(ch), mine[1][1]);
+        /* turn the child so its edge's outward side points back at the parent */
+        let rot = (Math.atan2(-n.ny, -n.nx) - Math.atan2(cn.ny, cn.nx)) * 180 / Math.PI; rot = ((Math.round(rot / 15) * 15) % 360 + 360) % 360;
+        const ax = Math.abs(n.nx) > Math.abs(n.ny) ? Math.sign(n.nx) : 0, ay = ax ? 0 : Math.sign(n.ny), sx = ax * (W + gap), sy = ay * (Hc + gap);
+        let x = pp.x + sx, y = pp.y + sy; for (let k = 0; k < 12 && hit(x, y); k++) { if (ax) y += (k % 2 ? -1 : 1) * (k + 1) * (Hc + gap) * 0.5; else x += (k % 2 ? -1 : 1) * (k + 1) * (W + gap) * 0.5; if (!hit(x, y)) break; }
+        pos.set(ch.id, { x, y, rot }); done.add(ch.id); q.push(ch.id); } }
+    const xs = [...pos.values()].map(p => p.x), ys = [...pos.values()].map(p => p.y), x0 = Math.min(...xs), y0 = Math.min(...ys);
+    for (const [id, p] of pos) { const c = A.cards[id] ||= {}; c.x = Math.round((gx + p.x - x0) / 10) * 10; c.y = Math.round((10 + p.y - y0) / 10) * 10; if (p.rot) c.rot = p.rot; else delete c.rot; }
+    gx += Math.max(...xs) - x0 + W + 80; }
+  const ly = Math.max(10, ...parts.filter(p => !loose.includes(p)).map(p => (A.cards[p.id]?.y ?? 0) + Hc + 60));
+  loose.forEach((p, k) => { const c = A.cards[p.id] ||= {}; c.x = 10 + (k % 6) * (W + 30); c.y = ly + Math.floor(k / 6) * (Hc + 30); }); }
 function dzAsmSplit(ov, r) { r = Math.max(0.15, Math.min(0.85, r || 0.5)); ov._split = Math.round(r * 1000) / 1000; ov.style.setProperty('--asm-a', r + 'fr'); ov.style.setProperty('--asm-b', (1 - r) + 'fr'); ov._3d?.draw?.(); }
 function dzAsmClose(S) { S._asmEl?.remove(); S._asmEl = null; S.asmUI = null; }
 /* The whole of it again: the map, the panel and the 3D view. */
@@ -278,6 +310,7 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
     if (b.dataset.asv) { U().full = ov.dataset.full = b.dataset.asv; localStorage.setItem('scs_asm_full', b.dataset.asv); dzAsmDraw(S); requestAnimationFrame(() => ov._3d?.draw?.()); return; }
     const a = b.dataset.a;
     if (a === 'asm-close') return dzAsmClose(S);
+    if (a === 'asm-sort') { dzAsmMut(S, (A) => dzAsmSort(S, A)); return dzAsmFitView(S); }
     if (a === 'asm-undo' || a === 'asm-redo') { const from = a === 'asm-undo' ? S.undo : S.redo, to = a === 'asm-undo' ? S.redo : S.undo; if (!from.length) return;
       to.push(JSON.stringify(S.doc)); S.doc = JSON.parse(from.pop()); S.sel = S.sel.filter(id => S.doc.objs.some(x => x.id === id)); S._asmTmp = null; dzChanged(S); return dzAsmDraw(S); }
     if (b.dataset.as) { const k = b.dataset.as, v = b.dataset.v, sel = U().sel || {};
@@ -334,18 +367,24 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
       dzAsmMut(S, (A) => { A.links = A.links.filter(l => !same(l.a, a) && !same(l.b, a) && !same(l.a, b) && !same(l.b, b)); A.links.push({ a, b, ang: 90 }); U().sel = { link: A.links.length - 1 }; }); } };
   svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', () => { d = null; $('#dz-asmrub', svg)?.setAttribute('d', ''); });
   /* tools that pop up over an edge: take its links away, or set its joint */
-  const pop = $('#dz-asmpop', ov); let popT = null, popKey = null;
-  const popHide = () => { clearTimeout(popT); popT = setTimeout(() => { pop.hidden = true; popKey = null; }, 400); };
-  svg.addEventListener('pointerover', (e) => { const ed = e.target.closest?.('[data-edge]'); if (!ed || d) return; clearTimeout(popT);
-    const key = ed.dataset.edge, [id, i] = key.split(':'), A = dzAsmDoc(S), part = dzAsmParts(S).find(x => x.id === id); if (!part) return;
+  /* tools for an edge of the picked card, always in one place under it: hover an edge (and rest on it a moment, so
+     crossing others on the way to the tools does not change it), then take its links away or set its joint */
+  const pop = $('#dz-asmpop', ov); let popT = null, popKey = null, swT = null;
+  const popHide = () => { clearTimeout(popT); popT = setTimeout(() => { pop.hidden = true; popKey = null; svg.querySelectorAll('.dz-asmedge.hov').forEach(x => x.classList.remove('hov')); }, 600); };
+  const popShow = (ed) => { const key = ed.dataset.edge, [id, i] = key.split(':'), A = dzAsmDoc(S), part = dzAsmParts(S).find(x => x.id === id), cardEl = ed.closest('[data-card]'); if (!part || !cardEl) return;
     const j = dzAsmCard(A, part).j[+i] || 'fingers', n = (A.links || []).filter(l => l.a.join(':') === key || l.b.join(':') === key).length;
-    pop.innerHTML = `<span class="dz-asmpopt">Edge ${+i + 1}</span><button type="button" class="dz-tb" data-asp="detach" ${n ? '' : 'disabled'} data-tip="${n ? 'Take away everything joined to this edge' : 'Nothing is joined to this edge'}">Detach</button><span class="dz-div"></span>`
-      + DZ_ASM_JOINTS.map(([k, l, t]) => `<button type="button" class="dz-tb ${k === j ? 'on' : ''}" data-asp="${k}" data-tip="${esc(l + ': ' + t)}">${l}</button>`).join('');
+    const ib = (a, tip, ic, on, off) => `<button type="button" class="dz-ib ${on ? 'on' : ''}" data-asp="${a}" ${off ? 'disabled' : ''} data-tip="${esc(tip)}" aria-label="${esc(tip)}"><svg viewBox="0 0 24 24">${ic}</svg></button>`;
+    pop.innerHTML = `<span class="dz-asmpopt">Edge ${+i + 1}</span>` + ib('detach', n ? 'Detach: take away everything joined to this edge' : 'Nothing is joined to this edge', DZ_ASM_IC.detach, false, !n) + '<span class="dz-div"></span>'
+      + DZ_ASM_JOINTS.map(([k, l, t]) => ib(k, l + ': ' + t, DZ_ASM_IC[k], k === j)).join('');
+    svg.querySelectorAll('.dz-asmedge.hov').forEach(x => x.classList.remove('hov')); ed.previousElementSibling?.classList.add('hov');
     popKey = key; pop.hidden = false;
-    const mr = pop.parentElement.getBoundingClientRect(), er = ed.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
-    let top = er.top - mr.top - ph - 6; if (top < 4) top = er.bottom - mr.top + 6;
-    pop.style.left = Math.max(4, Math.min(mr.width - pw - 4, er.left + er.width / 2 - mr.left - pw / 2)) + 'px'; pop.style.top = top + 'px'; });
-  svg.addEventListener('pointerout', (e) => { if (e.target.closest?.('[data-edge]')) popHide(); });
+    const mr = pop.parentElement.getBoundingClientRect(), cr = cardEl.querySelector('.dz-asmbg').getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+    let top = cr.bottom - mr.top + 6; if (top + ph > mr.height - 4) top = cr.top - mr.top - ph - 34;
+    pop.style.left = Math.max(4, Math.min(mr.width - pw - 4, cr.left + cr.width / 2 - mr.left - pw / 2)) + 'px'; pop.style.top = Math.max(4, top) + 'px'; };
+  svg.addEventListener('pointerover', (e) => { const ed = e.target.closest?.('[data-edge]'); if (!ed || d) return;
+    if (ed.dataset.edge.split(':')[0] !== U().sel?.card) return; clearTimeout(popT); clearTimeout(swT);
+    if (ed.dataset.edge === popKey) return; swT = setTimeout(() => popShow(ed), popKey ? 350 : 120); });
+  svg.addEventListener('pointerout', (e) => { if (e.target.closest?.('[data-edge]')) { clearTimeout(swT); if (popKey) popHide(); } });
   pop.addEventListener('pointerenter', () => clearTimeout(popT)); pop.addEventListener('pointerleave', popHide);
   pop.addEventListener('click', (e) => { const b = e.target.closest('[data-asp]'); if (!b || b.disabled || !popKey) return; const [id, i] = popKey.split(':'), ei = +i, a = b.dataset.asp;
     if (a === 'detach') { dzAsmMut(S, (A) => { A.links = A.links.filter(l => !(l.a[0] === id && l.a[1] === ei) && !(l.b[0] === id && l.b[1] === ei)); }, 'none'); if (U().sel?.link != null) U().sel = null; dzAsmDraw(S); }
