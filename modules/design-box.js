@@ -2054,9 +2054,60 @@ function dzBoxEngineSpec(s) { const e = { ...s, kerf: 0 }, kind = s.kind || 'box
   if (kind === 'poly') { e.top = e.lid === 'open' ? 'open' : e.lid === 'lift' ? 'lift' : 'closed'; e.polyDoors = 0; }
   return e; }
 /* The parts, worked out and laid flat in rows. */
-function dzBoxParts(s) { return dzBoxLay(dzBoxEngineSpec(s)); }
+function dzBoxParts(s) { const kind = s.kind || 'box', lid = dzBoxEngineSpec(s).lid, two = kind === 'box' || kind === 'poly';
+  const sup = two && s.support && (lid === 'lift' || lid === 'open'), key = two && s.liftKey && lid === 'lift';
+  if (!sup && !key) return dzBoxLay(dzBoxEngineSpec(s));
+  return dzBoxLay(dzBoxEngineSpec(sup ? { ...s, lid: 'closed' } : s), (items, pl) => dzBoxExtras(s, items, pl, sup, key, lid)); }
+/* Support top and key handle (ScS additions on FORMAthing's parts).
+   SUPPORT TOP: a tall box wants holding square at the top as well as the bottom, so the walls are the closed box's,
+   jointed into a top plate too, and that plate has a hole the shape of the lift-off lid's rim, a ledge narrower all
+   round. The lift-off lid (plate and rim) sits on it with the rim dropped into the hole; with an Open lid there is
+   no lid, just the opening. KEY HANDLE: two slots through the lid and its rim, and a flat key whose two prongs push
+   down through both, standing up as the handle. Clipper works in hundredths of a micron: 1000 to the millimetre. */
+const DZ_BX_CS = 1000;
+const dzBxC = (rings) => rings.map(r => r.map(q => ({ X: Math.round(q.x * DZ_BX_CS), Y: Math.round(q.y * DZ_BX_CS) })));
+const dzBxR = (paths) => paths.map(p => p.map(q => ({ x: q.X / DZ_BX_CS, y: q.Y / DZ_BX_CS })));
+function dzBxOffset(rings, mm) { const C = ClipperLib, o = new C.ClipperOffset(2, 0.25), out = new C.Paths(); o.AddPaths(dzBxC(rings), C.JoinType.jtMiter, C.EndType.etClosedPolygon); o.Execute(out, mm * DZ_BX_CS); return dzBxR(out); }
+function dzBxClip(type, a, b) { const C = ClipperLib, c = new C.Clipper(), out = new C.Paths(), F = C.PolyFillType.pftEvenOdd;
+  c.AddPaths(dzBxC(a), C.PolyType.ptSubject, true); c.AddPaths(dzBxC(b), C.PolyType.ptClip, true); c.Execute(C.ClipType[type], out, F, F); return dzBxR(out); }
+function dzBxMid(ring) { let a = 0, x = 0, y = 0; for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length], k = p.x * q.y - q.x * p.y; a += k; x += (p.x + q.x) * k; y += (p.y + q.y) * k; }
+  return a ? { x: x / (3 * a), y: y / (3 * a) } : ring[0]; }
+const dzBxBig = (rings) => rings.reduce((b, r) => Math.abs(ClipperLib.Clipper.Area(dzBxC([r])[0])) > Math.abs(ClipperLib.Clipper.Area(dzBxC([b])[0])) ? r : b, rings[0]);
+function dzBxBox(rings) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const r of rings) for (const q of r) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
+  return { x0, y0, w: x1 - x0, h: y1 - y0 }; }
+function dzBoxExtras(s, items, pl, sup, key, lid) {
+  if (typeof ClipperLib === 'undefined') return 'The shape tools did not load. Reload the app.';
+  const T = pl.T, clear = 0.3 + Math.max(0, +s.fit || 0), put = (it, rings) => { it.rings = rings; it.bb = dzBxBox(rings); };
+  if (sup) { const L = dzBoxItems(dzBoxEngineSpec({ ...s, lid: 'lift' })); if (L.error) return L.error;
+    const top = items.find(i => i.name === 'Top'), rim = L.items.find(i => i.name === 'Lid rim'), plate = L.items.find(i => i.name === 'Lid');
+    if (!top || !rim) return 'This box has no top to support';
+    const ledge = Math.max(2, +s.ledge || 8), tr = dzBxBig(top.rings), rr = dzBxBig(rim.rings), a = dzBxMid(tr), b = dzBxMid(rr);
+    const rim0 = [rr.map(q => ({ x: q.x - b.x + a.x, y: q.y - b.y + a.y }))], hole = dzBxOffset(rim0, -ledge);
+    if (!hole.length) return 'The ledge is too wide for this box';
+    put(top, dzBxClip('ctDifference', top.rings, hole)); top.name = 'Top support';
+    if (lid === 'lift') { const nr = dzBxOffset(rim0, -ledge - clear); if (!nr.length) return 'The ledge is too wide for this box';
+      put(rim, nr); items.push(plate, rim); } }
+  if (key) { const plate = items.find(i => i.name === 'Lid'), rim = items.find(i => i.name === 'Lid rim'); if (!plate || !rim) return null;
+    const pw = 8, gap = Math.max(16, +s.keyGap || 24), sl = (it) => { const m = dzBxMid(dzBxBig(it.rings)), w = pw + clear, t = T + clear;
+      return [-1, 1].map(k => [{ x: m.x + k * gap / 2 - w / 2, y: m.y - t / 2 }, { x: m.x + k * gap / 2 + w / 2, y: m.y - t / 2 }, { x: m.x + k * gap / 2 + w / 2, y: m.y + t / 2 }, { x: m.x + k * gap / 2 - w / 2, y: m.y + t / 2 }]); };
+    if (rim.bb.w < gap + pw + 10 || rim.bb.h < 12) return 'The lid is too small for a key handle';
+    put(plate, dzBxClip('ctDifference', plate.rings, sl(plate))); put(rim, dzBxClip('ctDifference', rim.rings, sl(rim)));
+    /* the key: a grip with rounded top corners, two prongs as long as the lid is thick (plate and rim) and a hair more */
+    const W = gap + pw + 16, H = 20, P = 2 * T + 0.5, r = 6, pts = [];
+    for (let i = 0; i <= 8; i++) { const t = Math.PI + i / 16 * Math.PI; pts.push({ x: r + r * Math.cos(t), y: r + r * Math.sin(t) }); }
+    for (let i = 8; i <= 16; i++) { const t = Math.PI + i / 16 * Math.PI; pts.push({ x: W - r + r * Math.cos(t), y: r + r * Math.sin(t) }); }
+    const pr = (cx) => [{ x: cx + pw / 2, y: H }, { x: cx + pw / 2, y: H + P }, { x: cx - pw / 2, y: H + P }, { x: cx - pw / 2, y: H }];
+    pts.push({ x: W, y: H }, ...pr(W / 2 + gap / 2), ...pr(W / 2 - gap / 2), { x: 0, y: H });
+    const kr = [pts]; items.push({ name: 'Key handle', rings: kr, bb: dzBxBox(kr) }); }
+  return null; }
 /* Any engine spec (box, drawer, cupboard, cabinet) worked out and laid flat in rows. */
-function dzBoxLay(e) { let pl;
+function dzBoxItems(e) { let pl;
+  try { pl = DZ_BOX.plan(e); } catch (err) { console.warn(err); return { error: 'That box could not be made: ' + err.message }; } if (pl.error) return { error: pl.error };
+  let pans; try { pans = DZ_BOX.panels(pl, Math.max(0, +e.fit || 0)); } catch (err) { console.warn(err); return { error: 'That box could not be made: ' + err.message }; }
+  const items = [];
+  for (const pn of pans) { if (pn.sceneOnly) continue; const rings = DZ_BOX.rings(pn, 0, 0, false); if (!rings.length) continue; items.push({ name: pn.name, rings, bb: dzBxBox(rings) }); }
+  return { items, pl }; }
+function dzBoxLay(e, fix) { let pl;
   /* a setting the engine cannot build shows as a message in the panel, never as a broken page */
   try { pl = DZ_BOX.plan(e); } catch (err) { console.warn(err); return { error: 'That box could not be made: ' + err.message }; } if (pl.error) return { error: pl.error };
   let pans; try { pans = DZ_BOX.panels(pl, Math.max(0, +e.fit || 0)); } catch (err) { console.warn(err); return { error: 'That box could not be made: ' + err.message }; }
@@ -2065,6 +2116,7 @@ function dzBoxLay(e) { let pl;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const r of rings) for (const q of r) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
     items.push({ name: pn.name, rings, bb: { x0, y0, w: x1 - x0, h: y1 - y0 } }); }
   if (!items.length) return { error: 'That box made no parts' };
+  if (fix) { let why; try { why = fix(items, pl); } catch (err) { console.warn(err); why = 'That box could not be made: ' + err.message; } if (why) return { error: why }; }
   items.sort((a, b) => b.bb.h - a.bb.h);   /* tallest first, so each row is about one height */
   const gap = Math.max(6, pl.T * 2), area = items.reduce((a, it) => a + (it.bb.w + gap) * (it.bb.h + gap), 0), rowMax = Math.max(...items.map(it => it.bb.w), Math.sqrt(area) * 1.5);
   let x = 0, y = 0, rowH = 0, W = 0;
@@ -2085,6 +2137,10 @@ function dzBoxForm(s) {
   let l = seg('lid', lid, lids);
   if (book) l += num('bkOver', 'Overhang', s.bkOver, 'How far the covers stand past the walls', 0, 20, 0.5) + seg('bkSpine', s.bkSpine === 'square' ? 'square' : 'round', [['round', 'Round', 'The spine curves round in a half circle'], ['square', 'Square', 'A flat spine, with a bend at each corner']])
     + `<div class="dz-shg">Latch</div>${seg('bkLatchType', s.bkLatchType || 'tab', DZ_BOX.bookLatches)}`;
+  if ((kind === 'box' || kind === 'poly') && (lid === 'lift' || lid === 'open')) { l += `<div class="dz-shg">Support top</div>` + seg('support', s.support ? '1' : '0', [['0', 'None', 'The walls are open at the top, as usual'], ['1', 'Support top', 'A top plate jointed into the walls like the bottom, with a hole in it: holds a tall box square. A lift-off lid drops its rim into the hole']]);
+    if (s.support) l += num('ledge', 'Ledge', s.ledge || 8, 'How far the support top reaches in from the walls', 2, 40, 0.5); }
+  if ((kind === 'box' || kind === 'poly') && lid === 'lift') { l += `<div class="dz-shg">Lid handle</div>` + seg('liftKey', s.liftKey ? '1' : '0', [['0', 'None', 'No handle'], ['1', 'Key', 'Two slots through the lid and its rim, and a key that pushes into them as a handle']]);
+    if (s.liftKey) l += num('keyGap', 'Prongs', s.keyGap || 24, 'From one prong of the key to the other, centre to centre', 16, 80); }
   h += sec('bx-lid', kind === 'poly' ? 'Top' : 'Lid and hinge', l);
   if (book) h += sec('bx-flex', 'Flex cut', seg('bkPat', s.bkPat || 'straight', DZ_BOX.bendPatterns.filter(p => p.id !== 'custom').map(p => [p.id, p.name, p.tip]))
     + num('bkSlit', 'Slit', s.bkSlit, 'How wide each cut is', 0.2, 3, 0.1) + num('bkPitch', 'Pitch', s.bkPitch, 'From one column of cuts to the next; smaller bends more easily', 1, 10, 0.1) + num('bkLen', 'Length', s.bkLen, 'How long each cut is between bridges', 5, 60) + num('bkBridge', 'Bridge', s.bkBridge, 'Solid wood left between two cuts in a column', 1, 10, 0.5), false, s.bkPat || 'straight');
@@ -2104,7 +2160,7 @@ function dzBoxMount(el) { const s = dzBoxSpec(), host = $('#dz-bxform', el);
   const redo = (form) => { dzBoxSave(s); if (form) host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s); };
   host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s);
   host.addEventListener('click', (e) => { const b = e.target.closest('[data-bx]'); if (!b) return; const k = b.dataset.bx, v = b.dataset.v;
-    if (k === 'inside' || k === 'tray') s[k] = v === '1'; else s[k] = v;
+    if (['inside', 'tray', 'support', 'liftKey'].includes(k)) s[k] = v === '1'; else s[k] = v;
     /* the first time the book is picked it gets a book's size, as FORMAthing does */
     if (k === 'lid' && v === 'book' && !s.bkSized) Object.assign(s, { w: 150, h: 210, d: 45, bkSized: true }); redo(true); });
   let t = null; host.addEventListener('input', (e) => { const k = e.target.dataset.bxn; if (!k) return; const v = matNum(e.target.value); if (v == null) return; s[k] = v; clearTimeout(t); t = setTimeout(() => redo(false), 250); });

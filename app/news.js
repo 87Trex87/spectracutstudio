@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 28, when: '2026-12-08', added: [
+    'Box maker, Box and Poly with a Lift-off or Open lid: Support top. A top plate jointed into the walls like the bottom, with a hole in it, holds a tall box square. A lift-off lid drops its rim into the hole. Ledge sets how far it reaches in.',
+    'Box maker, Lift-off lid: Key handle. Two slots go through the lid and its rim, and a key piece pushes into them as a handle. Prongs sets how far apart they are.'],
+    test: 'Box maker, Poly, Lift-off, turn on Support top and Key: check the Top support has a hole, the lid rim fits it, and the lid and rim both have two slots for the Key handle.' },
   { build: 27, when: '2026-12-08', added: [
     'Apps has its own place in the main strip on the left, under Design, so Box maker and the cupboard and cabinet maker are one tap away. The Apps section in the Design side panel is gone.'],
     test: 'Tap Apps in the left strip and open Box maker: Apps stays lit while you are in it.' },
