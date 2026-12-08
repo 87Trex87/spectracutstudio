@@ -591,3 +591,8 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asm[data-iso="0"] .dz-asmright { display:block; } .dz-asm[data-iso="0"] .dz-asmright > .dz-asm3d { position:absolute; inset:0; }
 @media (max-aspect-ratio: 1/1) { .dz-asmside .dz-asmprops { min-height:0; } }
 .dz-3dbar { flex-wrap:wrap; justify-content:center; max-width:calc(100% - 12px); width:max-content; }
+.dz-asmright > .dz-asmiso { width:156px; padding:4px 6px; gap:3px; overflow:hidden; justify-content:center; }
+.dz-asmright > .dz-asmiso .dz-isobox svg { max-height:96px; } .dz-asmright > .dz-asmiso .dz-isobar { justify-content:center; gap:4px; } .dz-asmright > .dz-asmiso .dz-ib { width:24px; height:24px; }
+.dz-asmright > .dz-asmiso .dz-af.dz-asmy { display:grid; grid-template-columns:auto minmax(0,1fr) 24px; gap:3px 4px; align-items:center; }
+.dz-asmright > .dz-asmiso .dz-af.dz-asmy > span:first-child { font-size:10px; } .dz-asmright > .dz-asmiso .dz-af.dz-asmy input[type=range] { grid-column:2 / 4; height:18px; }
+.dz-asmright > .dz-asmiso .dz-af.dz-asmy input.in { grid-column:1 / 3; width:100%; height:22px !important; min-height:0; padding:0 4px; } .dz-asmright > .dz-asmiso .dz-af.dz-asmy > span.muted { display:none; }

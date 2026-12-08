@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 66, when: '2026-12-08', added: [
+    'Assemble: on a phone held upright the mini map column is a little wider and its controls are packed tighter, so it fits without a scroll bar.'
+  ], test: 'On a phone held upright, pick a part in Assemble and check the mini map column has no scroll bar.' },
   { build: 65, when: '2026-12-08', added: [
     'Assemble: on a phone held upright the mini map now sits beside the 3D view instead of over it, so it no longer covers the 3D buttons.',
     'Assemble: a new button on the tool strip shows or hides the mini map, and remembers your choice.'
