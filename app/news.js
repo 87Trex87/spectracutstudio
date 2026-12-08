@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 49, when: '2026-12-08', added: [
+    'Box maker: a box sent to a design now uses Sits on in Assemble. A Lift-off lid sits on the Bottom, resting on the walls (or the Top support), and a tray sits right on the Bottom, so moving or nudging them keeps them lined up. They land exactly where the Box maker puts them. A hinged lid still hinges, and a slide lid stays in its grooves.',
+    'Assemble: Sits on keeps the way a part faces, so a tray floor stays inside up and a lid inside down.' ], test: 'Send a Box with a Lift-off lid and a tray: the Lid and Tray Bottom show Sits on Bottom with grey strings, and the 3D box looks the same as in the Box maker.' },
   { build: 48, when: '2026-12-08', added: [
     'Assemble: Sits on. A part can sit over another, centred on it and turned the same way, like a lid on the Bottom. By default it rests on top of the walls, so it follows their height; On the part rests it right on that part. Across and Back slide it, Y lifts it, and anything riding on it comes along.',
     'Assemble: set it in the panel, or drag the new sit tool above a picked card onto the card it sits on. It shows on the map as a grey double line with an arrow at the part sat on.',

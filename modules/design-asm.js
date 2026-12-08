@@ -160,9 +160,10 @@ function dzAsmModel(S) { const A = dzAsmDoc(S), parts = dzAsmParts(S), T = +A.T 
     const corners = (o) => { const pts = []; for (const q of o.rings[0]) for (const z of [0, o.t]) pts.push(V3(q.x, q.y, z).applyMatrix4(o.m)); return pts; };
     const top = Math.max(...(cd.sitAuto ? out.filter(o => o.root === B.root && o.root !== it.root) : [B]).flatMap(corners).map(v => v.y));
     const bc = B.rings[0].reduce((s, q) => s.add(V3(q.x, q.y, B.t / 2).applyMatrix4(B.m)), V3(0, 0, 0)).multiplyScalar(1 / B.rings[0].length);
-    const c1 = V3(0, 0, 0).setFromMatrixColumn(B.m, 0).setY(0).normalize(), c3 = V3(0, -1, 0), c2 = c3.clone().cross(c1).normalize();
+    /* it keeps the way it faces: a lid's inside down, a tray floor's inside up */
+    const up = V3(0, 0, 0).setFromMatrixColumn(it.m, 2).y > 0, c1 = V3(0, 0, 0).setFromMatrixColumn(B.m, 0).setY(0).normalize(), c3 = V3(0, up ? 1 : -1, 0), c2 = c3.clone().cross(c1).normalize();
     const g = parts.find(p => p.id === it.id).g, lc = it.rings[0].reduce((s, q) => ({ x: s.x + q.x / it.rings[0].length, y: s.y + q.y / it.rings[0].length }), { x: 0, y: 0 });
-    const o = V3(bc.x + cd.sx, top + it.t, bc.z + cd.sz).addScaledVector(c1, -lc.x).addScaledVector(c2, -lc.y);
+    const o = V3(bc.x + cd.sx, top + (up ? 0 : it.t), bc.z + cd.sz).addScaledVector(c1, -lc.x).addScaledVector(c2, -lc.y);
     const nm = new THREE.Matrix4().set(c1.x, c2.x, c3.x, o.x, c1.y, c2.y, c3.y, o.y, c1.z, c2.z, c3.z, o.z, 0, 0, 0, 1), D = nm.clone().multiply(it.m.clone().invert());
     /* with it go its own group and the groups of anything riding on it (Lid attachments, handles) */
     const riders = new Set(parts.filter(p => { const k = dzAsmCard(A, p); return (k.type === 'lidpart' && (k.to === it.id || (!k.to && cd.type === 'lid'))) || (k.type === 'handle' && dzAsmHost(A, parts, k) === it.id); }).map(p => out.find(o => o.id === p.id)?.root).filter(Boolean));
@@ -254,6 +255,9 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
   objs.map(o => o.id).filter(id => !placed.has(id)).forEach((id, k) => pos.set(id, { x: (k % 5) * 190 + 10, y: y0 + Math.floor(k / 5) * 150 }));
   objs.forEach(({ id }) => { const P = by.get(id); cards[id] = { ...pos.get(id), ...(P ? { type: P.type, m: P.m.toArray().map(x => Math.round(x * 1e5) / 1e5), ...(P.anim ? { anim: P.anim } : {}), ...(P.to ? { to: P.to } : {}), ...(P.on ? { on: P.on } : {}), ...(P.slots ? { slots: P.slots } : {}) } : {}) };
     if (place.has(id)) cards[id].pos = place.get(id);
+    /* the Box maker's lift-off lid sits on the walls and its tray on the Bottom, as in Assemble's Sits on */
+    const bot = L.find(Q => Q.name === 'Bottom');
+    if (bot && P && P.id !== bot.id) { if (P.type === 'lid' && model.lid === 'lift') cards[id].sit = bot.id; else if (P.name === 'Tray Bottom') { cards[id].sit = bot.id; cards[id].sitAuto = false; } }
     if (P?.type === 'lid' && model.lid) cards[id].opens = model.lid === 'hinged' || model.lid === 'lift' || model.lid === 'slide' ? model.lid : 'lift'; });
   return { T, cards, links, kind: opts.kind || 'custom', ...(opts.kind === 'poly' ? { sides: opts.sides } : {}) }; }
 
