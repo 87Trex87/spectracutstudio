@@ -446,3 +446,31 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-3dsw button:hover { transform: scale(1.15); }
 .dz-3dinfo { position: absolute; right: 10px; top: 10px; background: rgba(0,0,0,.35); padding: 3px 7px; border-radius: 3px; }
 .dz-viewseg { z-index: 3; } .dz-zoom[hidden] { display: none; }
+
+/* Assemble (build 34): the mind map of parts beside the 3D view */
+.dz-asm { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: grid; grid-template-rows: auto 1fr; }
+.dz-asmtop { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--bg2); min-width: 0; }
+.dz-asmtop .dz-sp { flex: 1; } .dz-asmtop .dz-asmtip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.dz-asmtop .dz-ib.on { color: var(--accent); border-color: var(--accent); } .dz-asmtop .dz-ib[disabled] { opacity: .35; }
+.dz-asmbody { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+.dz-asm[data-full=map] .dz-asmbody, .dz-asm[data-full="3d"] .dz-asmbody { grid-template-columns: 1fr; }
+.dz-asm[data-full=map] .dz-asmright, .dz-asm[data-full="3d"] .dz-asmleft { display: none; }
+.dz-asmleft { display: grid; grid-template-rows: 1fr auto; min-height: 0; border-right: 1px solid var(--line); }
+.dz-asmmap { position: relative; min-height: 0; overflow: hidden; background: var(--bg) radial-gradient(circle, var(--line) 1px, transparent 1.2px) 0 0 / 20px 20px; }
+#dz-asmsvg { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; }
+.dz-asmzoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 2px; padding: 2px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 4px; }
+.dz-asmzoom .dz-ib { width: 26px; height: 26px; font-size: 15px; }
+.dz-asmprops { max-height: 42vh; overflow-y: auto; border-top: 1px solid var(--line); background: var(--bg2); }
+.dz-asmhd { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; } .dz-asmhd b { font-size: 12.5px; }
+.dz-asmact { display: flex; gap: 6px; margin-top: 6px; }
+.dz-asmright { position: relative; min-height: 0; } .dz-asm3d { position: absolute; inset: 0; overflow: hidden; }
+.dz-asmcard { cursor: grab; } .dz-asmcard:active { cursor: grabbing; }
+.dz-asmbg { fill: var(--bg3); stroke-width: 2; } .dz-asmcard.on .dz-asmbg { stroke: var(--accent) !important; stroke-width: 3; }
+.dz-asmnm { fill: var(--ink); font-size: 11.5px; font-weight: 600; } .dz-asmty { fill: var(--ink2); font-size: 10px; }
+.dz-asmshape { fill: #c8a165; fill-opacity: .35; stroke: var(--ink2); stroke-width: .8; }
+.dz-asmedge { stroke-linecap: round; pointer-events: none; } .dz-asmehit { stroke: transparent; stroke-width: 14; stroke-linecap: round; cursor: crosshair; }
+.dz-asmehit:hover { stroke: rgba(232,154,69,.35); }
+.dz-asmlink { fill: none; stroke: #1fb5a8; stroke-width: 2.5; pointer-events: none; } .dz-asmlink.on { stroke: var(--accent); stroke-width: 4; }
+.dz-asmlhit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; } .dz-asmldot { fill: #1fb5a8; pointer-events: none; }
+.dz-asmrub { stroke-dasharray: 6 4; }
+@media (max-aspect-ratio: 1/1) { .dz-asmbody { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } .dz-asmprops { max-height: 24vh; } .dz-asmleft { border-right: 0; border-bottom: 1px solid var(--line); } .dz-asmtop .dz-asmtip { display: none; } }

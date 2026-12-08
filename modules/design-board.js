@@ -204,6 +204,7 @@ function dzWire(S) {
     if (a === 'undo' || a === 'redo') { const from = a === 'undo' ? S.undo : S.redo, to = a === 'undo' ? S.redo : S.undo; if (!from.length) return; to.push(JSON.stringify(S.doc)); S.doc = JSON.parse(from.pop()); S.sel = S.sel.filter(id => S.doc.objs.some(x => x.id === id)); S.nsel = new Set(); dzChanged(S); }
     if (a === 'fit') { S.moved = false; dzFit(S); }
     if (a === 'export') dzExport(S);
+    if (a === 'asm') dzAsmOpen(S);
     if (a === 'image') { if (ro) return; dzAddImage(S, await pickFile('image/*')); }
     if (a === 'svg') { if (ro) return; const f = await pickFile('.svg,image/svg+xml'); if (f) dzImportSvg(S, f); }
     if (a === 'morecol') { const d = dialog(`<h2>LightBurn colours</h2><div class="lb-pal">${LB_COLORS.map(([nn, c, nm]) => `<button type="button" data-c="${c}" data-tip="${nn} ${nm}"><span style="background:${c}"></span><small>${nn}</small></button>`).join('')}</div><div class="row end"><button class="btn" data-x>Cancel</button></div>`);

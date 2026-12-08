@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 34, when: '2026-12-08', added: [
+    'Design Studio: Assemble, in the top bar. A map of every part as a card beside a 3D view. Give a part a type (Floor, Wall, Lid, Door, Divider), then drag from one of its edges to an edge of another part and watch it fold up in 3D.',
+    'Assemble: click an edge to set its joint (Fingers, Slots, Tabs or Plain). Click a link to change its fold angle, nudge it along, up or in, or flip it. Lids open hinged, lift-off or sliding with the Open button. Click a part in 3D to pick its card.',
+    'Assemble: show the map, the 3D view, or both side by side. Undo, redo and Esc work while it is open, and the links are saved with the design.' ], test: 'Send a box from the Box maker, open Assemble, make the Bottom the Floor and drag its four edges to the bottom edges of the walls. Then link the Back top edge to the Top, make the Top a Lid and press Open.' },
   { build: 33, when: '2026-12-08', added: [
     'Box maker and cabinet maker: undo and redo. Use the arrow buttons beside the app name, or Ctrl+Z and Ctrl+Y (Ctrl+Shift+Z also redoes). Every change counts, including drags in the front view and Reset.' ], test: 'Change a few settings and drag a line in the cabinet front view, then undo and redo them all with the buttons and the keys.' },
   { build: 32, when: '2026-12-08', added: [

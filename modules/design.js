@@ -18,7 +18,7 @@ const DZ_TOOLS = [['select', 'Select and move', '<path d="M5 3l14 8-6 2-3 6z"/>'
   ['measure', 'Measure a distance (M)', '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>']];
 const DZ_FONTS = ['Inter', 'Arial', 'Georgia', 'Times New Roman', 'Courier New', 'Impact', 'Comic Sans MS', 'Brush Script MT'];
 const DZ_HAIR = 0.1;   /* mm: export stroke width */
-const dzDoc = (r) => { try { const d = JSON.parse(r?.doc || '{}'); return { objs: Array.isArray(d.objs) ? d.objs : [], ...(d.board ? { board: d.board } : {}) }; } catch { return { objs: [] }; } };
+const dzDoc = (r) => { try { const d = JSON.parse(r?.doc || '{}'); return { objs: Array.isArray(d.objs) ? d.objs : [], ...(d.board ? { board: d.board } : {}), ...(d.asm ? { asm: d.asm } : {}) }; } catch { return { objs: [] }; } };
 const dzRefs = (r) => [...new Set([r.thumb_ref, ...dzDoc(r).objs.filter(o => o.t === 'image').map(o => o.ref)].filter(Boolean))];
 const dzId = () => Math.random().toString(36).slice(2, 9);
 const r2 = (n) => Math.round(n * 100) / 100;

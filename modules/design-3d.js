@@ -27,7 +27,7 @@ function dz3dShapes(rings) {
 function dz3dFrame(f, H, dy = 0) { const { A, ea, eh, ec } = f, o = { x: A.x + eh.x * H, y: A.y + eh.y * H + dy, z: A.z + eh.z * H };
   return new THREE.Matrix4().set(ea.x, -eh.x, ec.x, o.x, ea.y, -eh.y, ec.y, o.y, ea.z, -eh.z, ec.z, o.z, 0, 0, 0, 1); }
 /* The parts of a model: [{ name, rings, m (Matrix4), t }]. src: [{ e, only, dy }], over: { panel name: rings }. */
-function dz3dParts(model) { const out = [];
+function dz3dParts(model) { if (model.parts) { const out = model.parts.slice(); out.pl = model.pl || {}; return out; } const out = [];
   for (const src of model.src) { let pl; try { pl = DZ_BOX.plan(src.e); } catch (err) { return { error: err.message }; } if (pl.error) return { error: pl.error };
     const pans = DZ_BOX.panels(pl, Math.max(0, +src.e.fit || 0)), T = pl.T;
     for (const pn of pans) { if (pn.boardOnly || (src.only && !src.only.includes(pn.name))) continue;
@@ -74,9 +74,13 @@ function dz3dBuild(V, model) { $('.dz-3dmsg', V.box).hidden = true;
   dz3dRoles(V, parts.pl, model);
   dz3dGrid(V); $('[data-3d="tray"]', V.box).hidden = !V.parts.some(p => p.role === 'tray'); $('[data-3d="open"]', V.box).hidden = !V.parts.some(p => p.role && p.role !== 'tray');
   $('.dz-3dinfo', V.box).textContent = `${Math.round(V.size.x)} × ${Math.round(V.size.y)} × ${Math.round(V.size.z)} mm · grid 10 mm, bold lines every 100 mm`;
-  if (!V.framed) dz3dFit(V); dz3dPose(V); V.draw(); }
+  if (!V.framed) dz3dFit(V); dz3dPose(V); dz3dHi(V, V.hiId); V.draw(); }
+/* One part shown picked, in the accent colour (Assemble). */
+function dz3dHi(V, id) { if (!V) return; V.hiId = id; if (!V.parts || !window.THREE) return;
+  const hi = V.matHi ||= new THREE.MeshStandardMaterial({ color: '#e89a45', emissive: 0x3a2000, roughness: 0.7, metalness: 0, side: THREE.DoubleSide });
+  for (const p of V.parts) if (p.mesh && V.mat) p.mesh.material = id && p.id === id ? hi : V.mat; V.draw?.(); }
 /* What moves when it opens, and how: a part's role and, for turning ones, its axis. */
-function dz3dRoles(V, pl, model) { const P = V.parts, wb = (p) => new THREE.Box3().setFromObject(p.mesh), Z = pl.Z || V.size.z, Y = pl.Y || V.size.y;
+function dz3dRoles(V, pl, model) { if (model.parts) return; const P = V.parts, wb = (p) => new THREE.Box3().setFromObject(p.mesh), Z = pl.Z || V.size.z, Y = pl.Y || V.size.y;
   const lid = P.filter(p => /^Lid( |$)/.test(p.name) || p.name === 'Key handle'), lidKind = model.lid || pl.lid;
   if (lid.length) { const bb = lid.reduce((b, p) => b.union(wb(p)), new THREE.Box3()), T = pl.T || 3;
     for (const p of lid) { p.role = 'lid';
@@ -129,7 +133,11 @@ function dz3dWire(el, V) { const box = V.box; let drag = null;
     if (drag.pan) { const k = o.d / box.clientHeight * 0.8, c = Math.cos(o.th), s = Math.sin(o.th); o.tx = drag.o.tx - (dx * c) * k; o.tz = drag.o.tz + (dx * s) * k; o.ty = drag.o.ty + dy * k; }
     else { o.th = drag.o.th - dx * 0.008; o.ph = Math.max(0.08, Math.min(Math.PI - 0.08, drag.o.ph - dy * 0.008)); }
     V.draw(); });
-  box.addEventListener('pointerup', () => { drag = null; }); box.addEventListener('contextmenu', (e) => e.preventDefault());
+  /* a click that did not turn the view picks the part under it, where the screen asks (Assemble) */
+  box.addEventListener('pointerup', (e) => { const dn = drag; drag = null; if (!dn || !V.onPick || !V.parts || !V.cam || Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > 4) return;
+    const r = V.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), V.cam);
+    const hit = ray.intersectObjects(V.parts.map(p => p.mesh), false)[0]; V.onPick(hit ? V.parts.find(p => p.mesh === hit.object) : null); });
+  box.addEventListener('contextmenu', (e) => e.preventDefault());
   box.addEventListener('wheel', (e) => { if (e.target.tagName !== 'CANVAS') return; e.preventDefault(); V.orb.d *= e.deltaY < 0 ? 0.88 : 1.14; V.draw(); }, { passive: false });
   box.addEventListener('click', (e) => { const b = e.target.closest('[data-3d],[data-3dc]'); if (!b) return;
     if (b.dataset['3dc']) { localStorage.setItem('scs_3d_col', b.dataset['3dc']); V.mat?.color.set(b.dataset['3dc']); return V.draw?.(); }
