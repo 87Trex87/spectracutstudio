@@ -1,6 +1,12 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 62, when: '2026-12-08', added: [
+    'Assemble: changing a part on the board (cutting a hole or notch with Subtract, Weld, Combine, Separate, or editing its nodes) no longer drops it from Assemble. It keeps its card, place and joins, each join moved to the edge most like the one it was on.',
+    'Assemble: Swap, under the Type of a card, puts another shape in the place of that part. The two trade cards and joins.',
+    'Assemble: when a part is deleted, its card goes and the edges it was joined to on other cards show red and dashed, listed under Edge joints with a button to clear them. Joining something there clears the mark too.',
+    'Assemble: the Edge label on a picked belt now sits inside the card, centred, clear of the belt.',
+  ], test: 'Cut a hole in a part on the board, open Assemble (it should be in place), then delete a part and look for the red edges.' },
   { build: 61, when: '2026-12-08', added: [
     'Assemble: fixed the move arrows moving several parts at once. They were on the belt, so they shifted everything joined on past it. Now a card has a Position section that moves only that part from its spot (Across, Up and Back) and can turn it over, while what is joined to it stays put.',
     'Assemble: a belt now only shows its fold angle and Remove. Up in Position is the same as the Y lift by the little box.',

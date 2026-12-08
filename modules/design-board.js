@@ -172,7 +172,7 @@ function dzBool(S, op) {
   const subs = dzFromC(C.Clipper.CleanPolygons(sol, 0.01 * DZ_CS));
   const at = S.doc.objs.indexOf(P[0]); S.doc.objs = S.doc.objs.filter(o => !P.includes(o));
   if (!subs.length) { S.sel = []; dzChanged(S); return toast('Nothing was left.'); }
-  const r = { id: dzId(), t: 'path', c: P[0].c }; dzSetSubs(r, subs); S.doc.objs.splice(Math.min(at, S.doc.objs.length), 0, r); S.sel = [r.id]; dzChanged(S);
+  const r = { id: P[0].id, t: 'path', c: P[0].c, ...(P[0].name ? { name: P[0].name } : {}), ...(P[0].g ? { g: P[0].g } : {}) }; dzSetSubs(r, subs); S.doc.objs.splice(Math.min(at, S.doc.objs.length), 0, r); S.sel = [r.id]; dzChanged(S);
 }
 function dzAlign(S, how) {
   const L = dzObjs(S); if (!L.length) return; const ref = L.length > 1 ? dzBoxOf(L) : { x: 0, y: 0, w: S.rec.sheet_w, h: S.rec.sheet_h }; dzPush(S);
@@ -246,7 +246,7 @@ function dzWire(S) {
     if (a === 'nodeedit') { if (L.some(x => x.t !== 'path' && x.t !== 'text' && x.t !== 'image')) { dzPush(S); const P = dzToPath(S, L); S.sel = P.slice(0, 1).map(x => x.id); dzChanged(S); } else if (L.length > 1) S.sel = [L[0].id]; return setTool('node'); }
     if (a === 'simpobj') { S.tool = 'node'; return dzNodeAct(S, 'n-simp'); }
     if (a === 'combine') { dzPush(S); const P = dzToPath(S, L).filter(x => x.t === 'path'); if (P.length < 2) { S.undo.pop(); return toast('Select two or more shapes.'); }
-      const r = { id: dzId(), t: 'path', c: P[0].c }; dzSetSubs(r, P.flatMap(x => JSON.parse(JSON.stringify(x.subs)))); const at = S.doc.objs.indexOf(P[0]);
+      const r = { id: P[0].id, t: 'path', c: P[0].c, ...(P[0].name ? { name: P[0].name } : {}), ...(P[0].g ? { g: P[0].g } : {}) }; dzSetSubs(r, P.flatMap(x => JSON.parse(JSON.stringify(x.subs)))); const at = S.doc.objs.indexOf(P[0]);
       S.doc.objs = S.doc.objs.filter(x => !P.includes(x)); S.doc.objs.splice(Math.min(at, S.doc.objs.length), 0, r); S.sel = [r.id]; return dzChanged(S); }
     if (a === 'separate') { dzPush(S); const ids = [];
       for (const o of L) { if (o.t !== 'path' || o.subs.length < 2) { ids.push(o.id); continue; }
@@ -256,6 +256,8 @@ function dzWire(S) {
         const depth = (i) => { let d = 0, k = owner[i]; while (k >= 0 && d < 50) { d++; k = owner[k]; } return d; }, groups = new Map();
         o.subs.forEach((s, i) => { const root = depth(i) % 2 === 1 ? owner[i] : i; if (!groups.has(root)) groups.set(root, []); groups.get(root).push(s); });
         const at = S.doc.objs.indexOf(o), made = [...groups.values()].map(subs => { const r = { id: dzId(), t: 'path', c: o.c }; dzSetSubs(r, subs); return r; });
+        /* the biggest piece keeps the shape's id and name, so its Assemble card stays with it */
+        const big = made.reduce((b, r) => { const x = dzSubsBox(r.subs); return x.w * x.h > b.a ? { r, a: x.w * x.h } : b; }, { r: null, a: -1 }).r; if (big) { big.id = o.id; if (o.name) big.name = o.name; if (o.g) big.g = o.g; }
         S.doc.objs.splice(at, 1, ...made); ids.push(...made.map(x => x.id)); }
       S.sel = ids; return dzChanged(S); }
     if (a === 'del') { dzPush(S); S.doc.objs = S.doc.objs.filter(x => !L.includes(x)); S.sel = []; dzChanged(S); }

@@ -579,3 +579,6 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asm[data-insp="0"] .dz-asmside .dz-asmiso { display:none; }
 .dz-asmprops .dz-appadg { grid-template-columns:repeat(3, 24px); grid-template-rows:repeat(3, 24px); }
 .dz-appadv label.dz-appadz { grid-template-columns:46px 22px minmax(0,1fr) 22px; gap:2px; } .dz-appadz .dz-ib { width:22px !important; height:22px !important; }
+.dz-asmlost { stroke:#e5484d; stroke-width:3.5; stroke-dasharray:4 3; }
+.dz-aplost { display:flex; align-items:center; gap:6px; margin-top:6px; padding:4px 6px; border:1px dashed #e5484d; border-radius:5px; color:#ff8a8d; font-size:11px; } .dz-aplost span { flex:1; }
+.dz-asmprops select[data-segk="swap"] { margin-top:6px; }
