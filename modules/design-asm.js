@@ -214,6 +214,17 @@ function dzAsmChildM(H, l, cg, ce) { const { d, nc, E } = dzAsmFoldDirs(H, l), {
   const c1 = E.clone().multiplyScalar(f.x).addScaledVector(d, g.x), c2 = E.clone().multiplyScalar(f.y).addScaledVector(d, g.y);
   const c4 = O.clone().addScaledVector(E, -(Q.x * f.x + Q.y * f.y)).addScaledVector(d, -(Q.x * g.x + Q.y * g.y));
   return { m: new THREE.Matrix4().set(c1.x, c2.x, nc.x, c4.x, c1.y, c2.y, nc.y, c4.y, c1.z, c2.z, nc.z, c4.z, 0, 0, 0, 1), O, d, nc, E }; }
+/* A new link between two parts that already stand together in 3D: fit its fold (angle, flip, offset) to where the
+   part that folds off it stands now, as the Box maker's links are fitted, so joining it again changes nothing. */
+function dzAsmFitLink(S, A, i, M) { const l = A.links[i], P = dzAsmParts(S), by = new Map(P.map(p => [p.id, p])), T = +A.T || 3, it = (id) => M.parts.find(o => o.id === id);
+  const [pa, ch] = dzAsmFoldFrom(A, P)[i] ? [l.b, l.a] : [l.a, l.b], pp = M.placed.get(pa[0]), cp = M.placed.get(ch[0]), par = by.get(pa[0]), C = by.get(ch[0]);
+  if (!pp || !cp || !par || !C || it(pa[0])?.root !== it(ch[0])?.root || !par.g.edges[pa[1]] || !C.g.edges[ch[1]]) return;
+  const H = dzAsmHinge(pp, par.g, pa[1], dzAsmCard(A, par).j[pa[1]] || 'fingers', T), { f, Q, g } = dzAsmChildEdge(C.g, ch[1]);
+  const lin = (u) => new THREE.Vector3(u.x, u.y, 0).transformDirection(cp.m), dt = lin(g), Et = lin(f), ec = new THREE.Vector3().setFromMatrixColumn(cp.m, 2).normalize();
+  const k = { ang: r2(Math.atan2(dt.dot(H.n), -dt.dot(H.w)) * 180 / Math.PI), flip: Et.dot(H.e) > 0 }, { d, nc, E } = dzAsmFoldDirs(H, k);
+  const c4 = new THREE.Vector3().setFromMatrixPosition(cp.m); if (nc.dot(ec) < 0) c4.addScaledVector(ec, T);
+  const off = c4.addScaledVector(E, Q.x * f.x + Q.y * f.y).addScaledVector(d, Q.x * g.x + Q.y * g.y).sub(H.O0);
+  Object.assign(l, k, { ox: r2(off.dot(E)), oy: r2(off.dot(d)), oz: r2(off.dot(nc)) }); if (!l.flip) delete l.flip; for (const q of ['ox', 'oy', 'oz']) if (!l[q]) delete l[q]; }
 const dzAsmAnim = (a) => !a ? null : a.turn ? { role: a.role, turn: { o: dzV3(a.turn.o), ax: dzV3(a.turn.ax), a: a.turn.a } } : a.move ? { role: a.role, move: dzV3(a.move) } : null;
 function dzAsmModel(S) { const A = dzAsmDoc(S), parts = dzAsmParts(S), T = +A.T || 3, by = new Map(parts.map(p => [p.id, p]));
   if (!parts.length) return { error: 'There are no closed shapes on the board to assemble.' };
@@ -281,7 +292,7 @@ function dzAsmModel(S) { const A = dzAsmDoc(S), parts = dzAsmParts(S), T = +A.T 
     it.role = L.role || 'lid'; it.turn = L.turn; it.move = L.move; }
   for (const it of out) { const cd = A.cards[it.id]; if (cd?.type !== 'handle' || cd.ride === false || !/^(lid|door)$/.test(cd.on || 'lid')) continue; const H = out.find(o => o.id === dzAsmHost(A, parts, cd)); if (!H || !(H.turn || H.move)) continue;
     it.role = H.role || cd.on || 'lid'; it.turn = H.turn; it.move = H.move; }
-  return { parts: out, pl: { T } }; }
+  return { parts: out, pl: { T }, placed }; }
 
 /* ---------- Box maker and cabinet maker: sent already joined up ----------
    The app's own 3D model says where every part goes. Two parts' edges that lie along each other (parallel, within
@@ -787,7 +798,9 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
       const hit = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.dataset?.edge && !x.dataset.edge.startsWith(g.id + ':')); if (!hit) return;
       const [id2, i2] = hit.dataset.edge.split(':'), a = [g.id, g.e], b = [id2, +i2], same = (x, y) => x[0] === y[0] && x[1] === y[1];
       /* an edge joins one other edge: a new link from it takes the place of an old one */
-      dzAsmMut(S, (A) => { A.links = A.links.filter(l => !same(l.a, a) && !same(l.b, a) && !same(l.a, b) && !same(l.b, b)); A.links.push({ a, b, ang: 90 }); U().sel = { link: A.links.length - 1 }; }); } };
+      const M0 = window.THREE ? dzAsmModel(S) : null;
+      dzAsmMut(S, (A) => { A.links = A.links.filter(l => !same(l.a, a) && !same(l.b, a) && !same(l.a, b) && !same(l.b, b)); A.links.push({ a, b, ang: 90 }); U().sel = { link: A.links.length - 1 };
+        if (M0?.placed) try { dzAsmFitLink(S, A, A.links.length - 1, M0); } catch {} }); } };
   svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', () => { d = null; $('#dz-asmrub', svg)?.setAttribute('d', ''); });
   /* tools that pop up over an edge: take its links away, or set its joint */
   /* tools for an edge of the picked card, always in one place under it: hover an edge (and rest on it a moment, so
