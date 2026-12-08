@@ -265,6 +265,7 @@ function dzAsmOpen(S) { if ($('#dz-asm', S.el)) return;
       ${vb('map', 'The map only', '<rect x="3" y="4" width="18" height="16" rx="1"/><rect x="6" y="8" width="5" height="4"/><rect x="13" y="12" width="5" height="4"/><path d="M11 10h2v4"/>')}
       ${vb('split', 'Map and 3D side by side', '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16"/>')}
       ${vb('3d', 'The 3D view only', '<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>')}<span class="dz-div"></span>
+      <button type="button" class="dz-ib" data-fs aria-label="Full screen" data-tip="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button type="button" class="btn small" data-a="asm-close" data-tip="Back to the board (Esc)">Done</button></div>
     <div class="dz-asmbody"><div class="dz-asmleft"><div class="dz-asmmap"><svg id="dz-asmsvg" xmlns="http://www.w3.org/2000/svg"></svg>
         <div class="dz-asmzoom"><button type="button" class="dz-ib" data-asz="0.8" data-tip="Zoom in">+</button><button type="button" class="dz-ib" data-asz="1.25" data-tip="Zoom out">−</button><button type="button" class="dz-ib" data-asz="0" data-tip="Fit every card">⤢</button></div><div class="dz-asmpop" id="dz-asmpop" hidden></div></div>
@@ -319,21 +320,25 @@ function dzAsmFitView(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(
   svg.setAttribute('viewBox', `${S.asmUI.view.x} ${S.asmUI.view.y} ${S.asmUI.view.w} ${S.asmUI.view.h}`); }
 function dzAsmMapDraw(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S), by = new Map(P.map(p => [p.id, p])), sel = S.asmUI.sel || {}, svg = $('#dz-asmsvg', ov);
   const linked = new Set(); (A.links || []).forEach(l => { linked.add(l.a.join(':')); linked.add(l.b.join(':')); });
+  /* The picked link's two ends: their edges light up and get a label, the other links fade. */
+  const SL = sel.link != null && A.links?.[sel.link], ends = new Set(SL ? [SL.a.join(':'), SL.b.join(':')] : []);
   const links = (A.links || []).map((l, i) => { const pa = by.get(l.a[0]), pb = by.get(l.b[0]); const a = pa && dzAsmEdgePt(A, pa, l.a[1]), b = pb && dzAsmEdgePt(A, pb, l.b[1]); if (!a || !b) return '';
     const k = Math.max(40, Math.hypot(b.x - a.x, b.y - a.y) * 0.35), d = `M${r2(a.x)} ${r2(a.y)}C${r2(a.x + a.nx * k)} ${r2(a.y + a.ny * k)} ${r2(b.x + b.nx * k)} ${r2(b.y + b.ny * k)} ${r2(b.x)} ${r2(b.y)}`;
-    return `<g data-link="${i}"><path class="dz-asmlhit" d="${d}"/><path class="dz-asmlink ${sel.link === i ? 'on' : ''}" d="${d}"/><circle class="dz-asmldot" cx="${r2(a.x)}" cy="${r2(a.y)}" r="4"/><circle class="dz-asmldot" cx="${r2(b.x)}" cy="${r2(b.y)}" r="4"/></g>`; }).join('');
+    return `<g data-link="${i}" class="${SL ? sel.link === i ? 'top' : 'dim' : ''}"><path class="dz-asmlhit" d="${d}"/><path class="dz-asmlink ${sel.link === i ? 'on' : ''}" d="${d}"/><circle class="dz-asmldot" cx="${r2(a.x)}" cy="${r2(a.y)}" r="4"/><circle class="dz-asmldot" cx="${r2(b.x)}" cy="${r2(b.y)}" r="4"/></g>`; }).join('');
   const cards = P.map(p => { const c = dzAsmCard(A, p), f = dzAsmFit(p.g), on = sel.card === p.id, X = (q) => r2(f.ox + q.x * f.k), Y = (q) => r2(f.oy + q.y * f.k);
     const d = p.g.rings.map(r => 'M' + r.map(q => X(q) + ' ' + Y(q)).join('L') + 'Z').join('');
-    const edges = p.g.edges.map((E, i) => { const key = p.id + ':' + i, j = c.j[i], isOn = on && sel.edge === i, col = isOn ? 'var(--accent)' : linked.has(key) ? '#1fb5a8' : j ? DZ_ASM_JCOL[j] : 'var(--ink3)';
+    const edges = p.g.edges.map((E, i) => { const key = p.id + ':' + i, j = c.j[i], isOn = (on && sel.edge === i) || ends.has(key), col = isOn ? 'var(--accent)' : linked.has(key) ? '#1fb5a8' : j ? DZ_ASM_JCOL[j] : 'var(--ink3)';
       const ln = `x1="${X(E.a)}" y1="${Y(E.a)}" x2="${X(E.b)}" y2="${Y(E.b)}"`;
-      return `<line class="dz-asmedge" ${ln} stroke="${col}" stroke-width="${isOn || linked.has(key) ? 4 : j ? 3 : 2}"/><line class="dz-asmehit" data-edge="${key}" ${ln}><title>${esc(dzAsmName(S, p.o, p.i))}, edge ${i + 1}${j ? ': ' + DZ_ASM_JOINTS.find(x => x[0] === j)[1] : ''}. Drag to another part's edge to join them, click to set its joint</title></line>`; }).join('');
+      return `<line class="dz-asmedge" ${ln} stroke="${col}" stroke-width="${isOn || linked.has(key) ? 4 : j ? 3 : 2}"/><line class="dz-asmehit" data-edge="${key}" ${ln}><title>${esc(dzAsmName(S, p.o, p.i))}, edge ${i + 1}${j ? ': ' + DZ_ASM_JOINTS.find(x => x[0] === j)[1] : ''}. Drag to another part's edge to join them, click to set its joint</title></line>`; }).join('')
+      + p.g.edges.map((E, i) => { if (!ends.has(p.id + ':' + i)) return ''; const mx = (+X(E.a) + +X(E.b)) / 2, my = (+Y(E.a) + +Y(E.b)) / 2;
+        return `<g class="dz-asmelab" transform="translate(${r2(mx)} ${r2(my)})"><rect x="-23" y="-9" width="46" height="18" rx="9"/><text y="4" text-anchor="middle">Edge ${i + 1}</text></g>`; }).join('');
     const nm = dzAsmName(S, p.o, p.i);
     return `<g class="dz-asmcard ${on ? 'on' : ''}" data-card="${p.id}" transform="translate(${r2(c.x)} ${r2(c.y)})"><rect class="dz-asmbg" width="${DZ_ASM_CW}" height="${DZ_ASM_CH}" rx="8" stroke="${DZ_ASM_COL[c.type]}"/>
       <rect x="1" y="1" width="${DZ_ASM_CW - 2}" height="20" rx="7" fill="${DZ_ASM_COL[c.type]}" opacity=".22"/><text x="8" y="15" class="dz-asmnm">${esc(nm.length > 16 ? nm.slice(0, 15) + '…' : nm)}</text><text x="${DZ_ASM_CW - 8}" y="15" text-anchor="end" class="dz-asmty">${c.flip ? 'Over · ' : ''}${c.rot ? c.rot + '° · ' : ''}${DZ_ASM_TYPES.find(t => t[0] === c.type)[1]}</text>
       <path class="dz-asmshape" d="${d}" fill-rule="evenodd"/>${edges}
       ${on ? `<g transform="translate(${DZ_ASM_CW - 58} -30)"><g class="dz-asmtool" data-cardrot="${p.id}"><title>Turn it 15°. Drag to turn it round in 15° steps, Shift-click to turn it back</title><rect width="26" height="24" rx="5"/><path d="M8.5 15.5a5.5 5.5 0 1 0 1.6-6.4"/><path d="M8.5 5.5v4h4"/></g>
         <g class="dz-asmtool ${c.flip ? 'on' : ''}" data-cardflip="${p.id}" transform="translate(32 0)"><title>Turn it over, so the other side faces out</title><rect width="26" height="24" rx="5"/><path d="M13 4v16"/><path d="M10 8l-5 4 5 4zM16 8l5 4-5 4z"/></g></g>` : ''}</g>`; }).join('');
-  svg.innerHTML = `<g>${links}</g>${cards}<path id="dz-asmrub" class="dz-asmlink dz-asmrub" d=""/>`; }
+  svg.innerHTML = `<g>${links}</g>${cards}${SL ? `<g class="dz-asmtoplink">${links.match(/<g data-link="\d+" class="top">.*?<\/g>/)?.[0] || ''}</g>` : ''}<path id="dz-asmrub" class="dz-asmlink dz-asmrub" d=""/>`; }
 /* The panel under the map: what the picked card, edge or link is, and how to change it. */
 function dzAsmProps(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S), by = new Map(P.map(p => [p.id, p])), sel = S.asmUI.sel || {}, box = $('#dz-asmprops', ov), { sec, seg, num } = dzAf;
   const T = num('asn', 'T', 'Thick', +A.T || 3, 'The sheet thickness every part is made from', 1, 12, 0.5);

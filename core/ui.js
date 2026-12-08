@@ -116,6 +116,10 @@ const UI = {
     const fs = $('#fs-btn');
     if (!document.fullscreenEnabled) fs.hidden = true;
     fs.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+    /* Pages that hide the top bar carry their own [data-fs] button. */
+    document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-fs]'); if (b && document.fullscreenEnabled) fs.onclick(); });
+    const fsOn = () => document.querySelectorAll('#fs-btn, [data-fs]').forEach(b => b.classList.toggle('fs-on', !!document.fullscreenElement));
+    document.addEventListener('fullscreenchange', fsOn);
     $('#open-btn').onclick = () => Files.open();
     $('#help-btn').onclick = () => Tour.page();
     $('#ws-badge').onclick = () => Start.switcher();

@@ -474,7 +474,10 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asmright { position: relative; min-height: 0; } .dz-asm3d { position: absolute; inset: 0; overflow: hidden; }
 .dz-asmcard { cursor: grab; } .dz-asmcard:active { cursor: grabbing; }
 .dz-asmbg { fill: var(--bg3); stroke-width: 2; } .dz-asmcard.on .dz-asmbg { stroke: var(--accent) !important; stroke-width: 3; }
-.dz-asmnm { fill: var(--ink); font-size: 11.5px; font-weight: 600; } .dz-asmty { fill: var(--ink2); font-size: 10px; }
+#dz-asmsvg text { stroke: none; font-family: inherit; }
+.dz-asmnm { fill: var(--ink); font-size: 11px; font-weight: 500; letter-spacing: .01em; } .dz-asmty { fill: var(--ink2); font-size: 9.5px; font-weight: 400; }
+[data-link].dim .dz-asmlink { opacity: .18; } [data-link].dim .dz-asmldot { opacity: .2; } .dz-asmtoplink { pointer-events: none; }
+.dz-asmelab { pointer-events: none; } .dz-asmelab rect { fill: var(--accent); } .dz-asmelab text { fill: var(--accent-ink); font-size: 10px; font-weight: 600; }
 .dz-asmshape { fill: #c8a165; fill-opacity: .35; stroke: var(--ink2); stroke-width: .8; }
 .dz-asmedge { stroke-linecap: round; pointer-events: none; } .dz-asmehit { stroke: transparent; stroke-width: 14; stroke-linecap: round; cursor: crosshair; }
 .dz-asmehit:hover { stroke: rgba(232,154,69,.35); }

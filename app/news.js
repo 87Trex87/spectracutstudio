@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 39, when: '2026-12-08', added: [
+    'Full screen button now also sits in the design editor and Assemble top bars, so it is always in reach.',
+    'Assemble: picking a link fades the other links and tags both ends with which edge they join, so it stands out from the tangle.',
+    'Assemble: lighter, easier to read text on the part cards.' ], test: 'In Assemble, click a link: both edges light up with an Edge tag and the other links fade. Try the full screen button in the editor and in Assemble.' },
   { build: 38, when: '2026-12-08', added: [
     'Box maker: a box or poly box sent to a design now arrives in Assemble already placed on the little exploded box, with the Project set to Box or Poly, so moving a part follows the same places.' ], test: 'Send a box and a poly box from the Box maker, open Assemble: no project question, every place on the little box is filled and the 3D box is the right size.' },
   { build: 37, when: '2026-12-08', added: [

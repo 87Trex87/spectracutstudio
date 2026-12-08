@@ -48,6 +48,7 @@ function dzBuild(S) {
       ${dzB('board', 'grid', 'Grid, snapping and symmetry')}${dzB('fit', 'fit', 'Fit the sheet on screen (0)')}${dzB('image', 'image', 'Add a picture (engraves)')}${dzB('svg', 'svg', 'Import an SVG file')}
       <button type="button" class="dz-tb dz-appslink" data-a="asm" data-tip="Assemble: join the parts edge to edge on a map, and see them go together in 3D"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="6" rx="1"/><rect x="14" y="14" width="7" height="6" rx="1"/><path d="M10 7c5 0 4 10 4 10"/></svg><span>Assemble</span></button>
       <a class="dz-tb dz-appslink" href="#design-apps" data-tip="Box maker, cabinet maker and other apps that make parts">${dzI('grid')}<span>Apps</span></a>
+      <button type="button" class="dz-ib" data-fs aria-label="Full screen" data-tip="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button type="button" class="dz-export" data-a="export" data-tip="Save it as SVG for LightBurn, or PNG">${dzI('export')}<span>Export</span></button></div>
     <div class="dz-ctx" id="dz-ctx"></div>
     <div class="dz-main ${S.fold ? 'folded' : ''}" id="dz-main">
