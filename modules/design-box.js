@@ -2065,6 +2065,7 @@ function dzBoxParts(s) { const kind = s.kind || 'box', lid = dzBoxEngineSpec(s).
    no lid, just the opening. KEY HANDLE: two slots through the lid and its rim, and a flat key whose two prongs push
    down through both, standing up as the handle. Clipper works in hundredths of a micron: 1000 to the millimetre. */
 const DZ_BX_CS = 1000;
+const dzBxCircle = (cx, cy, r) => Array.from({ length: 64 }, (_, i) => ({ x: cx + r * Math.cos(i / 64 * Math.PI * 2), y: cy + r * Math.sin(i / 64 * Math.PI * 2) }));
 const dzBxC = (rings) => rings.map(r => r.map(q => ({ X: Math.round(q.x * DZ_BX_CS), Y: Math.round(q.y * DZ_BX_CS) })));
 const dzBxR = (paths) => paths.map(p => p.map(q => ({ x: q.X / DZ_BX_CS, y: q.Y / DZ_BX_CS })));
 function dzBxOffset(rings, mm) { const C = ClipperLib, o = new C.ClipperOffset(2, 0.25), out = new C.Paths(); o.AddPaths(dzBxC(rings), C.JoinType.jtMiter, C.EndType.etClosedPolygon); o.Execute(out, mm * DZ_BX_CS); return dzBxR(out); }
@@ -2082,7 +2083,11 @@ function dzBoxExtras(s, items, pl, sup, key, lid) {
     const top = items.find(i => i.name === 'Top'), rim = L.items.find(i => i.name === 'Lid rim'), plate = L.items.find(i => i.name === 'Lid');
     if (!top || !rim) return 'This box has no top to support';
     const ledge = Math.max(2, +s.ledge || 8), tr = dzBxBig(top.rings), rr = dzBxBig(rim.rings), a = dzBxMid(tr), b = dzBxMid(rr);
-    const rim0 = [rr.map(q => ({ x: q.x - b.x + a.x, y: q.y - b.y + a.y }))], hole = dzBxOffset(rim0, -ledge);
+    let rim0 = [rr.map(q => ({ x: q.x - b.x + a.x, y: q.y - b.y + a.y }))];
+    /* a round hole: the biggest circle the rim's shape holds, centred */
+    if (s.holeShape === 'round') { const rad = Math.min(...rim0[0].map((p, i) => { const q = rim0[0][(i + 1) % rim0[0].length], dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1; return Math.abs((a.x - p.x) * dy - (a.y - p.y) * dx) / L; }));
+      rim0 = [dzBxCircle(a.x, a.y, rad)]; }
+    const hole = dzBxOffset(rim0, -ledge);
     if (!hole.length) return 'The ledge is too wide for this box';
     put(top, dzBxClip('ctDifference', top.rings, hole)); top.name = 'Top support';
     if (lid === 'lift') { const nr = dzBxOffset(rim0, -ledge - clear); if (!nr.length) return 'The ledge is too wide for this box';
@@ -2092,13 +2097,19 @@ function dzBoxExtras(s, items, pl, sup, key, lid) {
       return [-1, 1].map(k => [{ x: m.x + k * gap / 2 - w / 2, y: m.y - t / 2 }, { x: m.x + k * gap / 2 + w / 2, y: m.y - t / 2 }, { x: m.x + k * gap / 2 + w / 2, y: m.y + t / 2 }, { x: m.x + k * gap / 2 - w / 2, y: m.y + t / 2 }]); };
     if (rim.bb.w < gap + pw + 10 || rim.bb.h < 12) return 'The lid is too small for a key handle';
     put(plate, dzBxClip('ctDifference', plate.rings, sl(plate))); put(rim, dzBxClip('ctDifference', rim.rings, sl(rim)));
-    /* the key: a grip with rounded top corners, two prongs as long as the lid is thick (plate and rim) and a hair more */
-    const W = gap + pw + 16, H = 20, P = 2 * T + 0.5, r = 6, pts = [];
-    for (let i = 0; i <= 8; i++) { const t = Math.PI + i / 16 * Math.PI; pts.push({ x: r + r * Math.cos(t), y: r + r * Math.sin(t) }); }
-    for (let i = 8; i <= 16; i++) { const t = Math.PI + i / 16 * Math.PI; pts.push({ x: W - r + r * Math.cos(t), y: r + r * Math.sin(t) }); }
-    const pr = (cx) => [{ x: cx + pw / 2, y: H }, { x: cx + pw / 2, y: H + P }, { x: cx - pw / 2, y: H + P }, { x: cx - pw / 2, y: H }];
-    pts.push({ x: W, y: H }, ...pr(W / 2 + gap / 2), ...pr(W / 2 - gap / 2), { x: 0, y: H });
-    const kr = [pts]; items.push({ name: 'Key handle', rings: kr, bb: dzBxBox(kr) }); }
+    /* the key: a grip in the chosen style standing on a base line at y = H, two prongs below it as long as the lid is
+       thick (plate and rim) and a hair more */
+    const W = gap + pw + 16, H = 20, P = 2 * T + 0.5, st = s.keyStyle || 'round', rect = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+    let grip, hole = [];
+    if (st === 'square') grip = [rect(0, 0, W, H)];
+    else if (st === 'arch') { const R2 = W / 2, pts = [{ x: W, y: R2 + 2 }]; for (let i = 0; i <= 32; i++) { const t = i / 32 * Math.PI; pts.push({ x: R2 + R2 * Math.cos(t), y: R2 + 2 - R2 * Math.sin(t) }); } pts.push({ x: 0, y: R2 + 2 });
+      grip = [pts]; hole = [dzBxCircle(R2, R2 + 2 - R2 / 2.4, Math.max(5, R2 / 2.4 - 3))]; grip = dzBxClip('ctUnion', grip, [rect(0, R2, W, R2 + 2)]); }
+    else if (st === 'ring') { const R2 = W / 2; grip = dzBxClip('ctUnion', [dzBxCircle(R2, R2, R2)], [rect(4, R2, W - 4, 2 * R2 + 2)]); hole = [dzBxCircle(R2, R2, R2 - 6)]; }
+    else { const r = 6, pts = []; for (let i = 0; i <= 8; i++) { const t = Math.PI + i / 16 * Math.PI; pts.push({ x: r + r * Math.cos(t), y: r + r * Math.sin(t) }); }
+      for (let i = 8; i <= 16; i++) { const t = Math.PI + i / 16 * Math.PI; pts.push({ x: W - r + r * Math.cos(t), y: r + r * Math.sin(t) }); } pts.push({ x: W, y: H }, { x: 0, y: H }); grip = [pts]; }
+    const base = dzBxBox(grip).y0 + dzBxBox(grip).h, prongs = [-1, 1].map(k => rect(W / 2 + k * gap / 2 - pw / 2, base - 0.01, W / 2 + k * gap / 2 + pw / 2, base + P));
+    let kr = dzBxClip('ctUnion', grip, prongs); if (hole.length) kr = dzBxClip('ctDifference', kr, hole);
+    items.push({ name: 'Key handle', rings: kr, bb: dzBxBox(kr) }); }
   return null; }
 /* Any engine spec (box, drawer, cupboard, cabinet) worked out and laid flat in rows. */
 function dzBoxItems(e) { let pl;
@@ -2138,9 +2149,9 @@ function dzBoxForm(s) {
   if (book) l += num('bkOver', 'Overhang', s.bkOver, 'How far the covers stand past the walls', 0, 20, 0.5) + seg('bkSpine', s.bkSpine === 'square' ? 'square' : 'round', [['round', 'Round', 'The spine curves round in a half circle'], ['square', 'Square', 'A flat spine, with a bend at each corner']])
     + `<div class="dz-shg">Latch</div>${seg('bkLatchType', s.bkLatchType || 'tab', DZ_BOX.bookLatches)}`;
   if ((kind === 'box' || kind === 'poly') && (lid === 'lift' || lid === 'open')) { l += `<div class="dz-shg">Support top</div>` + seg('support', s.support ? '1' : '0', [['0', 'None', 'The walls are open at the top, as usual'], ['1', 'Support top', 'A top plate jointed into the walls like the bottom, with a hole in it: holds a tall box square. A lift-off lid drops its rim into the hole']]);
-    if (s.support) l += num('ledge', 'Ledge', s.ledge || 8, 'How far the support top reaches in from the walls', 2, 40, 0.5); }
+    if (s.support) l += seg('holeShape', s.holeShape === 'round' ? 'round' : 'same', [['same', 'Same shape', 'The hole follows the shape of the box'], ['round', 'Round', 'A round hole, the biggest that fits, centred']]) + num('ledge', 'Ledge', s.ledge || 8, 'How far the support top reaches in from the walls', 2, 40, 0.5); }
   if ((kind === 'box' || kind === 'poly') && lid === 'lift') { l += `<div class="dz-shg">Lid handle</div>` + seg('liftKey', s.liftKey ? '1' : '0', [['0', 'None', 'No handle'], ['1', 'Key', 'Two slots through the lid and its rim, and a key that pushes into them as a handle']]);
-    if (s.liftKey) l += num('keyGap', 'Prongs', s.keyGap || 24, 'From one prong of the key to the other, centre to centre', 16, 80); }
+    if (s.liftKey) l += seg('keyStyle', s.keyStyle || 'round', [['round', 'Rounded', 'A grip with rounded top corners'], ['square', 'Square', 'A plain square grip'], ['arch', 'Arch', 'A half-round grip with a finger hole'], ['ring', 'Ring', 'A round loop to hook a finger through']]) + num('keyGap', 'Prongs', s.keyGap || 24, 'From one prong of the key to the other, centre to centre', 16, 80); }
   h += sec('bx-lid', kind === 'poly' ? 'Top' : 'Lid and hinge', l);
   if (book) h += sec('bx-flex', 'Flex cut', seg('bkPat', s.bkPat || 'straight', DZ_BOX.bendPatterns.filter(p => p.id !== 'custom').map(p => [p.id, p.name, p.tip]))
     + num('bkSlit', 'Slit', s.bkSlit, 'How wide each cut is', 0.2, 3, 0.1) + num('bkPitch', 'Pitch', s.bkPitch, 'From one column of cuts to the next; smaller bends more easily', 1, 10, 0.1) + num('bkLen', 'Length', s.bkLen, 'How long each cut is between bridges', 5, 60) + num('bkBridge', 'Bridge', s.bkBridge, 'Solid wood left between two cuts in a column', 1, 10, 0.5), false, s.bkPat || 'straight');

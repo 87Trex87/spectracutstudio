@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 29, when: '2026-12-08', added: [
+    'Box maker, Support top: the hole can be Same shape as the box or Round. With a lift-off lid, the lid rim takes the same shape so it drops into the hole.',
+    'Box maker, Key handle: four grip styles, Rounded, Square, Arch (with a finger hole) and Ring.'],
+    test: 'Box maker, Poly, Lift-off, Support top Round and Key Ring: the top has a round hole, the rim is round, and the key is a loop.' },
   { build: 28, when: '2026-12-08', added: [
     'Box maker, Box and Poly with a Lift-off or Open lid: Support top. A top plate jointed into the walls like the bottom, with a hole in it, holds a tall box square. A lift-off lid drops its rim into the hole. Ledge sets how far it reaches in.',
     'Box maker, Lift-off lid: Key handle. Two slots go through the lid and its rim, and a key piece pushes into them as a handle. Prongs sets how far apart they are.'],
