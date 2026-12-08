@@ -428,3 +428,11 @@ body[data-view="design-edit"] #topbar { display: none; }
 #dz-appsvg { stroke: none; } #dz-appsvg text { stroke: none; } .dz-cabtop { fill: #9aa1a6; }
 .dz-apppanel input.in { min-height: 0; height: 22px; padding: 0 5px; border-radius: 3px; font-size: 11.5px; }
 .dz-dmode { display: inline-flex; flex-wrap: nowrap; gap: 2px; margin: 0 6px; } .dz-dmode .dz-tb.on { border-color: var(--accent); color: var(--ink); }
+/* build 30: icon buttons in one row, a narrower panel */
+.dz-appx { grid-template-columns: auto 1fr 224px; }
+.dz-apppanel { padding: 6px; gap: 5px; } .dz-apppanel .dz-sb { padding: 2px 6px 6px; } .dz-apppanel .dz-sec > summary { padding: 6px 7px; }
+.dz-apppanel .dz-seg { flex-wrap: nowrap; } .dz-apppanel .dz-seg .dz-tb { flex: 1 1 0; min-width: 0; padding: 0 3px; overflow: hidden; text-overflow: ellipsis; font-size: 9.5px; letter-spacing: .03em; }
+.dz-segic .dz-tb svg, .dz-viewseg .dz-tb svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.dz-apppanel .dz-tb.on svg { stroke: var(--accent); } .dz-viewseg .dz-tb { width: 30px; justify-content: center; padding: 0; }
+.dz-apppanel select.dz-segsel { width: 100%; margin: 4px 0; padding: 0 4px; }
+.dz-af { grid-template-columns: 46px 1fr 52px; gap: 4px; font-size: 11px; } .dz-af.dz-aftxt { grid-template-columns: 46px 1fr; } .dz-af.dz-afauto { grid-template-columns: 46px 1fr auto; }

@@ -35,11 +35,82 @@ function dzAppsPage() {
 }
 /* Compact panel parts shared by the apps: folding sections that remember open or shut, buttons in a row, and
    number rows with a slider and a box that follow each other. The longer words live in the tooltips. */
+/* Icons for the app buttons, by setting and choice. A button with one shows only the icon; its name and what it does
+   are in the tooltip. 24 by 24, drawn in the line colour. */
+const DZ_AF_IC = {
+  'kind:box': '<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>',
+  'kind:slope': '<path d="M4 9l16-5v16H4z"/><path d="M4 9v11"/>',
+  'kind:poly': '<path d="M8 3h8l5 9-5 9H8l-5-9z"/>',
+  'kind:drawer': '<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M9 12h6"/>',
+  'kind:cupboard': '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M12 3v18M10 11v2M14 11v2"/>',
+  'kind:cabinet': '<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M11 3v18M3 9h8M3 15h8M6 6h2M6 12h2M15 11v2"/>',
+  'inside:0': '<rect x="7" y="7" width="10" height="10"/><path d="M3 4v4M21 4v4M3 6h18"/>',
+  'inside:1': '<rect x="4" y="4" width="16" height="16"/><path d="M8 12h8M8 10v4M16 10v4"/>',
+  'lid:closed': '<rect x="4" y="8" width="16" height="12"/><path d="M3 8h18"/>',
+  'lid:open': '<path d="M4 6v14h16V6"/>',
+  'lid:hinged': '<path d="M4 10v10h16V10"/><path d="M4 10l14-6"/><circle cx="4" cy="10" r="1.2"/>',
+  'lid:lift': '<path d="M4 12v8h16v-8"/><path d="M3 6h18M7 6v3h10V6"/>',
+  'lid:slide': '<path d="M4 10v10h16V10"/><path d="M2 7h14M13 4l3 3-3 3"/>',
+  'lid:book': '<path d="M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2z"/><path d="M5 18a2 2 0 012-2h12"/>',
+  'support:0': '<path d="M4 6v14h16V6"/>',
+  'support:1': '<path d="M4 6v14h16V6"/><path d="M4 6h5M15 6h5"/>',
+  'holeShape:same': '<path d="M8 3h8l5 9-5 9H8l-5-9z"/><path d="M10 8h4l2 4-2 4h-4l-2-4z"/>',
+  'holeShape:round': '<path d="M8 3h8l5 9-5 9H8l-5-9z"/><circle cx="12" cy="12" r="4"/>',
+  'liftKey:0': '<path d="M3 16h18M7 16v3h10v-3"/>',
+  'liftKey:1': '<path d="M3 16h18M7 16v3h10v-3"/><path d="M8 16V8a2 2 0 012-2h4a2 2 0 012 2v8"/>',
+  'keyStyle:round': '<path d="M4 17V9a3 3 0 013-3h10a3 3 0 013 3v8z"/><path d="M8 17v3M16 17v3"/>',
+  'keyStyle:square': '<path d="M4 17V6h16v11z"/><path d="M8 17v3M16 17v3"/>',
+  'keyStyle:arch': '<path d="M4 17a8 8 0 0116 0z"/><circle cx="12" cy="13" r="2"/><path d="M8 17v3M16 17v3"/>',
+  'keyStyle:ring': '<circle cx="12" cy="9" r="6"/><circle cx="12" cy="9" r="3"/><path d="M8 15v2h8v-2M9 17v3M15 17v3"/>',
+  'tray:0': '<path d="M4 6v14h16V6"/>',
+  'tray:1': '<path d="M4 6v14h16V6"/><path d="M7 10v6h10v-6"/>',
+  'bkSpine:round': '<path d="M16 4H10a6 8 0 000 16h6"/>',
+  'bkSpine:square': '<path d="M16 4H6v16h10"/>',
+  'cab.front:inset': '<rect x="3" y="4" width="18" height="16"/><rect x="6" y="7" width="12" height="10"/>',
+  'cab.front:overlay': '<rect x="5" y="6" width="14" height="12"/><rect x="3" y="4" width="18" height="16" stroke-dasharray="2 2"/>',
+  'hinge:left': '<rect x="6" y="3" width="12" height="18"/><path d="M6 7v2M6 15v2"/><circle cx="15" cy="12" r="1"/>',
+  'hinge:right': '<rect x="6" y="3" width="12" height="18"/><path d="M18 7v2M18 15v2"/><circle cx="9" cy="12" r="1"/>',
+  'hinge:out': '<rect x="3" y="3" width="18" height="18"/><path d="M12 3v18M3 7v2M3 15v2M21 7v2M21 15v2"/>',
+  'sel.hinge:L': '<rect x="6" y="3" width="12" height="18"/><path d="M6 7v2M6 15v2"/><circle cx="15" cy="12" r="1"/>',
+  'sel.hinge:R': '<rect x="6" y="3" width="12" height="18"/><path d="M18 7v2M18 15v2"/><circle cx="9" cy="12" r="1"/>',
+  'sel.hinge:D': '<rect x="3" y="3" width="18" height="18"/><path d="M12 3v18M3 7v2M3 15v2M21 7v2M21 15v2"/>',
+  'sel.type:open': '<rect x="4" y="3" width="16" height="18"/><path d="M4 12h16"/>',
+  'sel.type:door': '<rect x="4" y="3" width="16" height="18"/><circle cx="16" cy="12" r="1"/>',
+  'sel.type:drawer': '<rect x="3" y="6" width="18" height="12"/><path d="M9 10h6"/>',
+  'handle:cutout': '<rect x="3" y="5" width="18" height="14"/><path d="M9 5a3 3 0 006 0"/>',
+  'handle:slot': '<rect x="3" y="5" width="18" height="14"/><rect x="8" y="9" width="8" height="2" rx="1"/>',
+  'handle:knob': '<rect x="3" y="5" width="18" height="14"/><circle cx="12" cy="12" r="2.5"/>',
+  'handle:bar': '<rect x="3" y="5" width="18" height="14"/><path d="M8 13V9h8v4"/>',
+  'handle:none': '<rect x="3" y="5" width="18" height="14"/>',
+  'doorCatch:none': '<path d="M5 3v18M19 3v18"/>',
+  'doorCatch:stop': '<path d="M5 3v18"/><rect x="11" y="10" width="6" height="4"/>',
+  'doorCatch:magnet': '<path d="M5 3v18"/><path d="M11 8v5a3 3 0 006 0V8M11 10h2M15 10h2"/>',
+  'doorCatch:turn': '<path d="M5 3v18"/><rect x="9" y="10" width="10" height="4" rx="1"/><circle cx="14" cy="12" r=".8"/>',
+  'doorCatch:grip': '<path d="M5 3v18"/><path d="M5 7h5l1 2-1 2H5M5 13h5l1 2-1 2H5"/>',
+  'drawerCatch:none': '<rect x="3" y="6" width="18" height="12"/>',
+  'drawerCatch:grip': '<rect x="3" y="6" width="18" height="12"/><path d="M3 9h3M3 15h3"/>',
+  'bkLatchType:tab': '<path d="M4 4h12v16H4"/><path d="M16 10h3v4h-3"/>',
+  'bkLatchType:snap': '<path d="M4 4h12v16H4"/><path d="M16 8c3 2 3 6 0 8"/>',
+  'bkLatchType:key': '<path d="M4 4h12v16H4"/><circle cx="18" cy="12" r="2"/><path d="M18 14v4"/>',
+  'bkLatchType:magnet': '<path d="M4 4h12v16H4"/><path d="M17 8v5a2 2 0 004 0V8"/>',
+  'bkLatchType:none': '<path d="M4 4h12v16H4"/>',
+  'view:front': '<rect x="4" y="3" width="16" height="18"/><path d="M12 3v18M4 10h8"/>',
+  'view:parts': '<rect x="3" y="4" width="8" height="7"/><rect x="13" y="4" width="8" height="7"/><rect x="3" y="13" width="8" height="7"/><rect x="13" y="13" width="8" height="7"/>',
+  'x:addleft': '<rect x="11" y="4" width="10" height="16"/><path d="M3 12h6M6 9v6"/>',
+  'x:addright': '<rect x="3" y="4" width="10" height="16"/><path d="M15 12h6M18 9v6"/>',
+  'x:delcol': '<rect x="7" y="4" width="10" height="16"/><path d="M9 9l6 6M15 9l-6 6"/>',
+  'x:split': '<rect x="4" y="4" width="16" height="16"/><path d="M4 12h16"/>',
+  'x:mergeup': '<rect x="4" y="4" width="16" height="16"/><path d="M12 16V8M9 11l3-3 3 3"/>',
+  'x:mergedown': '<rect x="4" y="4" width="16" height="16"/><path d="M12 8v8M9 13l3 3 3-3"/>' };
+const dzAfIc = (k, v) => DZ_AF_IC[k + ':' + v] ? `<svg viewBox="0 0 24 24">${DZ_AF_IC[k + ':' + v]}</svg>` : '';
 const DZ_AF_KEY = 'scs_app_secs';
 function dzAfOpen(k, def) { try { const o = JSON.parse(localStorage.getItem(DZ_AF_KEY) || '{}'); return o[k] ?? def; } catch { return def; } }
 const dzAf = {
   sec: (k, title, body, open = true, note = '') => `<details class="dz-sec dz-afsec" data-afsec="${k}" ${dzAfOpen(k, open) ? 'open' : ''}><summary><span>${title}</span>${note ? `<i>${esc(note)}</i>` : ''}</summary><div class="dz-sb">${body}</div></details>`,
-  seg: (attr, k, v, opts) => `<div class="dz-seg">${opts.map(([id, l, t]) => `<button type="button" class="dz-tb ${String(v) === String(id) ? 'on' : ''}" data-${attr}="${k}" data-v="${id}" data-tip="${esc(t)}">${l}</button>`).join('')}</div>`,
+  /* one row: icon buttons where there are icons, a drop-down list where there are many choices and none */
+  seg: (attr, k, v, opts) => { const ic = opts.some(o => dzAfIc(k, o[0]));
+    if (!ic && opts.length > 4) return `<select class="in dz-segsel" data-segattr="${attr}" data-segk="${k}" data-tip="${esc(opts.find(o => String(o[0]) === String(v))?.[2] || '')}">${opts.map(([id, l]) => `<option value="${id}" ${String(v) === String(id) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    return `<div class="dz-seg ${ic ? 'dz-segic' : ''}">${opts.map(([id, l, t]) => { const i = dzAfIc(k, id); return `<button type="button" class="dz-tb ${String(v) === String(id) ? 'on' : ''}" data-${attr}="${k}" data-v="${id}" data-tip="${esc(i ? l + ': ' + t : t)}" aria-label="${esc(l)}">${i || l}</button>`; }).join('')}</div>`; },
   num: (attr, k, l, v, t, min, max, step = 1, u = 'mm') => `<div class="dz-af" data-tip="${esc(t)}"><span>${l}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v ?? min}" data-${attr}="${k}" aria-label="${esc(l)}"><span class="dz-afv"><input class="in" inputmode="decimal" data-${attr}="${k}" value="${v ?? ''}" aria-label="${esc(l)}">${u ? `<em>${u}</em>` : ''}</span></div>` };
 /* The shared screen. The preview zooms with the wheel or the buttons and pans by dragging. */
 function dzAppPage(id) { const a = DZ_APPS.find(x => x.id === id); if (!a) return '<p class="muted">No app by that name.</p>';
@@ -59,5 +130,8 @@ function dzAppMount(el, id) { const svg = $('#dz-appsvg', el); if (!svg) return;
   svg.addEventListener('pointerup', () => { drag = null; });
   /* a slider and its box follow each other; a folded section stays folded next time */
   el.addEventListener('input', (e) => { const r = e.target.closest('.dz-af'); if (r) r.querySelectorAll('input').forEach(i => { if (i !== e.target) i.value = e.target.value; }); }, true);
+  /* a drop-down choice acts as the button it stands for */
+  el.addEventListener('change', (e) => { const s = e.target.closest?.('select.dz-segsel'); if (!s) return; const b = document.createElement('button'); b.type = 'button'; b.hidden = true;
+    b.setAttribute('data-' + s.dataset.segattr, s.dataset.segk); b.dataset.v = s.value; s.after(b); b.click(); b.remove(); });
   el.addEventListener('toggle', (e) => { const d = e.target; if (!d.matches?.('[data-afsec]')) return; let o = {}; try { o = JSON.parse(localStorage.getItem(DZ_AF_KEY) || '{}'); } catch {} o[d.dataset.afsec] = d.open; localStorage.setItem(DZ_AF_KEY, JSON.stringify(o)); }, true);
   el._zoomFit = () => zoom(0); if (id === 'box') dzBoxMount(el); if (id === 'cabinet') dzCabMount(el); }

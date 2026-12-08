@@ -2157,7 +2157,7 @@ function dzBoxForm(s) {
     + num('bkSlit', 'Slit', s.bkSlit, 'How wide each cut is', 0.2, 3, 0.1) + num('bkPitch', 'Pitch', s.bkPitch, 'From one column of cuts to the next; smaller bends more easily', 1, 10, 0.1) + num('bkLen', 'Length', s.bkLen, 'How long each cut is between bridges', 5, 60) + num('bkBridge', 'Bridge', s.bkBridge, 'Solid wood left between two cuts in a column', 1, 10, 0.5), false, s.bkPat || 'straight');
   if ((kind === 'box' && !book) || kind === 'slope') h += sec('bx-in', 'Compartments', num('cols', 'Across', s.cols || 1, 'Compartments left to right', 1, 12, 1, '') + num('rows', 'Deep', s.rows || 1, 'Compartments front to back', 1, 12, 1, '')
     + (kind === 'box' ? seg('tray', s.tray ? '1' : '0', [['0', 'No tray', 'No inner tray'], ['1', 'Tray', 'A lift-out tray inside, with a finger slot each end']]) + (s.tray ? num('trayH', 'Tray', s.trayH || 30, 'How deep the tray is, outside', 10, 200) : '') : ''), false, `${s.cols || 1} × ${s.rows || 1}`);
-  h += sec('bx-mat', 'Material', num('t', 'Thickness', s.t, 'The sheet thickness', 1, 12, 0.5) + num('finger', 'Finger', s.finger, 'About how wide each finger is', 3, 40) + num('fit', 'Fit', s.fit, 'Extra gap in every joint, for a looser fit. Kerf is added at Export, not here', 0, 1, 0.05), false, `${r2(s.t)} mm`);
+  h += sec('bx-mat', 'Material', num('t', 'Thick', s.t, 'The sheet thickness', 1, 12, 0.5) + num('finger', 'Finger', s.finger, 'About how wide each finger is', 3, 40) + num('fit', 'Fit', s.fit, 'Extra gap in every joint, for a looser fit. Kerf is added at Export, not here', 0, 1, 0.05), false, `${r2(s.t)} mm`);
   return h;
 }
 function dzBoxPreview(el, s) { const svg = $('#dz-appsvg', el), st = $('#dz-bxstat', el), P = dzBoxParts(s); el._box = P;

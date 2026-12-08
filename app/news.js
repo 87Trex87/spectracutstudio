@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 30, when: '2026-12-08', added: [
+    'Box maker and cabinet maker: choices are icon buttons in a single row (hover for the name and what each does), long lists like the flex cut pattern are a drop-down, and the panel is narrower.'],
+    test: 'Open Box maker and the cabinet maker: every choice sits on one line as icons, and hovering one names it.' },
   { build: 29, when: '2026-12-08', added: [
     'Box maker, Support top: the hole can be Same shape as the box or Round. With a lift-off lid, the lid rim takes the same shape so it drops into the hole.',
     'Box maker, Key handle: four grip styles, Rounded, Square, Arch (with a finger hole) and Ring.'],
