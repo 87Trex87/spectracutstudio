@@ -1,6 +1,12 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 75, when: '2026-12-09', added: [
+    'Assemble: a card with no belts left now leaves the 3D view until a belt joins it again. The Floor always stays.',
+    'Assemble: pick a card for an eye button that hides its part in 3D to see behind it, and a button that takes every belt off that card.',
+    'Assemble: a new map button takes every belt off every card so you can start the build again. Undo brings them back.',
+    'Assemble: while dragging a belt, the edge it will join lights up before you let go.',
+  ], test: 'In Assemble pick a door, hide it, then take its belts off. Drag a belt from its edge to a side and watch the edge light up. Try the start again button, then Undo.' },
   { build: 74, when: '2026-12-09', added: [
     'Assemble: overlay cabinet doors now open exactly where the 3D view swings them, and a sloped box with a sliding lid no longer shifts a side when you unhook and rejoin a belt.',
   ], test: 'Make an overlay cabinet, send it to a design and press Open in Assemble. Make a sloped box with a sliding lid, unhook a side and rejoin it.' },

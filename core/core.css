@@ -461,6 +461,9 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asmpop { position: absolute; z-index: 4; display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 5px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
 .dz-asmpop[hidden] { display: none; } .dz-asmpop .dz-ib { width: 28px; height: 26px; } .dz-asmpop .dz-ib svg { width: 17px; height: 17px; } .dz-asmpop .dz-ib.on { color: var(--accent); border-color: var(--accent); } .dz-asmpop .dz-ib[disabled] { opacity: .35; }
 .dz-asmedge.hov { stroke: var(--accent) !important; stroke-width: 4.5 !important; }
+.dz-asmedge.snap { stroke: #fff !important; stroke-width: 7 !important; filter: drop-shadow(0 0 4px var(--accent)); }
+.dz-asmcard.snapto .dz-asmbg { stroke-width: 3; stroke-dasharray: 6 4; }
+.dz-asmcard.hid { opacity: .45; } .dz-asmcard.off .dz-asmbg { stroke-dasharray: 4 4; }
 .dz-asmpopt { font-size: 10.5px; color: var(--ink3); padding: 0 4px; } .dz-asmpop .dz-div { width: 1px; height: 18px; background: var(--line2); margin: 0 2px; }
 .dz-asmtool { cursor: pointer; } .dz-asmtool rect { fill: var(--bg2); stroke: var(--line2); } .dz-asmtool path { fill: none; stroke: var(--ink2); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .dz-asmtool:hover rect, .dz-asmtool.on rect { stroke: var(--accent); } .dz-asmtool:hover path, .dz-asmtool.on path { stroke: var(--accent); }
