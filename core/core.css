@@ -564,3 +564,16 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asmprops .dz-segic { flex-wrap:wrap; } .dz-asmprops .dz-segic .dz-tb { flex:1 0 38px; }
 .dz-asmprops .dz-apstp { grid-template-columns:44px 24px minmax(0,1fr) 24px 24px; }
 @media (max-aspect-ratio: 1/1) { .dz-asmleft { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; } .dz-asmprops { border-left:0; border-top:1px solid var(--line); max-height:34vh; } }
+/* Assemble, landscape: the side panel on the far left. The tool strip across its top, the settings, and the little box at the bottom like a mini map */
+.dz-asmouter { display:grid; grid-template-columns:272px minmax(0, 1fr); min-height:0; }
+.dz-asm[data-insp="0"] .dz-asmouter { grid-template-columns:auto minmax(0, 1fr); } .dz-asm[data-insp="0"] .dz-asmside { width:auto; border-right:1px solid var(--line); }
+.dz-asmside { display:flex; flex-direction:column; min-height:0; background:var(--bg2); border-right:1px solid var(--line); }
+.dz-asmside .dz-asmstrip { position:static; flex-direction:row; flex-wrap:wrap; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:5px 6px; gap:2px; }
+.dz-asm[data-insp="0"] .dz-asmside .dz-asmstrip { flex-direction:column; border-bottom:0; }
+.dz-asmside .dz-asmstripd { width:1px; height:auto; margin:3px 4px; } .dz-asm[data-insp="0"] .dz-asmside .dz-asmstripd { width:auto; height:1px; margin:3px 2px; }
+.dz-asmleft { grid-template-columns:minmax(0, 1fr); grid-template-rows:1fr; }
+.dz-asmside .dz-asmprops { flex:1; min-height:0; overflow-y:auto; border:0; }
+.dz-asmside .dz-asmiso { position:static; box-shadow:none; border:0; border-top:1px solid var(--line); border-radius:0; padding:8px; flex:none; background:var(--bg); }
+.dz-asmside .dz-asmisol { width:auto; flex:1; min-width:0; } .dz-asmside .dz-af.dz-asmy input[type=range] { height:110px; }
+@media (max-aspect-ratio: 1/1) { .dz-asmouter { grid-template-columns:minmax(0, 1fr); grid-template-rows:minmax(0, 1fr) auto; } .dz-asmside { order:2; max-height:40vh; border-right:0; border-top:1px solid var(--line); } }
+.dz-asm[data-insp="0"] .dz-asmside .dz-asmiso { display:none; }

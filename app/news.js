@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 59, when: '2026-12-08', added: [
+    'Assemble: the side panel now sits on the far left, with the tool strip across its top, the settings cards in the middle and the little box with its Y lift at the bottom, like a mini map. The map and 3D view get the rest of the screen.',
+  ], test: 'Open Assemble on a wide screen, pick a part, and place it from the little box at the bottom of the panel.' },
   { build: 58, when: '2026-12-08', added: [
     'Assemble: the settings now sit in a column beside the map instead of under it, so the map keeps its full height. They are grouped into cards (Type, Sits on, Slots, Edge joints; for a link Fold and Move) that fold away, and stay as you left them.',
     'Assemble: a new button on the map strip hides or shows the settings column.',

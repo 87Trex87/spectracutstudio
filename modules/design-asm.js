@@ -395,11 +395,10 @@ function dzAsmOpen(S) { if ($('#dz-asm', S.el)) return;
       ${vb('3d', 'The 3D view only', '<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>')}<span class="dz-div"></span>
       <button type="button" class="dz-ib" data-fs aria-label="Full screen" data-tip="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button type="button" class="btn small" data-a="asm-close" data-tip="Back to the board (Esc)">Done</button></div>
-    <div class="dz-asmbody"><div class="dz-asmleft"><div class="dz-asmmap"><svg id="dz-asmsvg" xmlns="http://www.w3.org/2000/svg"></svg>
-        <div class="dz-asmstrip" id="dz-asmstrip"></div><div class="dz-asmpop" id="dz-asmpop" hidden></div></div>
-      <div class="dz-apppanel dz-asmprops" id="dz-asmprops"></div></div>
+    <div class="dz-asmouter"><aside class="dz-asmside"><div class="dz-asmstrip" id="dz-asmstrip"></div><div class="dz-apppanel dz-asmprops" id="dz-asmprops"></div><div class="dz-asmiso" id="dz-asmiso" hidden></div></aside>
+    <div class="dz-asmbody"><div class="dz-asmleft"><div class="dz-asmmap"><svg id="dz-asmsvg" xmlns="http://www.w3.org/2000/svg"></svg><div class="dz-asmpop" id="dz-asmpop" hidden></div></div></div>
       <div class="dz-asmsplit" id="dz-asmsplit" data-tip="Drag to share the room between the map and the 3D view. Double-click for half and half"></div>
-      <div class="dz-asmright"><div class="dz-asm3d" id="dz-appstage"></div><div class="dz-asmiso" id="dz-asmiso" hidden></div></div></div>`;
+      <div class="dz-asmright"><div class="dz-asm3d" id="dz-appstage"></div></div></div></div>`;
   dzAsmSplit(ov, +localStorage.getItem('scs_asm_split') || 0.5);
   $('#dz', S.el).append(ov); S._asmEl = ov;
   dzAsmWire(S, ov); dzAsmFitView(S); dzAsmDraw(S);
