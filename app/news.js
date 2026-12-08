@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 24, when: '2026-12-08', added: [
+    'Selection box: drag left to right to take only what is wholly inside the box (solid outline), or right to left to take anything the box touches (dashed green).',
+    'The Design Studio side panel has an Apps section, so Box maker and the cabinet maker open from there as well as from the top bar.'
+  ], test: 'Draw a ring. Drag right to left across just its edge and it is selected; drag left to right over half of it and nothing is. Open a design with nothing selected and find Apps in the side panel.' },
   { build: 23, when: '2026-12-08', added: [
     'Cupboard, drawer and cabinet maker is open in Apps: Drawer, Cupboard and Cabinet tabs on FORMAthing joints, with a live preview of the parts and Send to a design.',
     'Cabinet: columns of sections, each open, a door or a drawer, with heights and widths you set or leave on Auto, shelves, single or double doors, and inset or overlay fronts.',

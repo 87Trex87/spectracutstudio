@@ -397,7 +397,9 @@ function dzWire(S) {
     if (d.pencil) return dzPclUp(S, d);
     if (d.make) { $('#dz-ghost', svg)?.remove(); dzMake(S, d.make, d.p0, d.moved ? d.cur : null); setTool('select'); return; }
     if (d.box === true) { $('#dz-ghost', svg)?.remove(); if (!d.moved) return; const x0 = Math.min(d.p0.x, d.cur.x), x1 = Math.max(d.p0.x, d.cur.x), y0 = Math.min(d.p0.y, d.cur.y), y1 = Math.max(d.p0.y, d.cur.y);
-      const ids = S.doc.objs.filter(o => !o.lock).filter(o => { const b = dzBounds(o); return b.x >= x0 && b.y >= y0 && b.x + b.w <= x1 && b.y + b.h <= y1; }).flatMap(o => dzGroupIds(S, o.id)); select(ids, d.add); return; }
+      /* left to right: only what is wholly inside; right to left: anything the box touches */
+      const R = { x0, y0, x1, y1 }, cross = d.cur.x < d.p0.x;
+      const ids = S.doc.objs.filter(o => !o.lock).filter(o => { const b = dzBounds(o); return cross ? dzTouches(o, b, R) : b.x >= x0 && b.y >= y0 && b.x + b.w <= x1 && b.y + b.h <= y1; }).flatMap(o => dzGroupIds(S, o.id)); select(ids, d.add); return; }
     if (d.moved && d.snap) { S.undo.push(d.snap); S.redo = []; dzPanel(S); dzSave(S); } };
   svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
   svg.addEventListener('dblclick', () => { if (S.tool === 'pen' && S.pen) dzPenFinish(S, false); });
@@ -432,7 +434,25 @@ function dzWire(S) {
   new ResizeObserver(() => { if (!S.view || !st.clientWidth) return; if (!S.moved) return dzFit(S); S.view.h = S.view.w * st.clientHeight / st.clientWidth; dzVB(S); }).observe(st);
 }
 function dzGhost(S, d) { const svg = $('#dz-svg', S.el); let g = $('#dz-ghost', svg); if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); g.id = 'dz-ghost'; g.setAttribute('class', 'dz-sel'); svg.appendChild(g); }
-  const x = Math.min(d.p0.x, d.cur.x), y = Math.min(d.p0.y, d.cur.y); g.setAttribute('x', x); g.setAttribute('y', y); g.setAttribute('width', Math.abs(d.cur.x - d.p0.x)); g.setAttribute('height', Math.abs(d.cur.y - d.p0.y)); }
+  const x = Math.min(d.p0.x, d.cur.x), y = Math.min(d.p0.y, d.cur.y); g.classList.toggle('cross', d.box === true && d.cur.x < d.p0.x); g.setAttribute('x', x); g.setAttribute('y', y); g.setAttribute('width', Math.abs(d.cur.x - d.p0.x)); g.setAttribute('height', Math.abs(d.cur.y - d.p0.y)); }
+/* Whether a shape touches a box: its outline enters or crosses it, or the box sits inside a closed outline. Text,
+   pictures and imported SVG go by their bounding box. */
+function dzTouches(o, b, R) {
+  if (b.x > R.x1 || b.x + b.w < R.x0 || b.y > R.y1 || b.y + b.h < R.y0) return false;
+  if (b.x >= R.x0 && b.y >= R.y0 && b.x + b.w <= R.x1 && b.y + b.h <= R.y1) return true;
+  if (['text', 'image', 'svg'].includes(o.t)) return true;
+  let polys; try { polys = dzFlatten(dzToSubs(o)); } catch { return true; } if (!polys?.length) return true;
+  const inR = (x, y) => x >= R.x0 && x <= R.x1 && y >= R.y0 && y <= R.y1;
+  const hit = (ax, ay, bx, by, cx, cy, dx, dy) => { const d = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx); if (!d) return false;
+    const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / d, u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / d; return t >= 0 && t <= 1 && u >= 0 && u <= 1; };
+  const E = [[R.x0, R.y0, R.x1, R.y0], [R.x1, R.y0, R.x1, R.y1], [R.x1, R.y1, R.x0, R.y1], [R.x0, R.y1, R.x0, R.y0]];
+  for (const pl of polys) { const P = pl.pts, n = P.length;
+    for (let i = 0; i < n; i++) { const a = P[i]; if (inR(a[0], a[1])) return true;
+      if (i === n - 1 && !pl.z) break; const c = P[(i + 1) % n];
+      for (const e of E) if (hit(a[0], a[1], c[0], c[1], e[0], e[1], e[2], e[3])) return true; } }
+  /* the box wholly inside a closed outline (and not in a hole) */
+  const closed = polys.filter(p => p.z); return closed.length ? dzEvenOdd([R.x0, R.y0], closed) : false;
+}
 function dzTextFit(S, o) {
   const svg = $('#dz-svg', S.el), t = document.createElementNS('http://www.w3.org/2000/svg', 'text'); t.setAttribute('font-family', o.font || 'Inter'); t.setAttribute('font-size', o.size); t.textContent = o.text;
   svg.appendChild(t); const b = t.getBBox(); t.remove(); const cx = o.x + o.w / 2, cy = o.y + o.h / 2;

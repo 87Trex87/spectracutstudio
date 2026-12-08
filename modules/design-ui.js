@@ -108,7 +108,8 @@ function dzSide(S) {
         ${Modules.on('machines') ? `<label class="wide"><span>Machine</span><select class="in" data-s="machine_id" id="dz-mach"><option value="">None</option></select></label>` : ''}</div>`)
       + sec('make', 'Make', `<div class="dz-acts"><button class="btn small" data-a="kerftest" data-tip="A comb of slots to find your kerf">Kerf test</button><button class="btn small" data-a="waffle" data-tip="Slotted strips for a lattice">Waffle grid</button>
         <button class="btn small" data-a="board" data-tip="Grid, snapping and symmetry">Grid and snapping…</button>${S.doc.objs.some(x => x.lock) ? '<button class="btn small" data-a="unlock">Unlock all</button>' : ''}</div>`)
-      + `<p class="dz-note">${S.doc.objs.length} object${S.doc.objs.length === 1 ? '' : 's'}. Drag on empty space with a mouse to select several; Shift adds to the selection. Two fingers pan and pinch.</p>`;
+      + sec('apps', 'Apps', `<div class="dz-acts">${DZ_APPS.map(a => `<a class="btn small" href="#design-app/${a.id}" data-tip="${esc(a.about)}">${esc(a.name)}</a>`).join('')}<a class="btn small" href="#design-apps" data-tip="Every app">All apps</a></div>`)
+      + `<p class="dz-note">${S.doc.objs.length} object${S.doc.objs.length === 1 ? '' : 's'}. Drag on empty space with a mouse to select several: left to right takes what is wholly inside, right to left anything the box touches. Shift adds to the selection. Two fingers pan and pinch.</p>`;
     if ($('#dz-mach', p)) DB.all('SELECT id, name, bed_w, bed_h FROM machines WHERE ghost = 0 ORDER BY is_default DESC, name').then(ms => { const s = $('#dz-mach', p); if (!s) return;
       s.innerHTML += ms.map(m => `<option value="${m.id}" ${m.id === S.rec.machine_id ? 'selected' : ''}>${esc(m.name)} (${r2(m.bed_w || 0)} × ${r2(m.bed_h || 0)})</option>`).join(''); });
     return; }
