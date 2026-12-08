@@ -146,7 +146,7 @@ function dzAsmModel(S) { const A = dzAsmDoc(S), parts = dzAsmParts(S), T = +A.T 
    The app's own 3D model says where every part goes. Two parts' edges that lie along each other (parallel, within
    a sheet's thickness, overlapping) are linked, and each link gets the angle, turn-over and nudges that make the
    fold land the part exactly where the app put it. Every card also keeps the app's place (m) and how it opens. */
-async function dzAsmFromModel(objs, model) { if (!model || model.error) return null; try { await dz3dLoad(); } catch { return null; }
+async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.error) return null; try { await dz3dLoad(); } catch { return null; }
   let parts; try { parts = dz3dParts(model); } catch (err) { console.warn(err); return null; } if (!parts || parts.error) return null;
   const T = parts.pl?.T || 3, V = { parts: [] }, bb = new THREE.Box3(), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   for (const p of parts) { const sh = dz3dShapes(p.rings); if (!sh.length) continue; const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: p.t, bevelEnabled: false, curveSegments: 4 }));
@@ -162,7 +162,7 @@ async function dzAsmFromModel(objs, model) { if (!model || model.error) return n
     const type = p.door ? 'door' : /^(Lid|Top)$/.test(p.name) && p.role === 'lid' ? 'lid' : /(^| )(Bottom|Base|Floor)$/.test(p.name) ? 'floor' : /Shelf|Divider/.test(p.name) ? 'divider' : 'wall';
     const v = (x) => [r2(x.x), r2(x.y), r2(x.z)], anim = p.role ? (p.turn ? { role: p.role, turn: { o: v(p.turn.o), ax: v(p.turn.ax), a: p.turn.a } } : p.move ? { role: p.role, move: v(p.move) } : null) : null;
     const E3 = g.edges.map(E => { const a = V3(E.a.x, E.a.y, 0).applyMatrix4(m), b = V3(E.b.x, E.b.y, 0).applyMatrix4(m); return { a, b, dir: b.clone().sub(a).normalize(), L: a.distanceTo(b) }; });
-    L.push({ id: o.id, g, m, ec, type, anim, E3 }); }
+    L.push({ id: o.id, name: o.name, g, m, ec, type, anim, E3 }); }
   /* edges that lie along each other, nearest first; an edge joins one other */
   const cand = [];
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const P = L[i], Q = L[j];
@@ -187,13 +187,22 @@ async function dzAsmFromModel(objs, model) { if (!model || model.error) return n
         l.ox = r2(off.dot(E)); l.oy = r2(off.dot(d)); l.oz = r2(off.dot(nc)); if (!l.flip) delete l.flip;
         placed.set(C.id, { m: dzAsmChildM(H, l, C.g, l.b[1]).m, n: nc }); order.push(C.id); depth.set(C.id, depth.get(id) + 1); grpOf.set(C.id, grpOf.get(id)); q.push(C.id); } } }
   /* laid out as a tree: each group in its own band, a part one row below the part it hangs off */
+  /* a Box or Poly box from the Box maker: its parts put in their places on the little box, each wall's place read
+     from the Bottom edge it stands on, so moving a part later follows the same rules */
+  const place = new Map(), fl = opts.kind && L.find(P => P.name === 'Bottom');
+  if (fl) { place.set(fl.id, 'bottom');
+    for (const l of links) { const fa = l.a[0] === fl.id ? l.a : l.b[0] === fl.id ? l.b : null; if (!fa) continue; const W = by.get((fa === l.a ? l.b : l.a)[0]); if (!/^(Front|Back|Left|Right|Wall \d+)$/.test(W.name)) continue;
+      const E = fl.g.edges[fa[1]], dx = (E.a.x + E.b.x) / 2 - fl.g.w / 2, dy = (E.a.y + E.b.y) / 2 - fl.g.h / 2;
+      place.set(W.id, opts.kind === 'poly' ? 'wall:' + fa[1] : Math.abs(dy) / (fl.g.h || 1) > Math.abs(dx) / (fl.g.w || 1) ? (dy > 0 ? 'front' : 'back') : (dx > 0 ? 'right' : 'left')); }
+    const top = L.find(P => /^(Top|Lid)$/.test(P.name)); if (top) place.set(top.id, 'top'); }
   const cards = {}, pos = new Map(); let y0 = 10;
   for (let gi = 0; gi <= grp; gi++) { const col = new Map(); for (const id of order) if (grpOf.get(id) === gi) { const d = depth.get(id), k = col.get(d) || 0; col.set(d, k + 1); pos.set(id, { x: k * 180 + 10, y: y0 + d * 160 }); }
     y0 += col.size * 160 + 30; }
   objs.map(o => o.id).filter(id => !placed.has(id)).forEach((id, k) => pos.set(id, { x: (k % 5) * 190 + 10, y: y0 + Math.floor(k / 5) * 150 }));
   objs.forEach(({ id }) => { const P = by.get(id); cards[id] = { ...pos.get(id), ...(P ? { type: P.type, m: P.m.toArray().map(x => Math.round(x * 1e5) / 1e5), ...(P.anim ? { anim: P.anim } : {}) } : {}) };
+    if (place.has(id)) cards[id].pos = place.get(id);
     if (P?.type === 'lid' && model.lid) cards[id].opens = model.lid === 'hinged' || model.lid === 'lift' || model.lid === 'slide' ? model.lid : 'lift'; });
-  return { T, cards, links }; }
+  return { T, cards, links, kind: opts.kind || 'custom', ...(opts.kind === 'poly' ? { sides: opts.sides } : {}) }; }
 
 /* ---------- Project kinds and places ----------
    A Box or Poly project knows its places: a Bottom, the walls round it and a Top. A card put in a place takes that

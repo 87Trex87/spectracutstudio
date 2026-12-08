@@ -1,6 +1,8 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 38, when: '2026-12-08', added: [
+    'Box maker: a box or poly box sent to a design now arrives in Assemble already placed on the little exploded box, with the Project set to Box or Poly, so moving a part follows the same places.' ], test: 'Send a box and a poly box from the Box maker, open Assemble: no project question, every place on the little box is filled and the 3D box is the right size.' },
   { build: 37, when: '2026-12-08', added: [
     'Assemble: the first time it opens on a design with nothing joined, it asks what you are assembling: a Box, a Poly box (with how many walls) or Custom. Change it later in the panel, with nothing picked.',
     'Assemble: in a Box or Poly project, a picked part shows a little exploded box. Click where the part goes (Bottom, a wall, Top) and it takes that type and joins up by itself: walls stand on the Bottom, the Top hinges off the back wall. Next moves it to the next place, Custom hands it back to joining by hand.' ], test: 'Open Assemble on a new design and pick Box. Then on a sent box, set the project to Box and click each part into its place on the little box: it should build the same box.' },
