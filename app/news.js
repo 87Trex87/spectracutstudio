@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 69, when: '2026-12-08', added: [
+    'Assemble: a part from the Box maker that was fully unhooked, so it stood apart, now goes back to its own place when you join it again, instead of landing in the middle of the edge.'
+  ], test: 'In a Poly box, remove every belt from one side, then drag it back onto the Bottom and check it returns to its spot.' },
   { build: 68, when: '2026-12-08', added: [
     'Assemble: joining two parts that already stand together, such as a side you unhooked from the Bottom and hooked back on, now keeps everything where it was. The new belt takes its fold from where the part really stands, instead of starting square and flat, which could tip a side and lift the lid.'
   ], test: 'In a Poly box, remove the belt between the Bottom and one side, drag it back on, and check nothing moves in 3D.' },

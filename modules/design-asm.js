@@ -215,16 +215,22 @@ function dzAsmChildM(H, l, cg, ce) { const { d, nc, E } = dzAsmFoldDirs(H, l), {
   const c4 = O.clone().addScaledVector(E, -(Q.x * f.x + Q.y * f.y)).addScaledVector(d, -(Q.x * g.x + Q.y * g.y));
   return { m: new THREE.Matrix4().set(c1.x, c2.x, nc.x, c4.x, c1.y, c2.y, nc.y, c4.y, c1.z, c2.z, nc.z, c4.z, 0, 0, 0, 1), O, d, nc, E }; }
 /* A new link between two parts that already stand together in 3D: fit its fold (angle, flip, offset) to where the
-   part that folds off it stands now, as the Box maker's links are fitted, so joining it again changes nothing. */
+   part that folds off it stands now, as the Box maker's links are fitted, so joining it again changes nothing. A part
+   that stands apart but has the place an app gave it is fitted to that place, beside the part it joins. */
 function dzAsmFitLink(S, A, i, M) { const l = A.links[i], P = dzAsmParts(S), by = new Map(P.map(p => [p.id, p])), T = +A.T || 3, it = (id) => M.parts.find(o => o.id === id);
-  const [pa, ch] = dzAsmFoldFrom(A, P)[i] ? [l.b, l.a] : [l.a, l.b], pp = M.placed.get(pa[0]), cp = M.placed.get(ch[0]), par = by.get(pa[0]), C = by.get(ch[0]);
-  if (!pp || !cp || !par || !C || it(pa[0])?.root !== it(ch[0])?.root || !par.g.edges[pa[1]] || !C.g.edges[ch[1]]) return;
+  const [pa, ch] = dzAsmFoldFrom(A, P)[i] ? [l.b, l.a] : [l.a, l.b], pp = M.placed.get(pa[0]), par = by.get(pa[0]), C = by.get(ch[0]);
+  if (!pp || !par || !C || !par.g.edges[pa[1]] || !C.g.edges[ch[1]]) return;
+  let cp = it(pa[0])?.root === it(ch[0])?.root ? M.placed.get(ch[0]) : null;
+  if (!cp) { const fa = dzAsmFixedM(dzAsmCard(A, par), par.g), fc = dzAsmFixedM(dzAsmCard(A, C), C.g); if (!fa || !fc) return;
+    cp = { m: pp.m.clone().multiply(fa.invert()).multiply(fc) }; }
   const H = dzAsmHinge(pp, par.g, pa[1], dzAsmCard(A, par).j[pa[1]] || 'fingers', T), { f, Q, g } = dzAsmChildEdge(C.g, ch[1]);
   const lin = (u) => new THREE.Vector3(u.x, u.y, 0).transformDirection(cp.m), dt = lin(g), Et = lin(f), ec = new THREE.Vector3().setFromMatrixColumn(cp.m, 2).normalize();
   const k = { ang: r2(Math.atan2(dt.dot(H.n), -dt.dot(H.w)) * 180 / Math.PI), flip: Et.dot(H.e) > 0 }, { d, nc, E } = dzAsmFoldDirs(H, k);
   const c4 = new THREE.Vector3().setFromMatrixPosition(cp.m); if (nc.dot(ec) < 0) c4.addScaledVector(ec, T);
   const off = c4.addScaledVector(E, Q.x * f.x + Q.y * f.y).addScaledVector(d, Q.x * g.x + Q.y * g.y).sub(H.O0);
   Object.assign(l, k, { ox: r2(off.dot(E)), oy: r2(off.dot(d)), oz: r2(off.dot(nc)) }); if (!l.flip) delete l.flip; for (const q of ['ox', 'oy', 'oz']) if (!l[q]) delete l[q]; }
+function dzAsmFixedM(cd, g) { if (!cd.m || cd.flip) return null; const m = new THREE.Matrix4().fromArray(cd.m); if (!cd.rot || !g.X) return m; const { cs, sn, cx, cy, x0, y0 } = g.X;
+  return m.multiply(new THREE.Matrix4().set(cs, -sn, 0, cx - (cs * cx - sn * cy) - x0, sn, cs, 0, cy - (sn * cx + cs * cy) - y0, 0, 0, 1, 0, 0, 0, 0, 1).invert()); }
 const dzAsmAnim = (a) => !a ? null : a.turn ? { role: a.role, turn: { o: dzV3(a.turn.o), ax: dzV3(a.turn.ax), a: a.turn.a } } : a.move ? { role: a.role, move: dzV3(a.move) } : null;
 function dzAsmModel(S) { const A = dzAsmDoc(S), parts = dzAsmParts(S), T = +A.T || 3, by = new Map(parts.map(p => [p.id, p]));
   if (!parts.length) return { error: 'There are no closed shapes on the board to assemble.' };
@@ -234,8 +240,7 @@ function dzAsmModel(S) { const A = dzAsmDoc(S), parts = dzAsmParts(S), T = +A.T 
   const put = (p, m, n, extra = {}) => { placed.set(p.id, { m, n }); out.push({ id: p.id, name: dzAsmName(S, p.o, p.i), rings: p.g.rings, t: T, m, ...extra }); };
   /* a part made by an app keeps the place the app gave it, until its card is turned or turned over */
   /* turning a card only turns it on the map: the app's place is turned back to match. Turning it over does move it. */
-  const fixed = (cd, g) => { if (!cd.m || cd.flip) return null; const m = new THREE.Matrix4().fromArray(cd.m); if (!cd.rot || !g.X) return m; const { cs, sn, cx, cy, x0, y0 } = g.X;
-    return m.multiply(new THREE.Matrix4().set(cs, -sn, 0, cx - (cs * cx - sn * cy) - x0, sn, cs, 0, cy - (sn * cx + cs * cy) - y0, 0, 0, 1, 0, 0, 0, 0, 1).invert()); };
+  const fixed = dzAsmFixedM;
   /* one part folded off another's edge: parent edge pe, child edge ce */
   const fold = (par, pe, ch, ce, l) => { const H = dzAsmHinge(placed.get(par.id), par.g, pe, dzAsmCard(A, par).j[pe] || 'fingers', T), F = dzAsmChildM(H, l, ch.g, ce);
     /* how it opens, for a lid or a door: about the edge it hangs on */
