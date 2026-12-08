@@ -2,19 +2,15 @@
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
   { build: 76, when: '2026-12-09', added: [
-    'Assemble: start again now takes every part out of the 3D view, belted or not, and stops parts sitting on others. Lid attachments and knobs go and come back with their part.',
     'Assemble: a part set to sit on a part in the build now shows in 3D, so a lid can sit on the Floor again.',
     'Assemble: buttons that are switched on show their icon again instead of a plain orange block.',
   ], test: 'In Assemble press start again, then set the Lid to sit on the Bottom. Check the top bar and strip buttons all show icons.' },
   { build: 75, when: '2026-12-09', added: [
     'Assemble: a card with no belts left now leaves the 3D view until a belt joins it again. The Floor always stays.',
     'Assemble: pick a card for an eye button that hides its part in 3D to see behind it, and a button that takes every belt off that card.',
-    'Assemble: a new map button takes every belt off every card so you can start the build again. Undo brings them back.',
+    'Assemble: a new map button starts the build again: every belt comes off and every part but the Floor leaves the 3D view. Lid attachments and knobs go with their part. Undo brings it all back.',
     'Assemble: while dragging a belt, the edge it will join lights up before you let go.',
   ], test: 'In Assemble pick a door, hide it, then take its belts off. Drag a belt from its edge to a side and watch the edge light up. Try the start again button, then Undo.' },
-  { build: 74, when: '2026-12-09', added: [
-    'Assemble: overlay cabinet doors now open exactly where the 3D view swings them, and a sloped box with a sliding lid no longer shifts a side when you unhook and rejoin a belt.',
-  ], test: 'Make an overlay cabinet, send it to a design and press Open in Assemble. Make a sloped box with a sliding lid, unhook a side and rejoin it.' },
   { build: 73, when: '2026-12-09', added: [
     'Assemble: doors now hang on blue hinge belts from the edge they turn on. Pick a door to set how far it swings, which way it opens, and how far it sits out, up or in from its hinge.',
   ], test: 'Make a cabinet with doors, send it to a design, open Assemble and press Open. Pick a door, try Other way and change Swing.' },
