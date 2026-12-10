@@ -1167,11 +1167,11 @@ function boxPanels(pl,fit){
   if(pl.shape==='poly')return boxPolyPanels(pl,fit);
   if(pl.shape==='round')return boxRoundPanels(pl,fit);
   if(pl.shape==='slope')return boxSlopeInterior(pl,fit,boxSlopePanels(pl,fit));
-  if(pl.shape==='drawer')return boxDrawerPanels(pl,fit);
+  if(pl.shape==='drawer')return boxCabExtras(pl,fit,boxDrawerPanels(pl,fit));
   if(pl.shape==='geo')return boxGeoPanels(pl,fit);
   if(pl.shape==='gearbox')return boxGearPanels(pl,fit);
-  if(pl.shape==='cupboard')return boxCupboardPanels(pl,fit);
-  if(pl.shape==='cabinet')return boxCabinetPanels(pl,fit);
+  if(pl.shape==='cupboard')return boxCabExtras(pl,fit,boxCupboardPanels(pl,fit));
+  if(pl.shape==='cabinet')return boxCabExtras(pl,fit,boxCabinetPanels(pl,fit));
   return boxInterior(pl,fit,boxSquarePanels(pl,fit));
 }
 /* One panel's outline on the board, drawn at (ox, oy) with the board's y
@@ -1756,6 +1756,22 @@ function boxCabinetPanels(pl,fit){
     });
   });
   return out;
+}
+/* Cabinet maker extras (ScS), on whatever carcass it made: a window cut in every door, leaving a frame of the width
+   asked for (a sheet of acrylic glued behind makes it a glass door); a top board glued on, standing past the sides
+   and front; and a plinth under it, an open frame of four jointed walls set back at the front. */
+function boxCabExtras(pl,fit,pans){
+  const s=boxSpec, X=pl.X, Y=pl.Y, Z=pl.Z, T=pl.T, f=+s.finger, V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  if(!(X>0&&Y>0&&Z>0))return pans;
+  if(s.cabGlass==='window'){ const fw=Math.max(15,+s.glassW||40);
+    for(const p of pans){ if(!p.doorAxis||!p.rects?.length)continue; const [x0,y0,x1,y1]=p.rects[0];
+      if(x1-x0-2*fw>=10&&y1-y0-2*fw>=10)p.holeRects=(p.holeRects||[]).concat([[x0+fw,y0+fw,x1-fw,y1-fw]]); } }
+  const o=Math.max(0,Math.min(100,+s.topOver||0));
+  if(o>0)pans.push({name:'Top board',W:X+2*o,H:Z+o,rects:[[0,0,X+2*o,Z+o]],polys:[],holeRects:[],circles:[],
+    frame:{A:V(-X/2-o,Y+T,-Z/2),ea:V(1,0,0),eh:V(0,0,1),ec:V(0,-1,0)}});
+  if(s.cabBase==='plinth'){ const hp=Math.max(4*T,Math.min(200,+s.plinthH||60)), r=Math.min(40,Math.max(0,(Z-6*T)/4)), Zp=Z-r;
+    if(Zp>6*T&&X>6*T)pans.push(...boxCubePanels(X,hp,Zp,T,f,fit,['Front','Back','Left','Right'],{offset:V(0,-hp,-r/2),prefix:'Plinth '})); }
+  return pans;
 }
 function boxCabClean(c){
   if(!c||typeof c!=='object')return null;

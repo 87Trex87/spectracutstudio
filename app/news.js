@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 96, when: '2026-12-10', added: [
+    'Cabinet maker: a new Base, top and doors section. Add a plinth under it, a top board that stands past the sides and front, and window doors with a frame of any width. Glue acrylic behind a window for a glass door.',
+  ], test: 'Pick the Sideboard, turn on Plinth, set Top to 20 and Doors to Window, then look at it in 3D and Parts.' },
   { build: 95, when: '2026-12-10', added: [
     'Box maker: a new Knuckle hinge lid. Two hinges of three interlocking leaves sit behind the back wall and turn on a rod, such as a 3 mm dowel or printer filament. Set the rod size under Rod, and the holes are cut a little bigger.',
   ], test: 'Pick Knuckle under Lid and hinge, check the six hinge leaves in Parts and open the lid in 3D.' },
