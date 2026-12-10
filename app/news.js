@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 80, when: '2026-12-10', added: [
+    'Board: Duplicate, Bring to front and Send to back have new icons that no longer look like Copy, and the back button at the top left shows its arrow again.',
+  ], test: 'Select a part on the board and compare the Copy, Duplicate, Bring to front and Send to back icons.' },
   { build: 79, when: '2026-12-10', added: [
     'Design studio: panning the Assemble map and the board on a tablet no longer stutters. The view is moved by the graphics chip as one layer and is only drawn again once you pause or let go.',
   ], test: 'On a tablet pan and pinch the Assemble map and the board for a while without letting go.' },

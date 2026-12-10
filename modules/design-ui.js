@@ -7,9 +7,10 @@ const DZ_IC = {
   back: '<path d="M15 5l-7 7 7 7"/>', undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
   fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', grid: '<path d="M4 4h16v16H4zM4 10h16M4 15h16M10 4v16M15 4v16"/>', export: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 14v6h14v-6"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>', svg: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 14l2 3 4-6"/>',
-  dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V4h12"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/>',
+  dup: '<rect x="3" y="3" width="11" height="11" rx="1.5"/><path d="M18 13v8M14 17h8"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/>',
   cut: '<circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8 16L19 4M16 16L5 4"/>', paste: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2"/>',
-  front: '<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M4 16V4h12"/>', back: '<rect x="4" y="4" width="12" height="12" rx="1"/><path d="M20 8v12H8"/>',
+  front: '<path d="M12 2v7M9 5l3-3 3 3"/><path d="M4 14l8-4 8 4-8 4z" fill="currentColor" fill-opacity=".3"/><path d="M4 18l8 4 8-4"/>',
+  toback: '<path d="M4 6l8-4 8 4-8 4z"/><path d="M4 10l8 4 8-4" fill="currentColor" fill-opacity=".3"/><path d="M12 15v7M9 19l3 3 3-3"/>',
   fliph: '<path d="M12 3v18"/><path d="M9 7L3 12l6 5zM15 7l6 5-6 5z"/>', flipv: '<path d="M3 12h18"/><path d="M7 9l5-6 5 6zM7 15l5 6 5-6z"/>',
   group: '<rect x="3" y="3" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/><path d="M2 2h20v20H2z" stroke-dasharray="2 2"/>', ungroup: '<rect x="3" y="3" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
@@ -87,7 +88,7 @@ function dzCtx(S) {
   c.innerHTML = (tool ? tool + sep : '')
     + (many ? dzB('selall', 'selall', 'Select all (Ctrl+A)') + dzB('selnone', 'selnone', 'Select none (Esc)') + sep : '')
     + dzB('copy', 'copy', 'Copy (Ctrl+C)') + dzB('cutclip', 'cut', 'Cut (Ctrl+X)') + dzB('dup', 'dup', 'Duplicate (Ctrl+D)') + sep
-    + dzB('front', 'front', 'Bring to front (Ctrl+])') + dzB('back', 'back', 'Send to back (Ctrl+[)') + dzB('fliph', 'fliph', 'Flip left to right (Shift+H)') + dzB('flipv', 'flipv', 'Flip upside down (Shift+V)') + sep
+    + dzB('front', 'front', 'Bring to front (Ctrl+])') + dzB('back', 'toback', 'Send to back (Ctrl+[)') + dzB('fliph', 'fliph', 'Flip left to right (Shift+H)') + dzB('flipv', 'flipv', 'Flip upside down (Shift+V)') + sep
     + al + (L.length > 2 ? dzB('spacex', 'sx', 'Space across: even gaps') + dzB('spacey', 'sy', 'Space down: even gaps') : '') + sep
     + (many ? dzB('weld', 'weld', 'Weld: join into one outline') + dzB('sub', 'sub', 'Subtract the ones on top from the one at the back') + dzB('int', 'int', 'Intersect: only where they all overlap') + dzB('xor', 'xor', 'Exclude: everything except where they overlap')
       + dzB('combine', 'combine', 'Combine into one path, without cutting (holes stay holes)') : '')
