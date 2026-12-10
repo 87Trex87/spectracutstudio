@@ -207,11 +207,9 @@ function boxPlan(){
     const hAt=u=>Y-k*u-T-dTop;                 // a divider's top, above the base
     const hFront=hAt(Z);
     if(hFront<Math.max(3*T,10))return {...out,error:'Too low at the front for dividers - raise the front or leave off the compartments'};
-    const cx=(X-2*T-(cols-1)*T)/cols, cz=(Z-2*T-(rows-1)*T)/rows;
-    if(Math.min(cx,cz)<Math.max(2*T,8))return {...out,error:'Too many compartments for that size'};
-    const xs=[], zs=[];
-    for(let i=1;i<cols;i++)xs.push(-X/2+T+i*cx+(i-1)*T+T/2);
-    for(let j=1;j<rows;j++)zs.push(-Z/2+T+j*cz+(j-1)*T+T/2);
+    const CW=boxCells(X-2*T-(cols-1)*T,cols,s.cW), CD=boxCells(Z-2*T-(rows-1)*T,rows,s.cD), cx=Math.min(...CW), cz=Math.min(...CD);
+    if(Math.min(cx,cz)<Math.max(2*T,8))return {...out,error:CW.length>1&&Array.isArray(s.cW)||CD.length>1&&Array.isArray(s.cD)?'A compartment is too small - make the smallest one bigger':'Too many compartments for that size'};
+    const xs=boxCellLines(-X/2+T,CW,T), zs=boxCellLines(-Z/2+T,CD,T);
     out.sdiv={cols,rows,xs,zs,cx,cz,k,dTop,hBack:hAt(0),hFront};
   }
   if(sh==='box'&&s.lid==='lift'){
@@ -249,11 +247,9 @@ function boxPlan(){
     if(grid){
       const Hd=room-trayH;
       if(Hd<Math.max(3*T,10))return {...out,error:'Too shallow for dividers'};
-      const cx=(X-2*T-(cols-1)*T)/cols, cz=(Z-2*T-(rows-1)*T)/rows;
-      if(Math.min(cx,cz)<Math.max(2*T,8))return {...out,error:'Too many compartments for that size'};
-      const xs=[], zs=[];
-      for(let i=1;i<cols;i++)xs.push(-X/2+T+i*cx+(i-1)*T+T/2);
-      for(let j=1;j<rows;j++)zs.push(-Z/2+T+j*cz+(j-1)*T+T/2);
+      const CW=boxCells(X-2*T-(cols-1)*T,cols,s.cW), CD=boxCells(Z-2*T-(rows-1)*T,rows,s.cD), cx=Math.min(...CW), cz=Math.min(...CD);
+      if(Math.min(cx,cz)<Math.max(2*T,8))return {...out,error:CW.length>1&&Array.isArray(s.cW)||CD.length>1&&Array.isArray(s.cD)?'A compartment is too small - make the smallest one bigger':'Too many compartments for that size'};
+      const xs=boxCellLines(-X/2+T,CW,T), zs=boxCellLines(-Z/2+T,CD,T);
       const th=Math.max(4,Math.min(30,Hd*0.4));
       out.div={cols,rows,Hd,xs,zs,cx,cz,th,h0:(Hd-th)/2};
       if(out.tray)out.tray.y=T+Hd;
@@ -1533,6 +1529,14 @@ function boxCupboardPanels(pl,fit){
   }));
   return out;
 }
+// compartment sizes: the ones asked for (mm, in any order of size), scaled together to fill the room there is; equal when none are
+function boxCells(room,n,list){
+  const L=Array.isArray(list)?list.map(Number).filter(v=>isFinite(v)&&v>0):[], avg=L.length?L.reduce((a,v)=>a+v,0)/L.length:1;
+  const w=Array.from({length:n},(_,i)=>L[i]||avg), sum=w.reduce((a,v)=>a+v,0);
+  return w.map(v=>v*room/sum);
+}
+// the centre lines of the dividers between those compartments
+function boxCellLines(x0,cells,T){ const out=[]; let x=x0; for(let i=0;i<cells.length-1;i++){ x+=cells[i]; out.push(x+T/2); x+=T; } return out; }
 const CAB_DEFAULT={w:600,h:720,d:320,front:'inset',cols:[
   {w:null,cells:[{h:140,type:'drawer',hinge:'L',shelves:0},{h:140,type:'drawer',hinge:'L',shelves:0},{h:null,type:'door',hinge:'L',shelves:1}]},
   {w:null,cells:[{h:null,type:'door',hinge:'R',shelves:2}]}]};
@@ -2169,6 +2173,11 @@ function dzBoxLay(e, fix) { let pl;
   for (const it of items) { if (x > 0 && x + it.bb.w > rowMax) { x = 0; y += rowH + gap; rowH = 0; } it.dx = x - it.bb.x0; it.dy = y - it.bb.y0; x += it.bb.w + gap; rowH = Math.max(rowH, it.bb.h); W = Math.max(W, x - gap); }
   return { items, W, H: y + rowH, pl, e };
 }
+/* a compartment size list, shown as the sizes the box works out (blank when they are equal) */
+function dzBoxCellTxt(s, k, l, nk, tip) { const n = Math.round(+s[nk] || 1); if (n < 2) return '';
+  let v = ''; if (Array.isArray(s[k]) && s[k].length) { try { const p = DZ_BOX.plan(dzBoxEngineSpec(s)), g = p.div || p.sdiv; const lines = k === 'cW' ? g?.xs : g?.zs, T = p.T, span = k === 'cW' ? p.X : p.Z;
+    if (lines) { const e = [-span / 2 + T - T / 2, ...lines, span / 2 - T + T / 2]; v = e.slice(1).map((x, i) => r2(x - e[i] - T)).join(', '); } } catch {} if (!v) v = s[k].join(', '); }
+  return `<div class="dz-af dz-aftxt" data-tip="${esc(tip)}"><span>${l}</span><input class="in" data-bxl="${k}" value="${esc(v)}" placeholder="equal"></div>`; }
 function dzBoxForm(s) {
   const kind = s.kind || 'box', lids = DZ_BOX_LIDS[kind], lid = lids.some(x => x[0] === s.lid) ? s.lid : lids[0][0], book = kind === 'box' && lid === 'book';
   const D = DZ_BOX.defaults(), F = { ledge: 8, keyGap: 24, trayH: 30, cols: 1, rows: 1, bkSlit: 0.5, bkPitch: 3, bkLen: 20, bkBridge: 3, bkOver: 3 };
@@ -2192,6 +2201,8 @@ function dzBoxForm(s) {
   if (book) h += sec('bx-flex', 'Flex cut', seg('bkPat', s.bkPat || 'straight', DZ_BOX.bendPatterns.filter(p => p.id !== 'custom').map(p => [p.id, p.name, p.tip]))
     + num('bkSlit', 'Slit', s.bkSlit, 'How wide each cut is', 0.2, 3, 0.1) + num('bkPitch', 'Pitch', s.bkPitch, 'From one column of cuts to the next; smaller bends more easily', 1, 10, 0.1) + num('bkLen', 'Length', s.bkLen, 'How long each cut is between bridges', 5, 60) + num('bkBridge', 'Bridge', s.bkBridge, 'Solid wood left between two cuts in a column', 1, 10, 0.5), false, s.bkPat || 'straight');
   if ((kind === 'box' && !book) || kind === 'slope') h += sec('bx-in', 'Compartments', num('cols', 'Across', s.cols || 1, 'Compartments left to right', 1, 12, 1, '') + num('rows', 'Deep', s.rows || 1, 'Compartments front to back', 1, 12, 1, '')
+    + dzBoxCellTxt(s, 'cW', 'Widths', 'cols', 'Each compartment left to right, inside, in mm, separated by commas. They are scaled together to fill the box, so 1, 2, 1 works too. Blank makes them equal')
+    + dzBoxCellTxt(s, 'cD', 'Depths', 'rows', 'Each compartment front to back, inside, in mm, separated by commas. They are scaled together to fill the box. Blank makes them equal')
     + (kind === 'box' ? seg('tray', s.tray ? '1' : '0', [['0', 'No tray', 'No inner tray'], ['1', 'Tray', 'A lift-out tray inside, with a finger slot each end']]) + (s.tray ? num('trayH', 'Tray', s.trayH || 30, 'How deep the tray is, outside', 10, 200) : '') : ''), false, `${s.cols || 1} × ${s.rows || 1}`);
   h += sec('bx-mat', 'Material', num('t', 'Thick', s.t, 'The sheet thickness', 1, 12, 0.5) + num('finger', 'Finger', s.finger, 'About how wide each finger is', 3, 40) + num('fit', 'Fit', s.fit, 'Extra gap in every joint, for a looser fit. Kerf is added at Export, not here', 0, 1, 0.05), false, `${r2(s.t)} mm`);
   return h;
@@ -2223,7 +2234,8 @@ function dzBoxMount(el) { const s = dzBoxSpec(), host = $('#dz-bxform', el); let
     if (['inside', 'tray', 'support', 'liftKey'].includes(k)) s[k] = v === '1'; else s[k] = v;
     /* the first time the book is picked it gets a book's size, as FORMAthing does */
     if (k === 'lid' && v === 'book' && !s.bkSized) Object.assign(s, { w: 150, h: 210, d: 45, bkSized: true }); redo(true); };
-  const onInput = (e) => { const k = e.target.dataset.bxn; if (!k) return; const v = matNum(e.target.value); if (v == null) return; s[k] = v; clearTimeout(t); t = setTimeout(() => redo(false), 250); };
+  const onInput = (e) => { const lk = e.target.dataset.bxl; if (lk) { const L = e.target.value.split(/[,;\s]+/).map(Number).filter(v => isFinite(v) && v > 0); s[lk] = L.length ? L.slice(0, 12) : null; if (L.length > 1) s[lk === 'cW' ? 'cols' : 'rows'] = Math.min(12, L.length); clearTimeout(t); t = setTimeout(() => redo(false), 250); return; }
+    const k = e.target.dataset.bxn; if (!k) return; const v = matNum(e.target.value); if (v == null) return; s[k] = v; clearTimeout(t); t = setTimeout(() => redo(false), 250); };
   host.addEventListener('click', onClick); host.addEventListener('input', onInput);
   /* the step-by-step window: on opening from the Apps page, and from its button on the rail */
   el._bxWiz = () => { if (!el._wiz) dzBoxWizard(el, s, onClick, onInput, () => redo(true)); }; if (fresh) el._bxWiz();

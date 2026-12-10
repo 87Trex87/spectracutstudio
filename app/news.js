@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 89, when: '2026-12-10', added: [
+    'Box maker: compartments can be different sizes. With more than one across or deep, type the sizes into Widths or Depths, separated by commas. They are scaled to fill the box, so 1, 2, 1 works too. Leave it blank for equal sizes.',
+  ], test: 'Set Across to 3, type 100, 40, 40 into Widths, open the lid in 3D and check the left compartment is the big one.' },
   { build: 88, when: '2026-12-10', added: [
     'Cabinet maker: drawer columns can have different widths. With more than one column, type each width into Widths, separated by commas. Changing Width puts them all back the same.',
   ], test: 'Pick Drawer, set Columns to 3, type 200, 400, 150 into Widths and look at it in 3D.' },
