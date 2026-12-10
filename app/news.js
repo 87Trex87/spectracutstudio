@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 100, when: '2026-12-10', added: [
+    'Box maker: a new Rounded box with rounded corners. The wall is one strip with a flex cut at each corner, bent round a base and top whose notches take its tabs. Set how round under Corners, and the top Closed, Open or Lift-off.',
+  ], test: 'Pick the Rounded box template, look at it in 3D, then check the wall strip and its flex cuts in Parts.' },
   { build: 99, when: '2026-12-10', added: [
     'Cabinet maker: a wall hanging rail. Turn on Rail under Wall hanging for a rail glued across the back at the top with two keyhole slots. Hang it over two screws in the wall, and set the rail height and screw head size to suit.',
   ], test: 'Pick the Medicine cabinet, set Wall hanging to Rail and check the Hanging rail and its keyholes in Parts.' },

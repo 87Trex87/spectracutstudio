@@ -43,6 +43,7 @@ const DZ_AF_IC = {
   'kind:box': '<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>',
   'kind:slope': '<path d="M4 9l16-5v16H4z"/><path d="M4 9v11"/>',
   'kind:poly': '<path d="M8 3h8l5 9-5 9H8l-5-9z"/>',
+  'kind:round': '<rect x="3" y="5" width="18" height="14" rx="5"/><path d="M6 9v6M18 9v6"/>',
   'kind:drawer': '<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M9 12h6"/>',
   'kind:cupboard': '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M12 3v18M10 11v2M14 11v2"/>',
   'kind:cabinet': '<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M11 3v18M3 9h8M3 15h8M6 6h2M6 12h2M15 11v2"/>',

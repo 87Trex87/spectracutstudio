@@ -1162,6 +1162,238 @@ function boxBookPanels(pl,fit){
   }
   return [cover,...walls,...extra];
 }
+/* ScS: the outline of a rounded rectangle, centred, its arcs cut into straights no more than tol inside them */
+function boxRRectRing(X,Z,r,tol){
+  const n=Math.max(4,Math.ceil((Math.PI/2)/(2*Math.acos(Math.max(-1,1-tol/Math.max(r,1e-6)))))), out=[];
+  const cs=[[X/2-r,Z/2-r,0],[-X/2+r,Z/2-r,1],[-X/2+r,-Z/2+r,2],[X/2-r,-Z/2+r,3]];
+  for(const [cx,cz,q] of cs)for(let i=0;i<=n;i++){ const a=(q+i/n)*Math.PI/2; out.push({x:cx+r*Math.cos(a),y:cz+r*Math.sin(a)}); }
+  return out; }
+function boxRingBB(rings){ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(const r of rings)for(const q of r){ x0=Math.min(x0,q.x); y0=Math.min(y0,q.y); x1=Math.max(x1,q.x); y1=Math.max(y1,q.y); }
+  return {x0,y0,w:x1-x0,h:y1-y0}; }
+function boxPlanRound(out,s,T,f){
+  const rmin=Math.max(3*T,6), Y=+s.h;
+  Object.assign(out,{Y,rmin,src:'rrect'});
+  {
+    const X=+s.w, Z=+s.d, want=+s.radius||0;
+    const r=Math.max(rmin,Math.min(want,Math.min(X,Z)/2));
+    Object.assign(out,{X,Z,r,raised:want<rmin,perim:2*(X-2*r)+2*(Z-2*r)+2*Math.PI*(r-T/2)});
+    if(Math.min(X,Z)<2*rmin)return {...out,error:'Too small - the corners need at least '+nfmt(rmin)+'mm of radius to bend'};
+  }
+  if(Math.min(out.X,out.Z)<2*rmin+4*T)return {...out,error:'Too small for a bent wall in '+nfmt(T)+'mm stock'};
+  if(Y-(out.top==='lift'?3:2)*T<10)return {...out,error:'Too short for the wall'};
+  return out;
+}
+function boxRoundPanels(pl,fit){
+  const C=window.ClipperLib, T=pl.T, Y=pl.Y, f=Math.max(2,+boxSpec.finger||10);
+  const closed=pl.top==='closed', lift=pl.top==='lift';
+  // each round offset can sit that far inside the true arc, and the wall is offset three times over
+  const off=(paths,d)=>{ const co=new C.ClipperOffset(2,0.005*BOOL_SCALE);
+    co.AddPaths(paths,C.JoinType.jtRound,C.EndType.etClosedPolygon); const o=[]; co.Execute(o,d*BOOL_SCALE); return o; };
+  const src=[boxRRectRing(pl.X,pl.Z,pl.r,0.02)];
+  let paths=brdToClip(src);
+  const rm=pl.rmin;
+  paths=off(off(paths,rm),-rm);          // hollows rounded out
+  paths=off(off(paths,-rm),rm);          // points rounded off
+  if(brdFromClip(paths).length!==1)throw new Error('That outline does not make one simple wall');
+  const mids=brdFromClip(off(paths,-T/2));
+  if(mids.length!==1)throw new Error('That outline is too narrow somewhere for the wall');
+  // the middle of the wall, resampled evenly
+  const ring=mids[0], segs=[]; let P=0;
+  for(let i=0;i<ring.length;i++){ const a=ring[i], b=ring[(i+1)%ring.length], L=Math.hypot(b.x-a.x,b.y-a.y);
+    if(L>1e-9){ segs.push({a,b,s:P,L}); P+=L; } }
+  const at=s=>{ s=((s%P)+P)%P; let lo=0, hi=segs.length-1;
+    while(lo<hi){ const md=(lo+hi+1)>>1; if(segs[md].s<=s)lo=md; else hi=md-1; }
+    const g=segs[lo], t=(s-g.s)/g.L; return {x:g.a.x+(g.b.x-g.a.x)*t, y:g.a.y+(g.b.y-g.a.y)*t}; };
+  const N=Math.max(96,Math.ceil(P/1.5)), ds=P/N;
+  let pts=[]; for(let i=0;i<N;i++)pts.push(at(i*ds));
+  let area=0; for(let i=0;i<N;i++){ const p=pts[i], q=pts[(i+1)%N]; area+=p.x*q.y-q.x*p.y; }
+  const sgn=area>0?1:-1;
+  const tang=(arr,i)=>{ const p=arr[(i-1+N)%N], q=arr[(i+1)%N]; const l=Math.hypot(q.x-p.x,q.y-p.y)||1; return {x:(q.x-p.x)/l,y:(q.y-p.y)/l}; };
+  // how sharply it turns at each sample: straight, or a curve that needs the flex cut
+  const bend=a=>{ const out=[]; for(let i=0;i<N;i++){ const t0=tang(a,i), t1=tang(a,(i+1)%N);
+    out.push(Math.abs(Math.atan2(t0.x*t1.y-t0.y*t1.x,t0.x*t1.x+t0.y*t1.y))); } return out; };
+  let turn=bend(pts);
+  const isCurve=i=>turn[i]>0.0035*ds;
+  // start the strip in the middle of the longest straight run
+  let bestLen=0, bestMid=0;
+  for(let i=0;i<N;i++){
+    if(isCurve(i)||!isCurve((i-1+N)%N))continue;
+    let j=i; while(j-i<N&&!isCurve(j%N))j++;
+    if(j-i>bestLen){ bestLen=j-i; bestMid=(i+Math.floor((j-i)/2))%N; }
+  }
+  if(bestLen>0){ pts=pts.slice(bestMid).concat(pts.slice(0,bestMid)); turn=bend(pts); }
+  const nrm=pts.map((p,i)=>{ const t=tang(pts,i); return sgn>0?{x:t.y,y:-t.x}:{x:-t.y,y:t.x}; });
+  /* WHERE THE WALL BENDS. Not one radius: a rounded box is straights and
+     corners, and the strip has to be told about each corner on its own. Each
+     run of samples that actually turns becomes one fold - its length is how
+     far along the strip it runs, and its radius is that length over the total
+     angle it turns through, which is the radius the samples themselves
+     describe rather than any radius typed in. The straights between them are
+     left as gaps, and the chain carries each fold on from wherever the one
+     before it left off, so four corners of ninety degrees close the strip
+     into the loop the plate needs.
+
+     The fold's own direction is the sign of its turn. The strip's thickness
+     is laid along the normal, outward or inward depending on which way the
+     outline runs, chosen below so that placing the strip is a rotation and
+     never a reflection - and with that choice made, a left turn curves
+     toward the thickness direction and a right turn away from it, whichever
+     way round the outline goes. */
+  const signedTurn=[];
+  for(let i=0;i<N;i++){ const t0=tang(pts,i), t1=tang(pts,(i+1)%N);
+    signedTurn.push(Math.atan2(t0.x*t1.y-t0.y*t1.x,t0.x*t1.x+t0.y*t1.y)); }
+  const wallZones=[];
+  for(let i=0;i<N;){
+    if(!isCurve(i)){ i++; continue; }
+    let j=i, th=0;
+    while(j<N&&isCurve(j)){ th+=signedTurn[j]; j++; }
+    if(Math.abs(th)<=1e-4||j<=i){ i=j; continue; }
+    /* THE RADIUS THE SAMPLES THEMSELVES DESCRIBE, taken where the turning
+       is steadiest instead of averaged over the whole run.
+
+       A tangent here is measured across a sample's two neighbours, which
+       smooths the two ends of a corner into a ramp, so the stretch that
+       counts as "turning" reaches a little way into the straights either
+       side. Dividing the run's whole length by its total angle therefore
+       gave a radius a good tenth too large - 20.95mm where the outline's
+       own corners are 18.5 - and four corners each a tenth too flat left
+       the strip more than a millimetre too big to close round its plate.
+
+       The total ANGLE is unaffected by the smoothing, since smoothing moves
+       turning about but cannot invent or destroy it. So the angle is taken
+       from the whole run, the radius from the plateau in the middle of it,
+       and the arc's true length follows as radius times angle. The upper
+       quartile rather than the maximum, so one noisy sample cannot set it. */
+    const mags=[]; for(let k=i;k<j;k++)mags.push(Math.abs(signedTurn[k]));
+    mags.sort((a,b)=>b-a);
+    const turnPeak=mags[Math.min(mags.length-1,Math.floor(mags.length/4))]||0;
+    const R=turnPeak>1e-9?ds/turnPeak:(j-i)*ds/Math.abs(th);
+    const Larc=Math.max(ds,R*Math.abs(th));
+    // and centred on where the turning actually is, not on the ragged run
+    let m0=0, m1=0;
+    for(let k=i;k<j;k++){ const wgt=Math.abs(signedTurn[k]); m0+=wgt; m1+=wgt*(k+0.5)*ds; }
+    const ctr=m0>1e-12?m1/m0:(i+(j-i)/2)*ds;
+    wallZones.push({id:'curve'+(wallZones.length+1),axis:'width',
+      start:round2(Math.max(0,ctr-Larc/2)),length:round2(Larc),
+      open_radius:round2(R),dir:th>0?1:-1});
+    i=j;
+  }
+  const pointN=s=>{ const x=s/ds, i=Math.min(N-1,Math.floor(x)), t=x-i;
+    const a=pts[i], b=pts[(i+1)%N], na=nrm[i], nb=nrm[(i+1)%N];
+    let nx=na.x+(nb.x-na.x)*t, ny=na.y+(nb.y-na.y)*t; const l=Math.hypot(nx,ny)||1;
+    return {p:{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}, n:{x:nx/l,y:ny/l}}; };
+  // the ground the wall covers between two points along its middle
+  const band=(s0,s1,outX,inX)=>{ const steps=Math.max(2,Math.ceil((s1-s0)/ds)), o=[], n=[];
+    for(let k=0;k<=steps;k++){ const q=pointN(s0+(s1-s0)*k/steps);
+      o.push({x:q.p.x+q.n.x*outX,y:q.p.y+q.n.y*outX}); n.push({x:q.p.x-q.n.x*inX,y:q.p.y-q.n.y*inX}); }
+    return o.concat(n.reverse()); };
+  const outerLoop=pts.map((p,i)=>({x:p.x+nrm[i].x*T/2,y:p.y+nrm[i].y*T/2}));
+  const innerLoop=pts.map((p,i)=>({x:p.x-nrm[i].x*T/2,y:p.y-nrm[i].y*T/2}));
+  /* THE FLEX CUT. A strip of wood bends when every column of it can twist,
+     and it cannot while anything runs solid along its length - so the columns
+     alternate. One kind is cut right out through both long edges (through a
+     tab too, if one is there), held together by a bridge in the middle; the
+     other is held at both edges and cut through the middle. Nothing is left
+     running along the edges, so there is no frame to stop it bending.
+
+     Slit is the width of each cut once it has been cut - kerf compensation
+     is allowed for, so it is what the laser leaves, not what it draws - and it
+     is what lets the inside of the bend close up. Pitch is from one column to
+     the next; what is left between two slits is the bit that twists. The cut
+     carries on a little past each end of a curve, so the bend eases in. */
+  const sw=Math.max(+boxSpec.slitW||0.8,kerfBeam()+0.05);
+  const cs=Math.max(sw+0.8,+boxSpec.slitPitch||2.5);
+  const runs=[], ext=Math.max(3,2*cs);
+  for(let i=0;i<N;i++){
+    if(turn[i]<=0.0035*ds)continue;
+    const s0=Math.max(0,i*ds-ext), s1=Math.min(P,(i+1)*ds+ext), last=runs[runs.length-1];
+    if(last&&s0<=last[1]+3)last[1]=s1; else runs.push([s0,s1]);
+  }
+  const inRun=(s0,s1)=>runs.some(([r0,r1])=>s1>r0&&s0<r1);
+  // tabs, evenly round, none across the seam - and kept off the curves while the straights can carry them
+  const m0=Math.max(3,Math.round(P/(2*f))), tl=Math.min(f,P/m0/2);
+  let centres=[]; for(let j=0;j<m0;j++)centres.push((j+0.5)*P/m0);
+  const onStraights=centres.filter(c=>!inRun(c-tl/2-1,c+tl/2+1));
+  if(onStraights.length>=3)centres=onStraights;
+  const m=centres.length;
+  const tabFoot=centres.map(c=>band(c-tl/2,c+tl/2,T/2,T/2));
+  const notch=centres.map(c=>brdToClip([band(c-tl/2-fit/2,c+tl/2+fit/2,T/2+1,T/2+fit/2)]));
+  const plateRings=brdFromClip(brdClipFold('subtract',[brdToClip([outerLoop]),...notch])).filter(r=>r.length>2);
+  const shift=rings=>{ const bb=boxRingBB(rings); return {bb,rings:rings.map(r=>r.map(q=>({x:q.x-bb.x0,y:q.y-bb.y0})))}; };
+  const plate=shift(plateRings);
+  const panels=[{name:'Bottom',W:plate.bb.w,H:plate.bb.h,boardRings:plate.rings,
+    asm:{kind:'flat',rings:plateRings,y:0}}];
+  if(closed)panels.push({name:'Top',W:plate.bb.w,H:plate.bb.h,boardRings:plate.rings,
+    asm:{kind:'flat',rings:plateRings,y:Y-T}});
+  // the strip, flat: body between the plates, tabs into them, slits where it bends
+  const topBody=(closed||lift)?Y-T:Y;
+  const rects=[[0,T,P,topBody]];
+  for(const c of centres){
+    rects.push([c-tl/2,0,c+tl/2,T]);
+    if(closed)rects.push([c-tl/2,Y-T,c+tl/2,Y]);
+  }
+  const lo=T, hi=topBody, mid=(lo+hi)/2, gap=Math.max(2,T*0.8);
+  const ls=Math.max(4,Math.min(30,(hi-lo-2*gap)/2)), period=ls+gap;
+  // the stretches of one column that are cut: through the edges, or held at them
+  const column=through=>{
+    const bridges=[], c0=mid+(through?0:period/2);
+    for(let k=-40;k<=40;k++){ const c=c0+k*period; if(c-gap/2>lo+gap&&c+gap/2<hi-gap)bridges.push(c); }
+    if(through&&!bridges.length)bridges.push(mid);        // never cut a column clean in two
+    bridges.sort((x,y)=>x-y);
+    const out=[]; let start=through?-1:lo+gap;
+    for(const c of bridges){ if(c-gap/2-start>=2)out.push([start,c-gap/2]); start=c+gap/2; }
+    const end=through?Y+1:hi-gap;
+    if(end-start>=2)out.push([start,end]);
+    return out;
+  };
+  const cutThrough=column(true), cutHeld=column(false);
+  const holeRects=[], holePolys=[]; let slits=0, col=0, rib=null;
+  for(const [sa,sb] of runs){
+    for(let u=sa+cs/2;u<=sb-cs/2+1e-9;u+=cs){
+      for(const [h0,h1] of ((col++)%2===0?cutThrough:cutHeld)){ holeRects.push([u-sw/2,h0,u+sw/2,h1]); slits++; }
+    }
+  }
+  const seamPolys=[], seamN=0;
+  /* The wall, as the one strip it is cut from - tabs, flex cut and seam all
+     part of it - rather than a curved solid welded up from a band and two
+     rows of tabs. The frame puts its starting straight down on the plate:
+     the strip begins in the middle of the longest straight run, which is the
+     stretch the fold holds still, and its thickness runs along the normal,
+     the side chosen so the placement is a rotation rather than a reflection. */
+  {
+    const t0=tang(pts,0), n0=nrm[0], hT=T/2, V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+    const inward=sgn>0;
+    const ec=inward?V3(-n0.x,0,-n0.y):V3(n0.x,0,n0.y);
+    const A=V3(pts[0].x-ec.x*hT, Y, pts[0].y-ec.z*hT);
+    panels.push({name:'Wall',W:P,H:Y,rects,holeRects,holePolys,polys:seamPolys,circles:[],
+      bend:wallZones,
+      asm:{kind:'bend',mirror:false,A,ea:V3(t0.x,0,t0.y),ec,eh:V3(0,1,0)}});
+    /* ScS: what the 3D view draws for the wall - flat facets round its outside face, a sheet thick inward */
+    const keep=[0]; let last=0;
+    for(let i=1;i<N;i++){ const c=isCurve(i)||isCurve(i-1), edge=isCurve(i)!==isCurve(i-1);
+      if(edge||(c&&i-last>=3)){ keep.push(i); last=i; } }
+    keep.push(N);
+    for(let k=0;k+1<keep.length;k++){ const p=outerLoop[keep[k]], q=outerLoop[keep[k+1]%N], L=Math.hypot(q.x-p.x,q.y-p.y); if(L<1e-6)continue;
+      const ea=V3((q.x-p.x)/L,0,(q.y-p.y)/L), m=nrm[keep[k]], m2=nrm[keep[k+1]%N], nx=m.x+m2.x, ny=m.y+m2.y, nl=Math.hypot(nx,ny)||1;
+      panels.push({name:'Wall '+(k+1),W:L,H:topBody-T,rects:[[0,0,L,topBody-T]],polys:[],holeRects:[],circles:[],sceneOnly:true,
+        frame:{A:V3(p.x,T,p.y),ea,eh:V3(0,1,0),ec:V3(-nx/nl,0,-ny/nl)}}); }
+  }
+  /* A LIFT-OFF LID: a plate the shape of the outside of the wall, resting on
+     its plain top edge, and glued under it a rim the shape of the inside, a
+     little smaller, that drops into the wall and keeps the lid from sliding. */
+  if(lift){
+    const cl=Math.max(0.3,(+fit||0)+0.2);
+    const lidR=brdFromClip(brdClipFold('add',[brdToClip([outerLoop]),brdToClip([outerLoop])])).filter(r=>r.length>2);
+    const inner=brdClipFold('add',[brdToClip([innerLoop]),brdToClip([innerLoop])]);
+    const rimR=brdFromClip(off(inner,-cl)).filter(r=>r.length>2);
+    const L1=shift(lidR), L2=shift(rimR);
+    panels.push({name:'Lid',W:L1.bb.w,H:L1.bb.h,boardRings:L1.rings,asm:{kind:'flat',rings:lidR,y:Y-T}});
+    panels.push({name:'Lid rim',W:L2.bb.w,H:L2.bb.h,boardRings:L2.rings,asm:{kind:'flat',rings:rimR,y:Y-2*T}});
+  }
+  pl.built={P,slits,runs:runs.length,tabs:m,pieces:1,rib,seam:seamN};
+  return panels;
+}
 function boxPanels(pl,fit){
   if(pl.shape==='book')return boxBookPanels(pl,fit);
   if(pl.shape==='poly')return boxPolyPanels(pl,fit);
@@ -2157,7 +2389,8 @@ const DZ_BOX_LIDS = {
     ['book', 'Book', 'A book box: back cover, spine and front cover cut as one strip that bends at the spine with a flex cut']],
   slope: [['closed', 'Open', 'Open at the top, like a card holder or a tray'], ['hinged', 'Hinged', 'A lid hinged along the slope on square pins'],
     ['slide', 'Sliding', 'A lid that slides down the slope and out through the front']],
-  poly: [['closed', 'Closed', 'A top slotted through the walls'], ['open', 'Open', 'No top'], ['lift', 'Lift-off', 'A top with a rim that drops inside']] };
+  poly: [['closed', 'Closed', 'A top slotted through the walls'], ['open', 'Open', 'No top'], ['lift', 'Lift-off', 'A top with a rim that drops inside']],
+  round: [['closed', 'Closed', 'A top with notches the wall tabs drop into, like the base'], ['open', 'Open', 'No top, an open tray'], ['lift', 'Lift-off', 'A lid on the top edge of the wall, with a rim underneath that drops inside']] };
 /* Starting points for the step-by-step window. Sizes are mm; inside: true means they are the space inside. */
 const DZ_BOX_PRESETS = [
   { id: 'default', name: 'Default', note: 'A plain closed box', s: {} },
@@ -2174,6 +2407,7 @@ const DZ_BOX_PRESETS = [
   { id: 'gift', name: 'Gift box', note: 'Lift-off lid with a key handle', s: { w: 160, h: 100, d: 160, lid: 'lift', liftKey: true } },
   { id: 'recipe', name: 'Recipe card holder', note: 'Sloped, for 6 by 4 inch cards', s: { kind: 'slope', w: 160, h: 120, hf: 60, d: 120, inside: true, lid: 'closed' } },
   { id: 'tray', name: 'Display tray', note: 'Sloped and low', s: { kind: 'slope', w: 200, h: 60, hf: 30, d: 150, lid: 'closed' } },
+  { id: 'rounded', name: 'Rounded box', note: 'Bent wall, lift-off lid', s: { kind: 'round', w: 160, h: 80, d: 110, radius: 25, lid: 'lift' } },
   { id: 'hex', name: 'Hexagon box', note: 'Six sides, lift-off top', s: { kind: 'poly', sides: 6, w: 120, h: 60, lid: 'lift' } },
   { id: 'oct', name: 'Octagon tray', note: 'Eight sides, open', s: { kind: 'poly', sides: 8, w: 180, h: 40, lid: 'open' } },
   { id: 'book', name: 'Book box', note: 'A book with a flex spine', s: { lid: 'book', w: 150, h: 210, d: 45, bkSized: true } }];
@@ -2188,7 +2422,8 @@ const dzBoxSave = (s) => localStorage.setItem(DZ_BOX_KEY, JSON.stringify(s));
 function dzBoxEngineSpec(s) { const e = { ...s, kerf: 0 }, kind = s.kind || 'box';
   if (kind === 'box' && s.lid === 'book') e.shape = 'book';
   else { e.shape = kind; const ok = DZ_BOX_LIDS[kind].map(x => x[0]); if (!ok.includes(e.lid)) e.lid = ok[0]; }
-  if (kind === 'poly') { e.top = e.lid === 'open' ? 'open' : e.lid === 'lift' ? 'lift' : 'closed'; e.polyDoors = 0; }
+  if (kind === 'poly' || kind === 'round') { e.top = e.lid === 'open' ? 'open' : e.lid === 'lift' ? 'lift' : 'closed'; e.polyDoors = 0; }
+  if (kind === 'round') { e.src = 'rrect'; e.bedLen = 0; e.rbSeam = 'none'; }
   return e; }
 /* The parts, worked out and laid flat in rows. */
 function dzBoxParts(s) { const kind = s.kind || 'box', lid = dzBoxEngineSpec(s).lid, two = kind === 'box' || kind === 'poly';
@@ -2292,13 +2527,14 @@ function dzBoxForm(s) {
   const kind = s.kind || 'box', lids = DZ_BOX_LIDS[kind], lid = lids.some(x => x[0] === s.lid) ? s.lid : lids[0][0], book = kind === 'box' && lid === 'book';
   const D = DZ_BOX.defaults(), F = { ledge: 8, keyGap: 24, trayH: 30, cols: 1, rows: 1, bkSlit: 0.5, bkPitch: 3, bkLen: 20, bkBridge: 3, bkOver: 3 };
   const sec = dzAf.sec, seg = (k, v, o) => dzAf.seg('bx', k, v, o), num = (k, l, v, t, a, b, st = 1, u = 'mm') => dzAf.stp('bxn', k, l, v, t, a, b, st, u, D[k] ?? F[k]), hd = dzAf.hd;
-  let h = seg('kind', kind, [['box', 'Box', 'Six square panels, jointed on every edge'], ['slope', 'Slope', 'A front lower than the back, like a recipe card holder or a display tray'], ['poly', 'Poly', '3 to 12 sides, with fingers up every corner and the base slotted through the walls']]);
+  let h = seg('kind', kind, [['box', 'Box', 'Six square panels, jointed on every edge'], ['slope', 'Slope', 'A front lower than the back, like a recipe card holder or a display tray'], ['poly', 'Poly', '3 to 12 sides, with fingers up every corner and the base slotted through the walls'], ['round', 'Rounded', 'Rounded corners: one wall strip bent round the base and top, with a flex cut at each corner']]);
   let z = '';
   if (book) z = num('w', 'Width', s.w, 'The cover width, from the outside of the spine to the fore-edge', 30, 600) + num('h', 'Height', s.h, 'The cover height', 30, 600) + num('d', 'Thick', s.d, 'Cover to cover; the spine bends round this', 10, 200);
   else if (kind === 'slope') z = num('w', 'Width', s.w, 'Left to right', 20, 600) + num('h', 'Back', s.h, 'Height at the back', 10, 600) + num('hf', 'Front', s.hf, 'Height at the front, no taller than the back', 5, 600) + num('d', 'Depth', s.d, 'Front to back', 20, 600);
   else if (kind === 'poly') z = num('w', 'Across', s.w, 'Across the polygon', 20, 600) + num('h', 'Height', s.h, 'Height of the walls', 10, 600) + num('sides', 'Sides', s.sides, 'How many walls', 3, 12, 1, '');
+  else if (kind === 'round') z = num('w', 'Width', s.w, 'Left to right, outside', 30, 600) + num('h', 'Height', s.h, 'Height, outside, including the base and top', 20, 600) + num('d', 'Depth', s.d, 'Front to back, outside', 30, 600) + num('radius', 'Corners', s.radius, 'How round the corners are, outside. Never less than 3 sheets, so the wall can bend round it', 0, 300);
   else z = num('w', 'Width', s.w, 'Left to right', 20, 600) + num('h', 'Height', s.h, 'Height', 10, 600) + num('d', 'Depth', s.d, 'Front to back', 20, 600);
-  if (!book) z += seg('inside', s.inside ? '1' : '0', [['0', 'Outside', 'The sizes are the outside of the box'], ['1', 'Inside', 'The sizes are the space inside; the panels are added round it']]);
+  if (!book && kind !== 'round') z += seg('inside', s.inside ? '1' : '0', [['0', 'Outside', 'The sizes are the outside of the box'], ['1', 'Inside', 'The sizes are the space inside; the panels are added round it']]);
   h += sec('bx-size', book ? 'Book' : 'Size', z);
   let l = seg('lid', lid, lids);
   if (book) l += num('bkOver', 'Overhang', s.bkOver, 'How far the covers stand past the walls', 0, 20, 0.5) + seg('bkSpine', s.bkSpine === 'square' ? 'square' : 'round', [['round', 'Round', 'The spine curves round in a half circle'], ['square', 'Square', 'A flat spine, with a bend at each corner']])
@@ -2308,7 +2544,8 @@ function dzBoxForm(s) {
   if ((kind === 'box' || kind === 'poly') && lid === 'lift') { l += hd('Lid handle', 'A key through two slots in the lid, as a handle') + seg('liftKey', s.liftKey ? '1' : '0', [['0', 'None', 'No handle'], ['1', 'Key', 'Two slots through the lid and its rim, and a key that pushes into them as a handle']]);
     if (s.liftKey) l += seg('keyStyle', s.keyStyle || 'round', [['round', 'Rounded', 'A grip with rounded top corners'], ['square', 'Square', 'A plain square grip'], ['arch', 'Arch', 'A half-round grip with a finger hole'], ['ring', 'Ring', 'A round loop to hook a finger through']]) + num('keyGap', 'Prongs', s.keyGap || 24, 'From one prong of the key to the other, centre to centre', 16, 80); }
   if (kind === 'box' && lid === 'knuckle') l += num('knD', 'Rod', s.knD || 3, 'The rod the hinges turn on: a dowel, a nail or a length of 3D printer filament. Its holes are cut a little bigger than this', 1, 8, 0.25);
-  h += sec('bx-lid', kind === 'poly' ? 'Top' : 'Lid and hinge', l);
+  h += sec('bx-lid', kind === 'poly' || kind === 'round' ? 'Top' : 'Lid and hinge', l);
+  if (kind === 'round') h += sec('bx-flex', 'Flex cut', num('slitW', 'Slit', s.slitW, 'How wide each cut at the corners is', 0.2, 3, 0.1) + num('slitPitch', 'Pitch', s.slitPitch, 'From one column of cuts to the next; smaller bends more easily', 1, 10, 0.1));
   if (book) h += sec('bx-flex', 'Flex cut', seg('bkPat', s.bkPat || 'straight', DZ_BOX.bendPatterns.filter(p => p.id !== 'custom').map(p => [p.id, p.name, p.tip]))
     + num('bkSlit', 'Slit', s.bkSlit, 'How wide each cut is', 0.2, 3, 0.1) + num('bkPitch', 'Pitch', s.bkPitch, 'From one column of cuts to the next; smaller bends more easily', 1, 10, 0.1) + num('bkLen', 'Length', s.bkLen, 'How long each cut is between bridges', 5, 60) + num('bkBridge', 'Bridge', s.bkBridge, 'Solid wood left between two cuts in a column', 1, 10, 0.5), false, s.bkPat || 'straight');
   if ((kind === 'box' && !book) || kind === 'slope') h += sec('bx-in', 'Compartments', num('cols', 'Across', s.cols || 1, 'Compartments left to right', 1, 12, 1, '') + num('rows', 'Deep', s.rows || 1, 'Compartments front to back', 1, 12, 1, '')
@@ -2392,8 +2629,8 @@ function dzBoxMount(el) { const s = dzBoxSpec(), host = $('#dz-bxform', el); let
    as it is so far. Every change goes straight into the box, so Finish, Skip, Escape or a click outside all leave it
    in the maker as set so far, to be changed further there. */
 function dzBoxWizSteps(s) { const kind = s.kind || 'box', lids = DZ_BOX_LIDS[kind], lid = lids.some(x => x[0] === s.lid) ? s.lid : lids[0][0], book = kind === 'box' && lid === 'book';
-  return [{ k: 'size', t: book ? 'Type and book' : 'Type and size', secs: ['bx-size'], kind: true }, { k: 'lid', t: kind === 'poly' ? 'Top' : 'Lid', secs: ['bx-lid'] }]
-    .concat(book ? [{ k: 'flex', t: 'Flex cut', secs: ['bx-flex'] }] : []).concat((kind === 'box' && !book) || kind === 'slope' ? [{ k: 'in', t: 'Compartments', secs: ['bx-in'] }] : [])
+  return [{ k: 'size', t: book ? 'Type and book' : 'Type and size', secs: ['bx-size'], kind: true }, { k: 'lid', t: kind === 'poly' || kind === 'round' ? 'Top' : 'Lid', secs: ['bx-lid'] }]
+    .concat(book || kind === 'round' ? [{ k: 'flex', t: 'Flex cut', secs: ['bx-flex'] }] : []).concat((kind === 'box' && !book) || kind === 'slope' ? [{ k: 'in', t: 'Compartments', secs: ['bx-in'] }] : [])
     .concat([{ k: 'mat', t: 'Material', secs: ['bx-mat'] }]); }
 function dzBoxWizard(el, s, onClick, onInput, apply, bindTop) {
   dzAppWizard(el, { title: 'New box', app: 'Box maker', steps: () => dzBoxWizSteps(s), form: () => dzBoxForm(s), presets: DZ_BOX_PRESETS, presetOn: () => s.preset || 'default', presetSize: dzBoxPresetSize,
