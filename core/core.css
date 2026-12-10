@@ -607,3 +607,20 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asmtop .dz-ib.on, .dz-asmstrip .dz-ib.on, .dz-asmiso .dz-ib.on, .dz-asmpop .dz-ib.on { background: color-mix(in srgb, var(--accent) 16%, var(--bg3)); }
 /* while the board or the map slides, nothing in it is hit-tested */
 svg.dz-live * { pointer-events: none; }
+/* The Box maker's step-by-step window: tabs for the steps, the step's controls beside a small 3D view, Back and Next */
+.dlg-card.dz-wizcard { max-width: 880px; }
+.dz-wiz { display: flex; flex-direction: column; gap: 10px; }
+.dz-wzhd { display: flex; align-items: baseline; gap: 10px; } .dz-wzhd b { font-size: 16px; }
+.dz-wztabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.dz-wztab { flex: 1; min-width: 96px; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--line2); border-radius: 6px; background: var(--bg3); color: var(--ink2); font: inherit; font-size: 12px; cursor: pointer; text-align: left; }
+.dz-wztab i { font-style: normal; flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--bg2); font-size: 11px; }
+.dz-wztab.on { border-color: var(--accent); color: var(--ink); } .dz-wztab.on i { background: var(--accent); color: var(--accent-ink); }
+.dz-wztab.done i { background: color-mix(in srgb, var(--accent) 30%, var(--bg2)); }
+.dz-wzbody { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; min-height: 320px; }
+.dz-wzform.dz-panel { border: 0; background: none; max-height: 56vh; padding: 0; }
+.dz-wzform > details > summary { display: none; } .dz-wzform > .dz-sec { border: 0; }
+.dz-wzprev { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dz-wzstage { position: relative; flex: 1; min-height: 260px; border-radius: 6px; overflow: hidden; background: var(--bg3); touch-action: none; }
+.dz-wzstage .dz-3dsw, .dz-wzstage .dz-3dinfo { display: none; }
+.dz-wzfoot { gap: 8px; align-items: center; margin: 0; }
+@media (max-width: 700px) { .dz-wzbody { grid-template-columns: 1fr; } .dz-wzstage { min-height: 190px; } .dz-wzform.dz-panel { max-height: 40vh; } }

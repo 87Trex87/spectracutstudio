@@ -2191,15 +2191,47 @@ function dzBoxMount(el) { const s = dzBoxSpec(), host = $('#dz-bxform', el); let
   el.classList.add('dz-appstrip'); strip();
   rail.addEventListener('click', (e) => { const b = e.target.closest('[data-bxview]'); if (!b) return; $(`#dz-appview [data-v="${b.dataset.bxview}"]`, el)?.click(); strip(); });
   { const d = $('#dz-bxreset', el); d.className = 'dz-ib'; d.innerHTML = dzAsmI('reset'); d.setAttribute('aria-label', 'Every setting back to its default'); }
-  let hist = null; const redo = (form) => { dzBoxSave(s); if (form) host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s); hist?.note(); };
+  let hist = null; const redo = (form) => { dzBoxSave(s); if (form) host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s); hist?.note(); el._wiz?.redo(form); };
   host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s); hist = dzAppHist(el, s, () => { clearTimeout(t); redo(true); });
-  host.addEventListener('click', (e) => { const b = e.target.closest('[data-bx]'); if (!b) return; const k = b.dataset.bx, v = b.dataset.v;
+  const onClick = (e) => { const b = e.target.closest('[data-bx]'); if (!b) return; const k = b.dataset.bx, v = b.dataset.v;
     if (['inside', 'tray', 'support', 'liftKey'].includes(k)) s[k] = v === '1'; else s[k] = v;
     /* the first time the book is picked it gets a book's size, as FORMAthing does */
-    if (k === 'lid' && v === 'book' && !s.bkSized) Object.assign(s, { w: 150, h: 210, d: 45, bkSized: true }); redo(true); });
-  host.addEventListener('input', (e) => { const k = e.target.dataset.bxn; if (!k) return; const v = matNum(e.target.value); if (v == null) return; s[k] = v; clearTimeout(t); t = setTimeout(() => redo(false), 250); });
+    if (k === 'lid' && v === 'book' && !s.bkSized) Object.assign(s, { w: 150, h: 210, d: 45, bkSized: true }); redo(true); };
+  const onInput = (e) => { const k = e.target.dataset.bxn; if (!k) return; const v = matNum(e.target.value); if (v == null) return; s[k] = v; clearTimeout(t); t = setTimeout(() => redo(false), 250); };
+  host.addEventListener('click', onClick); host.addEventListener('input', onInput);
+  /* opening the Box maker starts with the step-by-step window */
+  dzBoxWizard(el, s, onClick, onInput);
   $('#dz-bxsend', el).addEventListener('click', () => dzBoxSend(el, s));
   $('#dz-bxreset', el).addEventListener('click', async () => { if (!await ask('Put every Box maker setting back to its default?')) return; localStorage.removeItem(DZ_BOX_KEY); Object.keys(s).forEach(k => delete s[k]); Object.assign(s, dzBoxSpec()); redo(true); }); }
+/* The step-by-step window: the same controls as the panel, one part of it at a time, with a small 3D view of the box
+   as it is so far. Every change goes straight into the box, so Finish, Skip, Escape or a click outside all leave it
+   in the maker as set so far, to be changed further there. */
+function dzBoxWizSteps(s) { const kind = s.kind || 'box', lids = DZ_BOX_LIDS[kind], lid = lids.some(x => x[0] === s.lid) ? s.lid : lids[0][0], book = kind === 'box' && lid === 'book';
+  return [{ k: 'size', t: book ? 'Type and book' : 'Type and size', secs: ['bx-size'], kind: true }, { k: 'lid', t: kind === 'poly' ? 'Top' : 'Lid', secs: ['bx-lid'] }]
+    .concat(book ? [{ k: 'flex', t: 'Flex cut', secs: ['bx-flex'] }] : []).concat((kind === 'box' && !book) || kind === 'slope' ? [{ k: 'in', t: 'Compartments', secs: ['bx-in'] }] : [])
+    .concat([{ k: 'mat', t: 'Material', secs: ['bx-mat'] }]); }
+function dzBoxWizard(el, s, onClick, onInput) { let at = 'size';
+  const d = dialog(`<div class="dz-wiz"><div class="dz-wzhd"><b>New box</b><span class="muted tiny" id="dz-wzof"></span></div><div class="dz-wztabs" id="dz-wztabs"></div>
+    <div class="dz-wzbody"><div class="dz-wzform dz-panel dz-apppanel" id="dz-wzform"></div><div class="dz-wzprev"><div class="dz-wzstage" id="dz-appstage"></div><p class="muted tiny" id="dz-wzstat"></p></div></div>
+    <div class="row dz-wzfoot"><button class="btn small" data-wz="skip" data-tip="Go straight to the Box maker with the box as it is">Skip</button><span class="dz-sp"></span><button class="btn" data-wz="prev">Back</button><button class="btn primary" data-wz="next">Next</button></div></div>`, { wide: true, cls: 'dz-wizcard' });
+  const w = d.el, form = $('#dz-wzform', w);
+  const render = (full) => { const S = dzBoxWizSteps(s); let i = S.findIndex(x => x.k === at); if (i < 0) { i = Math.min(S.length - 1, 1); at = S[i].k; } const st = S[i];
+    $('#dz-wztabs', w).innerHTML = S.map((x, j) => `<button type="button" class="dz-wztab ${j === i ? 'on' : ''} ${j < i ? 'done' : ''}" data-wzt="${x.k}"><i>${j + 1}</i>${esc(x.t)}</button>`).join('');
+    $('#dz-wzof', w).textContent = `Step ${i + 1} of ${S.length}`;
+    if (full !== false) { form.innerHTML = dzBoxForm(s);
+      /* only this step's part of the panel shows, open, without its fold */
+      [...form.children].forEach(c => { const sec = c.dataset?.afsec; c.hidden = sec ? !st.secs.includes(sec) : !st.kind; if (sec) c.open = true; }); }
+    $('[data-wz="prev"]', w).disabled = i === 0; const nx = $('[data-wz="next"]', w); nx.textContent = i === S.length - 1 ? 'Finish' : 'Next';
+    const P = el._box; $('#dz-wzstat', w).textContent = P?.error ? P.error : P ? `${P.items.length} parts · ${r2(P.pl.T)} mm stock` : '';
+    try { dz3dShow(w, P && !P.error ? dzBox3dModel(s, P) : { error: P?.error || '' }); } catch (err) { console.warn(err); } };
+  el._wiz = { redo: (f) => render(f) };
+  dzAfWire(w); w.addEventListener('click', onClick); w.addEventListener('input', onInput);
+  w.addEventListener('click', (e) => { const tb = e.target.closest('[data-wzt]'); if (tb) { at = tb.dataset.wzt; return render(); }
+    const b = e.target.closest('[data-wz]'); if (!b) return; const S = dzBoxWizSteps(s), i = S.findIndex(x => x.k === at);
+    if (b.dataset.wz === 'skip' || (b.dataset.wz === 'next' && i === S.length - 1)) return d.close(true);
+    at = S[Math.max(0, Math.min(S.length - 1, i + (b.dataset.wz === 'next' ? 1 : -1)))].k; render(); });
+  d.done.then(() => { el._wiz = null; dz3dFree(w); });
+  render(); }
 /* A new design on the machine's bed, the parts as cut paths in the middle of it, then open it. */
 async function dzBoxSend(el, s) { const P = el._box; if (!P || P.error) return;
   const m = await dzMachine(), W = Math.max(+m?.bed_w || 400, P.W + 10), H = Math.max(+m?.bed_h || 400, P.H + 10), ox = (W - P.W) / 2, oy = (H - P.H) / 2, g = P.items.length > 1 ? dzId() : null;

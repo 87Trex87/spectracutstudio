@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 82, when: '2026-12-10', added: [
+    'Box maker: opening it now starts a step by step window with a small 3D view. Pick the type and size, then the lid, compartments and material, using Next and Back or the tabs. Finish takes you into the Box maker to change it further.',
+  ], test: 'Open Apps, Box maker. Step through with Next and Back, change a few settings, watch the 3D view, then Finish and check the maker shows them.' },
   { build: 81, when: '2026-12-10', added: [
     'Box and Cabinet makers: panning and pinching the parts preview on a tablet is now as smooth as the board and the Assemble map.',
   ], test: 'On a tablet open the Box maker and the Cabinet maker, then pan and pinch the parts preview.' },
