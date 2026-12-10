@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 93, when: '2026-12-10', added: [
+    'Cabinet maker: fixed the error when opening it from the Apps page.',
+  ], test: 'Open Apps, Cabinet maker. The step by step window should open with no error.' },
   { build: 92, when: '2026-12-10', added: [
     'Box and Cabinet maker: the step by step window is bigger and has the drag view in it. Drag the box dividers from above, or the cabinet lines, edges and shelves from the front, with the 3D view under it. Tap a cabinet section to pick it.',
   ], test: 'Open the step by step window in each maker and drag a divider or a line in the big drawing.' },

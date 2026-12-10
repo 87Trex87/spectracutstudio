@@ -211,7 +211,6 @@ function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el), svg
     presetOn: () => s.preset || 'default', presetSize: dzCabPresetSize, preset: (id) => { dzCabPreset(el, s, id); redo(true); }, model: () => ({ src: [{ e: dzCabEngineSpec(s) }] }), onClick, onInput: onField, onChange,
     flat: (svg) => { if (s.kind === 'drawer') return ''; dzCabDrawFront(el, s, false, svg); return s.kind === 'cabinet' ? 'Tap a section to pick it. Drag a line between sections, the right or bottom edge, or a shelf' : 'Drag a line between doors, the right or bottom edge, or a shelf'; },
     bindFlat: (svg) => bindFront(svg, true) }); };
-  if (fresh) el._cbWiz();
   /* the front view: click a section to pick it, drag a line to resize */
   /* the front, here and in the step-by-step window (wiz) */
   const bindFront = (svg, wiz) => {
@@ -255,6 +254,8 @@ function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el), svg
   svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
   };
   bindFront(svg, false); el._cbBindFront = bindFront;
+  /* opened from the Apps page: the step-by-step window, once the front is wired */
+  if (fresh) el._cbWiz();
   $('#dz-bxsend', el).addEventListener('click', () => dzCabSend(el, s));
   $('#dz-bxreset', el).addEventListener('click', async () => { if (!await ask('Put every cupboard, drawer and cabinet setting back to its default?')) return; localStorage.removeItem(DZ_CAB_KEY); Object.keys(s).forEach(k => delete s[k]); Object.assign(s, dzCabSpec()); el._sel = null; redo(true); }); }
 async function dzCabSend(el, s) { const P = el._box; if (!P || P.error) return;
