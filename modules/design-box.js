@@ -188,6 +188,19 @@ function boxPlan(){
     out.lhinge={R,Lb,Yb,Yf,nYb,wYb:(Yb-2*T)/nYb,nYf,wYf:(Yf-2*T)/nYf,bend:bp};
     minW=Math.min(minW,out.lhinge.wYb,out.lhinge.wYf);
   }
+  /* A KNUCKLE hinge (ScS): the lid lies on the walls, and at each end of the back a stack of three leaves turns on
+     a rod (a dowel or filament) behind the back wall: the two outer leaves tabbed into the back, the middle one
+     tabbed into the lid. The rod sits far enough behind and above the back that the lid clears both as it opens. */
+  if(sh==='box'&&s.lid==='knuckle'){
+    const Yf=Y-T, d=Math.max(1,Math.min(8,+s.knD||3)), rb=d/2+Math.max(2,T*0.8), c=rb+T/2, H1=Math.max(4*T,12), Lt=Math.max(15,5*T), g=0.3;
+    if(Yf-T-H1<T)return {...out,error:'Too low for a knuckle hinge - make the box taller'};
+    if(Z<Lt+3*T)return {...out,error:'Too short front to back for a knuckle hinge'};
+    const off=Math.max(3*T+4,X*0.18), xcs=[-X/2+off,X/2-off];
+    if(X-2*off<3*T+2*g+2)return {...out,error:'Too narrow for two knuckle hinges'};
+    const nYf=boxFingerCount(Yf,T,f);
+    out.knuckle={Yf,nYf,wYf:(Yf-2*T)/nYf,d,rb,c,H1,Lt,g,xcs};
+    minW=Math.min(minW,out.knuckle.wYf);
+  }
   if(lid){
     out.Yf=Y-T;
     if(out.Yf-2*T<1)return {...out,error:'Too shallow for a hinged lid - the front has to stand more than twice the thickness below it'};
@@ -335,7 +348,7 @@ function boxSquarePanels(pl,fit){
   // top and bottom: the odd fingers against front and back, the even against the sides
   const tb=nm=>P(nm,X,Z,[...K.core(X,Z),...K.lo(X,nX,false),...K.hi(X,Z,nX,false),...K.lf(Z,nZ,true),...K.rt(X,Z,nZ,true)]);
   if(pl.open)return boxCubePanels(X,Y,Z,T,+boxSpec.finger,fit,['Front','Back','Left','Right','Bottom']);
-  if(!pl.lid&&!pl.lift&&!pl.slide&&!pl.lhinge){
+  if(!pl.lid&&!pl.lift&&!pl.slide&&!pl.lhinge&&!pl.knuckle){
     const fb=nm=>P(nm,X,Y,[...K.core(X,Y),...K.corners(X,Y),...K.lo(X,nX,true),...K.hi(X,Y,nX,true),...K.lf(Y,nY,true),...K.rt(X,Y,nY,true)]);
     const lr=nm=>P(nm,Z,Y,[...K.core(Z,Y),...K.lo(Z,nZ,false),...K.hi(Z,Y,nZ,false),...K.lf(Y,nY,false),...K.rt(Z,Y,nY,false)]);
     return [fb('Front'),fb('Back'),tb('Top'),lr('Left'),lr('Right'),tb('Bottom')];
@@ -377,6 +390,30 @@ function boxSquarePanels(pl,fit){
     const lidP=P('Lid',X,Z,[[0,0,X,Z]]);
     const rimP=Object.assign(P('Lid',X,Z,[[T+cl,T+cl,X-T-cl,Z-T-cl]]),{name:'Lid rim',frame:rimF});
     return [fb('Front'),fb('Back'),lidP,rimP,lr('Left'),lr('Right'),tb('Bottom')];
+  }
+  if(pl.knuckle){
+    const {Yf,nYf,d,rb,c,H1,Lt,g,xcs}=pl.knuckle, V=(x,y,z)=>new THREE.Vector3(x,y,z), cl=Math.max(0.15,(+fit||0)+0.1);
+    const wall=nm=>P(nm,X,Yf,[...K.core(X,Yf),...K.corners(X,Yf),...K.lo(X,nX,true),[T,Yf-T,X-T,Yf],...K.lf(Yf,nYf,true),...K.rt(X,Yf,nYf,true)]);
+    const front=wall('Front'), back=wall('Back');
+    const side=nm=>P(nm,Z,Yf,[...K.core(Z,Yf),...K.lo(Z,nZ,false),...K.lf(Yf,nYf,false),...K.rt(Z,Yf,nYf,false),[T,Yf-T,Z-T,Yf]]);
+    const lidP=P('Lid',X,Z,[[0,0,X,Z]]);
+    /* a leaf in its own plane, a running back from the back wall's outside and b up, as [u,h] = [a-a0, b-b0] */
+    const arcPts=(cx,cy,r,a0,a1)=>{ const o=[]; for(let i=0;i<=12;i++){ const t=a0+(a1-a0)*i/12; o.push([cx+r*Math.cos(t),cy+r*Math.sin(t)]); } return o; };
+    const hy=Y+rb, extra=[]; let n=0;
+    const leaf=(name,x0,outline,tab,a0,b0)=>{ const sh=([a,b])=>[a-a0,b-b0];
+      return {name,W:0,H:0,rects:[[tab[0]-a0,tab[1]-b0,tab[2]-a0,tab[3]-b0]],polys:[outline.map(sh)],holeRects:[],circles:[[c-a0,hy-b0,d/2+cl]],
+        frame:{A:V(x0,b0,-Z/2-a0),ea:V(0,0,-1),eh:V(0,1,0),ec:V(1,0,0)}}; };
+    const fixL=(nm,x0)=>{ const bl=Yf-H1, a0=-T, b0=bl;
+      const out=[[0,bl],[c+rb,bl],[c+rb,hy],...arcPts(c,hy,rb,0,Math.PI),[0,hy]];
+      back.holeRects.push([x0+X/2-cl,bl+T-cl,x0+X/2+T+cl,Yf-T+cl]);
+      const L=leaf(nm,x0,out,[-T-0.01,bl+T,0.01,Yf-T],a0,b0); L.W=c+rb+T; L.H=hy+rb-bl; return L; };
+    const movL=(nm,x0)=>{ const a0=-Lt, b0=Y-T;
+      const out=[[-Lt,Y],[c,Y],...arcPts(c,hy,rb,-Math.PI/2,Math.PI/2),[-Lt,Y+2*rb]];
+      lidP.holeRects.push([x0+X/2-cl,T-cl,x0+X/2+T+cl,Lt-T+cl]);
+      const L=leaf(nm,x0,out,[-Lt+T,Y-T-0.01,-T,Y+0.01],a0,b0); L.W=Lt+c+rb; L.H=2*rb+T; return L; };
+    for(const xc of xcs){ n++;
+      extra.push(fixL('Hinge leaf '+n+'a',xc-1.5*T-g),movL('Lid hinge leaf '+n,xc-T/2),fixL('Hinge leaf '+n+'b',xc+T/2+g)); }
+    return [front,back,lidP,side('Left'),side('Right'),tb('Bottom'),...extra];
   }
   if(pl.lhinge){
     const {R,Lb,Yb,Yf,nYb,nYf,bend}=pl.lhinge, Ls=Yb+Lb+(Z-R), V=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -2075,6 +2112,7 @@ const DZ_BOX_KEY = 'scs_box';
 const DZ_BOX_LIDS = {
   box: [['closed', 'Closed', 'A closed box: the top is jointed on like the other five'], ['open', 'Open', 'No lid, an open tray'],
     ['hinged', 'Hinged', 'A lid that swings open on square pins turning in round holes in the sides, no hardware'],
+    ['knuckle', 'Knuckle', 'Two hinges of three interlocking leaves behind the back wall, turning on a rod through them: a 3 mm dowel or filament, set under Rod'],
     ['flex', 'Living hinge', 'The back, a flex-cut bend and the lid cut as one strip. The bend curves over the back top edge, so the lid opens with no pins or hardware'],
     ['lift', 'Lift-off', 'A plate on the walls with a rim underneath that drops inside; the height includes the lid'],
     ['slide', 'Sliding', 'A lid that slides out through the front, in a slot in each side under a rail'],
@@ -2231,6 +2269,7 @@ function dzBoxForm(s) {
     if (s.support) l += seg('holeShape', s.holeShape === 'round' ? 'round' : 'same', [['same', 'Same shape', 'The hole follows the shape of the box'], ['round', 'Round', 'A round hole, the biggest that fits, centred']]) + num('ledge', 'Ledge', s.ledge || 8, 'How far the support top reaches in from the walls', 2, 40, 0.5); }
   if ((kind === 'box' || kind === 'poly') && lid === 'lift') { l += hd('Lid handle', 'A key through two slots in the lid, as a handle') + seg('liftKey', s.liftKey ? '1' : '0', [['0', 'None', 'No handle'], ['1', 'Key', 'Two slots through the lid and its rim, and a key that pushes into them as a handle']]);
     if (s.liftKey) l += seg('keyStyle', s.keyStyle || 'round', [['round', 'Rounded', 'A grip with rounded top corners'], ['square', 'Square', 'A plain square grip'], ['arch', 'Arch', 'A half-round grip with a finger hole'], ['ring', 'Ring', 'A round loop to hook a finger through']]) + num('keyGap', 'Prongs', s.keyGap || 24, 'From one prong of the key to the other, centre to centre', 16, 80); }
+  if (kind === 'box' && lid === 'knuckle') l += num('knD', 'Rod', s.knD || 3, 'The rod the hinges turn on: a dowel, a nail or a length of 3D printer filament. Its holes are cut a little bigger than this', 1, 8, 0.25);
   h += sec('bx-lid', kind === 'poly' ? 'Top' : 'Lid and hinge', l);
   if (book) h += sec('bx-flex', 'Flex cut', seg('bkPat', s.bkPat || 'straight', DZ_BOX.bendPatterns.filter(p => p.id !== 'custom').map(p => [p.id, p.name, p.tip]))
     + num('bkSlit', 'Slit', s.bkSlit, 'How wide each cut is', 0.2, 3, 0.1) + num('bkPitch', 'Pitch', s.bkPitch, 'From one column of cuts to the next; smaller bends more easily', 1, 10, 0.1) + num('bkLen', 'Length', s.bkLen, 'How long each cut is between bridges', 5, 60) + num('bkBridge', 'Bridge', s.bkBridge, 'Solid wood left between two cuts in a column', 1, 10, 0.5), false, s.bkPat || 'straight');

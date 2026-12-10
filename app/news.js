@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 95, when: '2026-12-10', added: [
+    'Box maker: a new Knuckle hinge lid. Two hinges of three interlocking leaves sit behind the back wall and turn on a rod, such as a 3 mm dowel or printer filament. Set the rod size under Rod, and the holes are cut a little bigger.',
+  ], test: 'Pick Knuckle under Lid and hinge, check the six hinge leaves in Parts and open the lid in 3D.' },
   { build: 94, when: '2026-12-10', added: [
     'Box maker: a new Living hinge lid. The back, a flex-cut bend and the lid are cut as one strip, and the bend curves over the back top edge so the lid opens with no pins. The sides get rounded back corners to match, and it works with compartments and a tray.',
   ], test: 'Pick Living hinge under Lid and hinge, look at the strip in Parts and open the lid in 3D.' },

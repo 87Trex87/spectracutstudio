@@ -50,6 +50,7 @@ const DZ_AF_IC = {
   'inside:1': '<rect x="4" y="4" width="16" height="16"/><path d="M8 12h8M8 10v4M16 10v4"/>',
   'lid:closed': '<rect x="4" y="8" width="16" height="12"/><path d="M3 8h18"/>',
   'lid:open': '<path d="M4 9v11h16V9"/><path d="M4 9L17 3.5"/>',
+  'lid:knuckle': '<path d="M3 20V12h13"/><circle cx="18" cy="11" r="2.5"/><path d="M16 9V5M20 9V5"/>',
   'lid:flex': '<path d="M4 20V11a5 5 0 0 1 5-5h11"/><path d="M5.5 8l1 1M8 6.3l.4 1.3M4.2 10.6l1.3.3"/><path d="M20 20V12"/>',
   'lid:hinged': '<path d="M4 10v10h16V10"/><path d="M4 10l14-6"/><circle cx="4" cy="10" r="1.2"/>',
   'lid:lift': '<path d="M4 12v8h16v-8"/><path d="M3 6h18M7 6v3h10V6"/>',
