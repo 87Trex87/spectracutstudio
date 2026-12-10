@@ -226,7 +226,23 @@ function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el), svg
   el._cbWiz = () => { if (el._wiz) return; dzAppWizard(el, { title: 'New cupboard, drawer or cabinet', app: 'Cabinet maker', steps: () => dzCabWizSteps(el, s), form: () => dzCabForm(el, s), presets: DZ_CAB_PRESETS,
     presetOn: () => s.preset || 'default', presetSize: dzCabPresetSize, preset: (id) => { dzCabPreset(el, s, id); redo(true); }, model: () => ({ src: [{ e: dzCabEngineSpec(s) }] }), onClick, onInput: onField, onChange,
     flat: (svg) => { if (s.kind === 'drawer') return ''; dzCabDrawFront(el, s, false, svg); return s.kind === 'cabinet' ? 'Tap a section to pick it. Drag a line between sections, the right or bottom edge, or a shelf' : 'Drag a line between doors, the right or bottom edge, or a shelf'; },
-    bindFlat: (svg) => bindFront(svg, true) }); };
+    bindFlat: (svg) => bindFront(svg, true), flatName: 'Front view',
+    /* ScS: shortcut buttons under the front view. A cabinet adds and removes beside the picked section; a cupboard
+       shares its width or height out evenly again */
+    grid: { can: () => { if (s.kind === 'cabinet') { const sel = dzCabSel(el, s), cols = s.cab.cols, n = cols[sel.c].cells.length;
+          return { 'col+': cols.length < 8, 'col-': cols.length > 1, 'row+': n < 10, 'row-': n > 1, tips: { 'col+': 'A new column to the right of the picked one', 'col-': 'Remove the picked column', 'row+': 'Split the picked section in two', 'row-': 'Join the picked section to the one below it (or above, at the bottom)' } }; }
+        const c = (s.dWidths || [s.w]).length, r = (s.dHeights || [s.h]).length;
+        return { 'col+': c < 6, 'col-': c > 1, 'row+': r < 8, 'row-': r > 1, tips: { 'col+': 'One more column of doors, all the same width', 'col-': 'One fewer column, the rest the same width', 'row+': 'One more row of doors, all the same height', 'row-': 'One fewer row, the rest the same height' } }; },
+      go: (op) => { const add = op[3] === '+';
+        if (s.kind === 'cabinet') { const sel = dzCabSel(el, s), cols = s.cab.cols, col = cols[sel.c], cells = col.cells, T = +s.t || 3;
+          if (op === 'col+') { cols.splice(sel.c + 1, 0, { w: null, cells: [{ h: null, type: 'door', hinge: 'L', shelves: 1 }] }); sel.c++; sel.k = 0; }
+          if (op === 'col-') { cols.splice(sel.c, 1); sel.c = Math.min(sel.c, cols.length - 1); sel.k = 0; }
+          if (op === 'row+') { const k = cells[sel.k], half = k.h == null ? null : Math.max(5, (k.h - T) / 2); k.h = half; k.shelfAt = null; cells.splice(sel.k + 1, 0, { ...k, h: half, shelfAt: null }); }
+          if (op === 'row-') { const o = sel.k < cells.length - 1 ? sel.k + 1 : sel.k - 1, k = cells[sel.k], n = cells[o];
+            k.h = k.h != null && n.h != null ? k.h + n.h + T : null; k.shelfAt = null; cells.splice(o, 1); if (o < sel.k) sel.k--; }
+          return redo(true, false); }
+        const key = op[0] === 'c' ? 'dWidths' : 'dHeights', L = s[key] || [op[0] === 'c' ? s.w : s.h], tot = L.reduce((a, b) => a + +b, 0), n = L.length + (add ? 1 : -1);
+        s[key] = Array.from({ length: n }, () => Math.round(tot / n * 10) / 10); redo(true, false); } } }); };
   /* the front view: click a section to pick it, drag a line to resize */
   /* the front, here and in the step-by-step window (wiz) */
   const bindFront = (svg, wiz) => {

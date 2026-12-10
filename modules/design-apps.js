@@ -167,8 +167,8 @@ function dzAfWire(root) {
    Escape or a click outside all leave it in the app as set so far. cfg: title, app (its name, for Skip), steps() as
    [{ k, t, secs, kind, extra }], form(), presets, presetOn(), presetSize(P), preset(id), model(), onClick, onInput, onChange. */
 function dzAppWizard(el, cfg) { let at = null;
-  const d = dialog(`<div class="dz-wiz"><div class="dz-wzhd"><b>${esc(cfg.title)}</b><span class="muted tiny" id="dz-wzof"></span></div><div class="dz-wztabs" id="dz-wztabs"></div>
-    <div class="dz-wzbody"><div class="dz-wzform dz-panel dz-apppanel" id="dz-wzform"></div><div class="dz-wzprev">${cfg.flat ? '<div class="dz-wzflat" id="dz-wzflat"><svg id="dz-wzsvg" class="dz-wzsvg" preserveAspectRatio="xMidYMid meet"></svg><p class="muted tiny" id="dz-wzflath"></p></div>' : ''}<div class="dz-wzstage" id="dz-appstage"></div><p class="muted tiny" id="dz-wzstat"></p></div></div>
+  const d = dialog(`<div class="dz-wiz"><div class="dz-wzhd"><b>${esc(cfg.title)}</b><span class="muted tiny" id="dz-wzof"></span><span class="dz-sp"></span><span class="dz-wzvw">${cfg.flat ? `<button type="button" class="dz-wzv" data-wzv="flat" data-tip="Show or hide the ${esc(cfg.flatName || 'drag')} view">${esc(cfg.flatName || 'Drag view')}</button>` : ''}<button type="button" class="dz-wzv" data-wzv="d3" data-tip="Show or hide the 3D view">3D</button></span></div><div class="dz-wztabs" id="dz-wztabs"></div>
+    <div class="dz-wzbody"><div class="dz-wzform dz-panel dz-apppanel" id="dz-wzform"></div><div class="dz-wzprev">${cfg.flat ? '<div class="dz-wzflat" id="dz-wzflat"><svg id="dz-wzsvg" class="dz-wzsvg" preserveAspectRatio="xMidYMid meet"></svg><div class="dz-wzgrid" id="dz-wzgrid"></div><p class="muted tiny" id="dz-wzflath"></p></div><div class="dz-wzsplit" id="dz-wzsplit" data-tip="Drag to share the space between the two views"></div>' : ''}<div class="dz-wzstage" id="dz-appstage"></div><p class="muted tiny" id="dz-wzstat"></p></div></div>
     <div class="row dz-wzfoot"><button class="btn small" data-wz="skip" data-tip="${esc('Go straight to the ' + cfg.app + ' with it as it is')}">Skip</button><span class="dz-sp"></span><button class="btn" data-wz="prev">Back</button><button class="btn primary" data-wz="next">Next</button></div></div>`, { wide: true, cls: 'dz-wizcard' });
   const w = d.el, form = $('#dz-wzform', w);
   const render = (full) => { const S = cfg.steps(); let i = S.findIndex(x => x.k === at); if (i < 0) { i = at == null ? 0 : Math.min(S.length - 1, 1); at = S[i].k; } const st = S[i];
@@ -184,7 +184,25 @@ function dzAppWizard(el, cfg) { let at = null;
     const P = el._box; $('#dz-wzstat', w).textContent = P?.error ? P.error : P ? `${P.items.length} parts · ${r2(P.pl.T)} mm stock` : '';
     /* the drag view, while nothing is being dragged in it (the drag redraws it itself) */
     const fl = $('#dz-wzflat', w); if (fl && !el._drag && !el._topDrag) { let hint = ''; try { hint = P && !P.error ? cfg.flat($('#dz-wzsvg', w)) : ''; } catch (err) { console.warn(err); } fl.hidden = !hint; $('#dz-wzflath', w).textContent = hint || ''; w.querySelector('.dz-wiz').classList.toggle('dz-wzhasflat', !!hint); }
+    if (cfg.grid) { const g = cfg.grid.can(), b = (k, l, t) => `<button type="button" class="btn small" data-wzg="${k}" data-tip="${esc(t)}" ${g[k] ? '' : 'disabled'}>${l}</button>`;
+      $('#dz-wzgrid', w).innerHTML = b('col+', '+ Column', g.tips['col+']) + b('col-', '− Column', g.tips['col-']) + b('row+', '+ Row', g.tips['row+']) + b('row-', '− Row', g.tips['row-']); }
+    views();
     try { dz3dShow(w, P && !P.error ? cfg.model() : { error: P?.error || '' }); } catch (err) { console.warn(err); } };
+  /* ScS: which previews show, and how the space is shared between them - kept for next time */
+  let VW = {}; try { VW = JSON.parse(localStorage.getItem('scs_wz_view') || '{}'); } catch {}
+  const views = () => { const z = w.querySelector('.dz-wiz'), svg = $('#dz-wzsvg', w), st = $('#dz-appstage', w), has = z.classList.contains('dz-wzhasflat');
+    z.classList.toggle('dz-wzno-flat', !!VW.noFlat); z.classList.toggle('dz-wzno-3d', !!VW.no3d); z.classList.toggle('dz-wzno-prev', !!VW.no3d && (!!VW.noFlat || !has));
+    w.querySelectorAll('[data-wzv]').forEach(b => b.classList.toggle('on', !(b.dataset.wzv === 'flat' ? VW.noFlat : VW.no3d)));
+    const both = has && !VW.noFlat && !VW.no3d;
+    if (svg) svg.style.height = both && VW.flatH ? VW.flatH + 'px' : ''; st.style.flexBasis = both && VW.stageH ? VW.stageH + 'px' : ''; };
+  const keepVW = () => localStorage.setItem('scs_wz_view', JSON.stringify(VW));
+  w.addEventListener('click', (e) => { const v = e.target.closest('[data-wzv]'); if (v) { VW[v.dataset.wzv === 'flat' ? 'noFlat' : 'no3d'] = !VW[v.dataset.wzv === 'flat' ? 'noFlat' : 'no3d']; keepVW(); return views(); }
+    const g = e.target.closest('[data-wzg]'); if (g && !g.disabled && cfg.grid) cfg.grid.go(g.dataset.wzg); });
+  const sp = $('#dz-wzsplit', w); if (sp) sp.addEventListener('pointerdown', (e) => { e.preventDefault(); const svg = $('#dz-wzsvg', w), st = $('#dz-appstage', w), y0 = e.clientY, h0 = svg.getBoundingClientRect().height, s0 = st.getBoundingClientRect().height;
+    sp.setPointerCapture(e.pointerId);
+    const mv = (ev) => { const dy = Math.max(120 - h0, Math.min(s0 - 120, ev.clientY - y0)); VW.flatH = Math.round(h0 + dy); VW.stageH = Math.round(s0 - dy); views(); };
+    const up = () => { sp.removeEventListener('pointermove', mv); sp.removeEventListener('pointerup', up); sp.removeEventListener('pointercancel', up); keepVW(); };
+    sp.addEventListener('pointermove', mv); sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up); });
   el._wiz = { redo: (f) => render(f) }; if (cfg.bindFlat) cfg.bindFlat($('#dz-wzsvg', w));
   dzAfWire(w); w.addEventListener('click', cfg.onClick); w.addEventListener('input', cfg.onInput); if (cfg.onChange) w.addEventListener('change', cfg.onChange);
   w.addEventListener('click', (e) => { const pr = e.target.closest('[data-wzpre]'); if (pr) { if (w._3d) w._3d.framed = false; return cfg.preset(pr.dataset.wzpre); }

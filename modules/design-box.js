@@ -2636,7 +2636,10 @@ function dzBoxWizard(el, s, onClick, onInput, apply, bindTop) {
   dzAppWizard(el, { title: 'New box', app: 'Box maker', steps: () => dzBoxWizSteps(s), form: () => dzBoxForm(s), presets: DZ_BOX_PRESETS, presetOn: () => s.preset || 'default', presetSize: dzBoxPresetSize,
     preset: (id) => { dzBoxPreset(s, id); apply(); }, model: () => dzBox3dModel(s, el._box), onClick, onInput,
     flat: (svg) => { if (!dzBoxTopOk(s)) return ''; dzBoxDrawTop(el, s, false, svg); return (+s.cols || 1) > 1 || (+s.rows || 1) > 1 ? 'From above: drag a divider to size the compartments' : 'From above: set Across or Deep for compartments, then drag the dividers'; },
-    bindFlat: (svg) => bindTop(svg, true) }); }
+    bindFlat: (svg) => bindTop(svg, true), flatName: 'Top view',
+    grid: { can: () => { const c = Math.round(+s.cols || 1), r = Math.round(+s.rows || 1); return { 'col+': c < 12, 'col-': c > 1, 'row+': r < 12, 'row-': r > 1,
+        tips: { 'col+': 'One more compartment across', 'col-': 'One fewer compartment across', 'row+': 'One more compartment front to back', 'row-': 'One fewer compartment front to back' } }; },
+      go: (op) => { const k = op[0] === 'c' ? 'cols' : 'rows', l = op[0] === 'c' ? 'cW' : 'cD'; s[k] = Math.max(1, Math.min(12, Math.round(+s[k] || 1) + (op[3] === '+' ? 1 : -1))); s[l] = null; apply(); } } }); }
 /* A new design on the machine's bed, the parts as cut paths in the middle of it, then open it. */
 async function dzBoxSend(el, s) { const P = el._box; if (!P || P.error) return;
   const m = await dzMachine(), W = Math.max(+m?.bed_w || 400, P.W + 10), H = Math.max(+m?.bed_h || 400, P.H + 10), ox = (W - P.W) / 2, oy = (H - P.H) / 2, g = P.items.length > 1 ? dzId() : null;

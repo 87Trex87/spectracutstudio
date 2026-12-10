@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 101, when: '2026-12-10', added: [
+    'Box and cabinet maker: in the step-by-step window, drag the handle between the drag view and the 3D view to give either more room. It is remembered for next time.',
+    'Box and cabinet maker: the buttons at the top right of the step-by-step window hide or show each preview. Hide both for more room for the settings.',
+    'Box and cabinet maker: + Column, - Column, + Row and - Row buttons under the front or top view. In a cabinet they work beside the picked section.',
+  ], test: 'Open the Cabinet maker from Apps, drag the handle under the front view, try the Front view and 3D buttons, then add a column and a row.' },
   { build: 100, when: '2026-12-10', added: [
     'Box maker: a new Rounded box with rounded corners. The wall is one strip with a flex cut at each corner, bent round a base and top whose notches take its tabs. Set how round under Corners, and the top Closed, Open or Lift-off.',
   ], test: 'Pick the Rounded box template, look at it in 3D, then check the wall strip and its flex cuts in Parts.' },
