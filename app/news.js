@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 85, when: '2026-12-10', added: [
+    'Box maker: the Playing card box template now works. The deck lies flat so the sliding lid fits.',
+    'Cabinet maker: 11 more templates, including a drawer tower, tall cupboard, medicine cabinet, six door locker, cube shelf, dresser, wardrobe, kitchen base unit, display hutch and shoe cabinet.',
+  ], test: 'Pick the Playing card box, then try the new cabinet templates.' },
   { build: 84, when: '2026-12-10', added: [
     'Cabinet maker: opening it from Apps now starts with a step by step window, the same as the Box maker. Pick from templates like a chest of drawers, wall cupboard, spice cupboard, bedside cabinet, bookcase, sideboard or TV unit.',
     'Cabinet maker: for a cabinet there is a Sections step where you tap a section to change it. A button on the left rail brings the window back.',

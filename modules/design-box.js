@@ -2048,7 +2048,7 @@ const DZ_BOX_LIDS = {
 const DZ_BOX_PRESETS = [
   { id: 'default', name: 'Default', note: 'A plain closed box', s: {} },
   { id: 'card', name: 'Business card box', note: 'Holds about 100 cards on edge', s: { w: 92, h: 42, d: 58, inside: true, lid: 'lift' } },
-  { id: 'deck', name: 'Playing card box', note: 'One deck, sliding lid', s: { w: 67, h: 92, d: 23, inside: true, lid: 'slide' } },
+  { id: 'deck', name: 'Playing card box', note: 'One deck lying flat, sliding lid', s: { w: 67, h: 23, d: 92, inside: true, lid: 'slide' } },
   { id: 'tea', name: 'Tea box', note: '4 by 2 compartments for tea bags', s: { w: 290, h: 80, d: 150, inside: true, lid: 'hinged', cols: 4, rows: 2 } },
   { id: 'trinket', name: 'Trinket box', note: 'Hinged, 3 by 2 compartments', s: { w: 150, h: 60, d: 100, lid: 'hinged', cols: 3, rows: 2 } },
   { id: 'jewel', name: 'Jewellery box', note: 'With a lift-out tray', s: { w: 200, h: 110, d: 140, lid: 'lift', cols: 2, rows: 1, tray: true, trayH: 35 } },
