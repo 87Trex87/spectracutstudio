@@ -143,7 +143,22 @@ function dzAppHist(el, s, restore) { const snap = () => { const o = { ...s }; de
     const k = e.key.toLowerCase(); if (k === 'z' && !e.shiftKey) { e.preventDefault(); H.undo(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); H.redo(); } };
   addEventListener('keydown', key); upd(); return H; }
 function dzApp3d(el, on, model) { const svg = $('#dz-appsvg', el); svg.style.visibility = on ? 'hidden' : ''; $('.dz-zoom', el)?.toggleAttribute('hidden', on);
-  if (on) dz3dShow(el, model()); else dz3dHide(el); }
+  /* ScS: split, the flat view and the 3D side by side, with a handle between them to share the room */
+  const sp = !on && !!el._splitOk && dzAppSplit().on, st = $('#dz-appstage', el); st.classList.toggle('dz-appsplit', sp);
+  const was = st.dataset.sp === '1'; st.dataset.sp = sp ? '1' : '';
+  if (sp) { st.style.setProperty('--sp', (dzAppSplit().at * 100).toFixed(1) + '%'); if (!$('#dz-appsh', st)) dzAppSplitHandle(st); }
+  if (was !== sp && (on || sp)) dzAppRefit(st);
+  if (on || sp) dz3dShow(el, model()); else dz3dHide(el); }
+/* frame the 3D again once its room has changed size */
+function dzAppRefit(st) { requestAnimationFrame(() => { const V = [...DZ_3D_LIVE].find(W => st.contains(W.box)); if (V?.scene) { dz3dFit(V); V.draw(); } }); }
+function dzAppSplit() { let v = {}; try { v = JSON.parse(localStorage.getItem('scs_app_split') || '{}'); } catch {} return { on: !!v.on, at: Math.max(0.2, Math.min(0.8, +v.at || 0.5)) }; }
+const dzAppSplitSet = (o) => localStorage.setItem('scs_app_split', JSON.stringify({ ...dzAppSplit(), ...o }));
+const dzAppSplitIc = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 5v14"/></svg>';
+function dzAppSplitHandle(st) { st.insertAdjacentHTML('beforeend', '<div class="dz-appsh" id="dz-appsh" data-tip="Drag to share the room between the two views"></div>'); const h = $('#dz-appsh', st);
+  h.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId); const r = st.getBoundingClientRect(); let at = dzAppSplit().at;
+    const mv = (ev) => { at = Math.max(0.2, Math.min(0.8, (ev.clientX - r.left) / r.width)); st.style.setProperty('--sp', (at * 100).toFixed(1) + '%'); };
+    const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); dzAppSplitSet({ at }); dzAppRefit(st); };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); }); }
 /* The shared screen. The preview zooms with the wheel or the buttons and pans by dragging. */
 function dzAppPage(id) { const a = DZ_APPS.find(x => x.id === id); if (!a) return '<p class="muted">No app by that name.</p>';
   return `<div class="dz-appx" id="dz-appx"><nav class="dz-rail dz-apprail"><button type="button" class="dz-ib on" data-tip="Move the view"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button></nav>

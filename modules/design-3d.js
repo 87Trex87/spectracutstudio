@@ -131,7 +131,9 @@ function dz3dGrid(V) { if (V.grid) { V.scene.remove(V.grid); V.grid.traverse(o =
   const major = new THREE.GridHelper(n, n / 100, 0xe89a45, 0xb0b5ba); major.material.transparent = true; major.material.opacity = 0.55; major.position.y = 0.05;
   G.add(minor, major); G.position.y = -0.2; V.scene.add(G); }
 function dz3dFit(V) { const s = V.size || new THREE.Vector3(200, 200, 200), r = Math.max(s.x, s.y, s.z);
-  Object.assign(V.orb, { th: -0.6, ph: 1.05, d: r * 2.6 + 60, tx: 0, ty: s.y / 2, tz: 0 }); V.framed = true; }
+  /* a narrow view (a split, a phone) stands further back, so the sides are not cut off */
+  const bw = V.box?.clientWidth || 0, bh = V.box?.clientHeight || 0, nar = bw && bh ? Math.max(1, 1.3 / (bw / bh)) : 1;
+  Object.assign(V.orb, { th: -0.6, ph: 1.05, d: (r * 2.6 + 60) * nar, tx: 0, ty: s.y / 2, tz: 0 }); V.framed = true; }
 function dz3dFrameDraw(V) { if (!V.renderer || V.box.hidden) return;
   const w = V.box.clientWidth, h = V.box.clientHeight; if (!w || !h) return;
   const R = V.renderer; if (R.domElement.width !== Math.round(w * R.getPixelRatio()) || R.domElement.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false);

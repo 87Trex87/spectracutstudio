@@ -438,6 +438,10 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-af { grid-template-columns: 46px 1fr 52px; gap: 4px; font-size: 11px; } .dz-af.dz-aftxt { grid-template-columns: 46px 1fr; } .dz-af.dz-afauto { grid-template-columns: 46px 1fr auto; }
 /* build 31: the 3D view in the apps */
 .dz-3d { position: absolute; inset: 0; z-index: 1; background: radial-gradient(ellipse at 50% 40%, #2a2a2e, #141416); } .dz-3d[hidden] { display: none; }
+.dz-appstage.dz-appsplit #dz-appsvg { width: var(--sp, 50%); } .dz-appstage.dz-appsplit .dz-3d { left: calc(var(--sp, 50%) + 5px); }
+.dz-appstage.dz-appsplit .dz-zoom { right: auto; left: calc(var(--sp, 50%) - 44px); }
+.dz-appsh { display: none; position: absolute; top: 0; bottom: 0; left: calc(var(--sp, 50%) - 5px); width: 10px; z-index: 2; cursor: col-resize; touch-action: none; background: linear-gradient(var(--line2), var(--line2)) center / 3px 48px no-repeat, var(--bg2); }
+.dz-appstage.dz-appsplit .dz-appsh { display: block; } .dz-appsh:hover { background-color: var(--bg3); }
 .dz-3d canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; } .dz-3d canvas:active { cursor: grabbing; }
 .dz-3dmsg { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; font-size: 12.5px; } .dz-3dmsg[hidden] { display: none; }
 .dz-3dbar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 4px; align-items: center; padding: 4px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 4px; }

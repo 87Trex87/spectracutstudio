@@ -2595,9 +2595,11 @@ function dzBoxMount(el) { const s = dzBoxSpec(), host = $('#dz-bxform', el); let
   const strip = () => { const v3 = s.view === '3d', top = s.view === 'top' && dzBoxTopOk(s); $('#dz-appview [data-v="top"]', el)?.toggleAttribute('hidden', !dzBoxTopOk(s));
     rail.innerHTML = (dzBoxTopOk(s) ? ib('data-bxview="top"', dzAfIc('view', 'front'), 'Top: from above. Drag the dividers to size the compartments', top) : '') + ib('data-bxview="parts"', dzAfIc('view', 'parts'), 'Parts: laid out flat, as they will be cut', !v3 && !top) + ib('data-bxview="3d"', dzAfIc('view', '3d'), '3D: the box put together. Drag to turn it, open the lid, lift the tray', v3)
     + (v3 ? '' : '<span class="dz-asmstripd"></span>' + ib('data-z="0.8"', dzAsmI('plus'), 'Zoom in') + ib('data-z="1.25"', dzAsmI('minus'), 'Zoom out') + ib('data-z="0"', dzAsmI('fit'), 'Fit the parts'))
-    + '<span class="dz-asmstripd"></span>' + ib('data-bxwiz', dzAsmI('steps'), 'Step by step: back to the New box window, with everything as it is now'); };
+    + '<span class="dz-asmstripd"></span>' + ib('data-bxsplit', dzAppSplitIc, 'Split: the top or parts view and the 3D side by side. Drag the bar between them to share the room', dzAppSplit().on && !v3) + ib('data-bxwiz', dzAsmI('steps'), 'Step by step: back to the New box window, with everything as it is now'); };
   el.classList.add('dz-appstrip'); strip();
-  rail.addEventListener('click', (e) => { if (e.target.closest('[data-bxwiz]')) return el._bxWiz?.(); const b = e.target.closest('[data-bxview]'); if (!b) return; $(`#dz-appview [data-v="${b.dataset.bxview}"]`, el)?.click(); strip(); });
+  el._splitOk = true;
+  rail.addEventListener('click', (e) => { if (e.target.closest('[data-bxwiz]')) return el._bxWiz?.();
+    if (e.target.closest('[data-bxsplit]')) { const on = !(dzAppSplit().on && s.view !== '3d'); dzAppSplitSet({ on }); if (on && s.view === '3d') $(`#dz-appview [data-v="${dzBoxTopOk(s) ? 'top' : 'parts'}"]`, el)?.click(); else dzBoxPreview(el, s); return strip(); } const b = e.target.closest('[data-bxview]'); if (!b) return; $(`#dz-appview [data-v="${b.dataset.bxview}"]`, el)?.click(); strip(); });
   { const d = $('#dz-bxreset', el); d.className = 'dz-ib'; d.innerHTML = dzAsmI('reset'); d.setAttribute('aria-label', 'Every setting back to its default'); }
   let hist = null; const redo = (form, fit = true) => { dzBoxSave(s); if (form) host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s, fit); strip(); hist?.note(); el._wiz?.redo(form); };
   /* the top view: drag a divider; the compartments either side of it trade size */

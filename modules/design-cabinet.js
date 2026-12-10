@@ -187,9 +187,11 @@ function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el), svg
     rail.innerHTML = (s.kind === 'drawer' ? '' : ib('data-cbview="front"', dzAfIc('view', 'front'), 'Front: click a section to change it, drag a line to resize', v === 'front')) + ib('data-cbview="parts"', dzAfIc('view', 'parts'), 'Parts: laid out flat, as they will be cut', v === 'parts')
       + ib('data-cbview="3d"', dzAfIc('view', '3d'), '3D: put together. Drag to turn it, open the doors and pull the drawers out', v === '3d')
       + (v === '3d' ? '' : '<span class="dz-asmstripd"></span>' + ib('data-z="0.8"', dzAsmI('plus'), 'Zoom in') + ib('data-z="1.25"', dzAsmI('minus'), 'Zoom out') + ib('data-z="0"', dzAsmI('fit'), 'Fit'))
-      + '<span class="dz-asmstripd"></span>' + ib('data-cbwiz', dzAsmI('steps'), 'Step by step: back to the step-by-step window, with everything as it is now'); };
+      + '<span class="dz-asmstripd"></span>' + ib('data-cbsplit', dzAppSplitIc, 'Split: the front or parts view and the 3D side by side. Drag the bar between them to share the room', dzAppSplit().on && v !== '3d') + ib('data-cbwiz', dzAsmI('steps'), 'Step by step: back to the step-by-step window, with everything as it is now'); };
   el.classList.add('dz-appstrip');
-  rail.addEventListener('click', (e) => { if (e.target.closest('[data-cbwiz]')) return el._cbWiz?.(); const b = e.target.closest('[data-cbview]'); if (!b) return; s.view = b.dataset.cbview; redo(false); });
+  el._splitOk = true;
+  rail.addEventListener('click', (e) => { if (e.target.closest('[data-cbwiz]')) return el._cbWiz?.();
+    if (e.target.closest('[data-cbsplit]')) { const on = !(dzAppSplit().on && s.view !== '3d'); dzAppSplitSet({ on }); if (on && s.view === '3d') s.view = s.kind === 'drawer' ? 'parts' : 'front'; return redo(false); } const b = e.target.closest('[data-cbview]'); if (!b) return; s.view = b.dataset.cbview; redo(false); });
   { const d = $('#dz-bxreset', el); d.className = 'dz-ib'; d.innerHTML = dzAsmI('reset'); d.setAttribute('aria-label', 'Every setting back to its default'); }
   redo(true); hist = dzAppHist(el, s, () => { clearTimeout(t); el._drag = null; redo(true, false); });
   const onClick = (e) => { const pk = e.target.closest('[data-cbpick]'); if (pk) { const [c, k] = pk.dataset.cbpick.split(',').map(Number); el._sel = { c, k }; return redo(true, false); }

@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 102, when: '2026-12-10', added: [
+    'Box and cabinet maker: a Split button in the tool strip puts the front, top or parts view and the 3D side by side. Drag the bar between them to share the room. It is remembered for next time.',
+    'The 3D view now stands further back when it is narrow, so the sides are not cut off.',
+  ], test: 'Open the Cabinet maker, tap Split in the tool strip on the left, then drag the bar between the two views.' },
   { build: 101, when: '2026-12-10', added: [
     'Box and cabinet maker: in the step-by-step window, drag the handle between the drag view and the 3D view to give either more room. It is remembered for next time.',
     'Box and cabinet maker: the buttons at the top right of the step-by-step window hide or show each preview. Hide both for more room for the settings.',
