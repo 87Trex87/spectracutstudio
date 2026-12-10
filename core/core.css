@@ -635,3 +635,8 @@ svg.dz-live * { pointer-events: none; }
 .dz-wzp.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg3)); }
 .dz-wzbody > *, .dz-wzpre, .dz-wzform { min-width: 0; } .dz-wiz { min-width: 0; overflow-x: hidden; }
 .dz-wzpres { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+/* the cabinet's sections to pick from, in the step-by-step window */
+.dz-wzcab { display: flex; gap: 4px; height: 150px; margin-bottom: 6px; padding: 4px; border: 1px solid var(--line2); border-radius: 6px; background: var(--bg3); }
+.dz-wzcol { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dz-wzcell { min-height: 22px; border: 1px solid var(--line2); border-radius: 4px; background: var(--bg2); color: var(--ink2); font: inherit; font-size: 11px; cursor: pointer; overflow: hidden; }
+.dz-wzcell.on { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 18%, var(--bg2)); }

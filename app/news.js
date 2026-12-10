@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 84, when: '2026-12-10', added: [
+    'Cabinet maker: opening it from Apps now starts with a step by step window, the same as the Box maker. Pick from templates like a chest of drawers, wall cupboard, spice cupboard, bedside cabinet, bookcase, sideboard or TV unit.',
+    'Cabinet maker: for a cabinet there is a Sections step where you tap a section to change it. A button on the left rail brings the window back.',
+    'Cabinet maker: the column and section buttons now show their names under the icons.',
+  ], test: 'Open Apps, Cabinet maker, try a few templates, pick sections in the Sections step, then Finish and use the step by step button on the rail.' },
   { build: 83, when: '2026-12-10', added: [
     'Box maker: the step by step window now starts from a template. Default is picked first, and there are boxes for business cards, playing cards, tea, trinkets, jewellery, pencils, watches, dice, coasters, gifts, recipe cards, books and more. Your sheet thickness stays as it was.',
     'Box maker: the buttons in the step by step window now show their names under the icons.',

@@ -159,6 +159,38 @@ function dzAfWire(root) {
   root.addEventListener('input', (e) => { const r = e.target.closest('.dz-af'); if (r) r.querySelectorAll('input').forEach(i => { if (i !== e.target) i.value = e.target.value; }); }, true);
   root.addEventListener('change', (e) => { const s = e.target.closest?.('select.dz-segsel'); if (!s) return; const b = document.createElement('button'); b.type = 'button'; b.hidden = true;
     b.setAttribute('data-' + s.dataset.segattr, s.dataset.segk); b.dataset.v = s.value; s.after(b); b.click(); b.remove(); }); }
+/* The step-by-step window over an app: the app's own panel, one part of it at a time, with templates to start from on
+   the first step and a small 3D view of it as it is so far. Every change goes straight into the app, so Finish, Skip,
+   Escape or a click outside all leave it in the app as set so far. cfg: title, app (its name, for Skip), steps() as
+   [{ k, t, secs, kind, extra }], form(), presets, presetOn(), presetSize(P), preset(id), model(), onClick, onInput, onChange. */
+function dzAppWizard(el, cfg) { let at = null;
+  const d = dialog(`<div class="dz-wiz"><div class="dz-wzhd"><b>${esc(cfg.title)}</b><span class="muted tiny" id="dz-wzof"></span></div><div class="dz-wztabs" id="dz-wztabs"></div>
+    <div class="dz-wzbody"><div class="dz-wzform dz-panel dz-apppanel" id="dz-wzform"></div><div class="dz-wzprev"><div class="dz-wzstage" id="dz-appstage"></div><p class="muted tiny" id="dz-wzstat"></p></div></div>
+    <div class="row dz-wzfoot"><button class="btn small" data-wz="skip" data-tip="${esc('Go straight to the ' + cfg.app + ' with it as it is')}">Skip</button><span class="dz-sp"></span><button class="btn" data-wz="prev">Back</button><button class="btn primary" data-wz="next">Next</button></div></div>`, { wide: true, cls: 'dz-wizcard' });
+  const w = d.el, form = $('#dz-wzform', w);
+  const render = (full) => { const S = cfg.steps(); let i = S.findIndex(x => x.k === at); if (i < 0) { i = at == null ? 0 : Math.min(S.length - 1, 1); at = S[i].k; } const st = S[i];
+    $('#dz-wztabs', w).innerHTML = S.map((x, j) => `<button type="button" class="dz-wztab ${j === i ? 'on' : ''} ${j < i ? 'done' : ''}" data-wzt="${x.k}"><i>${j + 1}</i>${esc(x.t)}</button>`).join('');
+    $('#dz-wzof', w).textContent = `Step ${i + 1} of ${S.length}`;
+    if (full !== false) { const pre = st.kind && cfg.presets ? `<div class="dz-wzpre"><div class="dz-shg dz-aphd">Start from</div><div class="dz-wzpres">${cfg.presets.map(P => `<button type="button" class="dz-wzp ${cfg.presetOn() === P.id ? 'on' : ''}" data-wzpre="${P.id}" data-tip="${esc(P.note)}"><b>${esc(P.name)}</b><span>${esc(cfg.presetSize(P))}</span></button>`).join('')}</div></div>` : '';
+      const keep = form.querySelector('.dz-wzpres')?.scrollLeft || 0;
+      form.innerHTML = pre + (st.extra ? `<div class="dz-wzx">${st.extra()}</div>` : '') + cfg.form();
+      if (keep) { const r = form.querySelector('.dz-wzpres'); if (r) r.scrollLeft = keep; }
+      /* only this step's part of the panel shows, open, without its fold; what sits above the first part (the type) only on the first step */
+      let seen = false; [...form.children].forEach(c => { if (c.matches('.dz-wzpre,.dz-wzx')) return; const sec = c.dataset?.afsec; if (sec) { seen = true; c.hidden = !st.secs.includes(sec); c.open = true; } else c.hidden = !st.kind || seen; }); }
+    $('[data-wz="prev"]', w).disabled = i === 0; $('[data-wz="next"]', w).textContent = i === S.length - 1 ? 'Finish' : 'Next';
+    const P = el._box; $('#dz-wzstat', w).textContent = P?.error ? P.error : P ? `${P.items.length} parts · ${r2(P.pl.T)} mm stock` : '';
+    try { dz3dShow(w, P && !P.error ? cfg.model() : { error: P?.error || '' }); } catch (err) { console.warn(err); } };
+  el._wiz = { redo: (f) => render(f) };
+  dzAfWire(w); w.addEventListener('click', cfg.onClick); w.addEventListener('input', cfg.onInput); if (cfg.onChange) w.addEventListener('change', cfg.onChange);
+  w.addEventListener('click', (e) => { const pr = e.target.closest('[data-wzpre]'); if (pr) { if (w._3d) w._3d.framed = false; return cfg.preset(pr.dataset.wzpre); }
+    const tb = e.target.closest('[data-wzt]'); if (tb) { at = tb.dataset.wzt; return render(); }
+    const b = e.target.closest('[data-wz]'); if (!b) return; const S = cfg.steps(), i = S.findIndex(x => x.k === at);
+    if (b.dataset.wz === 'skip' || (b.dataset.wz === 'next' && i === S.length - 1)) return d.close(true);
+    at = S[Math.max(0, Math.min(S.length - 1, i + (b.dataset.wz === 'next' ? 1 : -1)))].k; render(); });
+  d.done.then(() => { el._wiz = null; dz3dFree(w); });
+  render(); }
+/* opened from the Apps page (a fresh start), once: the app asks as it mounts */
+function dzAppFresh() { const f = sessionStorage.getItem('scs_app_new') === '1'; sessionStorage.removeItem('scs_app_new'); return f; }
 function dzAppMount(el, id) { const svg = $('#dz-appsvg', el); if (!svg) return; let v = [-20, -20, 440, 440], drag = null;
   /* while a finger pans or pinches, the drawing slides as a picture and is drawn again once the move pauses or ends */
   const L = svg._lv = { vx: v[0], vy: v[1], vw: v[2], vh: v[3] };
