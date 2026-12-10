@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 97, when: '2026-12-10', added: [
+    'Cabinet maker: for a Cabinet you can now leave the back off, for a room divider or a shelf against a wall.',
+    'Cabinet maker: shelves can sit loose on pegs. Rows of holes every 32 mm either side let you move them, lined up with where each shelf is drawn. Set the peg size under Peg.',
+  ], test: 'Pick the Bookcase, set Back to No back and Shelves to Pegs, then look at the sides in Parts.' },
   { build: 96, when: '2026-12-10', added: [
     'Cabinet maker: a new Base, top and doors section. Add a plinth under it, a top board that stands past the sides and front, and window doors with a frame of any width. Glue acrylic behind a window for a glass door.',
   ], test: 'Pick the Sideboard, turn on Plinth, set Top to 20 and Doors to Window, then look at it in 3D and Parts.' },

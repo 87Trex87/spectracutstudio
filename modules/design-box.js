@@ -1658,14 +1658,17 @@ function boxPlanCabinet(out,s,T,f){
 }
 function boxCabinetPanels(pl,fit){
   const {X,Y,Z,T,cols,gap,gapH,pin,zf,over,dd,dg}=pl, C=cols.length, f=+boxSpec.finger, V=(x,y,z)=>new THREE.Vector3(x,y,z);
-  const car=boxCubePanels(X,Y,Z,T,f,fit,['Back','Left','Right','Top','Bottom']);
-  const face=nm=>car.find(p=>p.face===nm), out=car.slice();
+  /* ScS: NO BACK leaves the back panel out (the edges it met go plain, the panels inside reach the back), and
+     PEGS make the shelves loose, resting on pegs in rows of holes in the walls either side, every 32 mm */
+  const nb=boxSpec.cabNoBack===true, pegs=boxSpec.cabPegs===true, pd=Math.max(2,Math.min(10,+boxSpec.pegD||5)), zb=nb?0:T;
+  const car=boxCubePanels(X,Y,Z,T,f,fit,nb?['Left','Right','Top','Bottom']:['Back','Left','Right','Top','Bottom']);
+  const none={holeRects:[]}, face=nm=>car.find(p=>p.face===nm)||none, out=car.slice();
   const w=T+fit, sz=Math.max(6,Math.min(60,(Z-T)*0.4)), zm=(T+Z)/2;
   const parts=[];
   for(let c=1;c<C;c++){
     const px=cols[c].x0-T;
     const p={name:'Partition '+c,W:Z,H:Y,polys:[],circles:[],holeRects:[],
-      rects:[[T,T,Z,Y-T],[zm-sz/2,0,zm+sz/2,T],[zm-sz/2,Y-T,zm+sz/2,Y]],
+      rects:[[zb,T,Z,Y-T],[zm-sz/2,0,zm+sz/2,T],[zm-sz/2,Y-T,zm+sz/2,Y]],
       frame:{A:V(px,0,-Z/2),ea:V(0,0,1),eh:V(0,1,0),ec:V(1,0,0)}};
     out.push(p); parts.push(p);
     const u=px+T/2+X/2;
@@ -1673,17 +1676,27 @@ function boxCabinetPanels(pl,fit){
   }
   const wallL=c=>c===0?face('Left'):parts[c-1], wallR=c=>c===C-1?face('Right'):parts[c];
   // a level panel inside a column - a divider or a shelf - tabbed into the walls either side and the back
-  const level=(name,c,y,depthH)=>{
+  const level=(name,c,y,depthH,loose)=>{
     const col=cols[c], cw=col.w, tl=c===0?T:T/2, tr=c===C-1?T:T/2;
+    if(loose){ const cl=Math.max(0.5,fit+0.4);
+      const p={name,W:cw+tl+tr,H:depthH,polys:[],holeRects:[],circles:[],org:col.x0-tl,rects:[[tl+cl,zb+cl,tl+cw-cl,depthH-cl]],
+        frame:{A:V(col.x0-tl,y,-Z/2),ea:V(1,0,0),eh:V(0,0,1),ec:V(0,1,0)}};
+      out.push(p); return p; }
     const zi=(T+depthH)/2, si=Math.max(6,Math.min(50,(depthH-T)*0.4)), bw=Math.max(6,Math.min(60,cw*0.4));
     const p={name,W:cw+tl+tr,H:depthH,polys:[],holeRects:[],circles:[],org:col.x0-tl,
-      rects:[[tl,T,tl+cw,depthH],[0,zi-si/2,tl,zi+si/2],[tl+cw,zi-si/2,tl+cw+tr,zi+si/2],[tl+cw/2-bw/2,0,tl+cw/2+bw/2,T]],
+      rects:[[tl,zb,tl+cw,depthH],[0,zi-si/2,tl,zi+si/2],[tl+cw,zi-si/2,tl+cw+tr,zi+si/2],...(nb?[]:[[tl+cw/2-bw/2,0,tl+cw/2+bw/2,T]])],
       frame:{A:V(col.x0-tl,y,-Z/2),ea:V(1,0,0),eh:V(0,0,1),ec:V(0,1,0)}};
     const slot=[zi-si/2-fit/2,y-fit/2,zi+si/2+fit/2,y+T+fit/2];
     wallL(c).holeRects.push(slot); wallR(c).holeRects.push(slot);
     const u=col.x0+cw/2+X/2; face('Back').holeRects.push([u-bw/2-fit/2,y-fit/2,u+bw/2+fit/2,y+T+fit/2]);
     out.push(p); return p;
   };
+  /* peg holes either side of a section, two rows front to back, every 32 mm through its height, lined up with each
+     shelf so a shelf sits on the pegs where it is drawn */
+  const pegHoles=(c,y0,h,ys,dH)=>{ const m=Math.max(pd+4,Math.min(40,(dH-zb)*0.2)), us=[zb+m,dH-m], rows=[];
+    for(const yv of ys){ for(let yy=y0+yv-pd/2;yy>y0+pd;yy-=32)rows.push(yy); for(let yy=y0+yv-pd/2+32;yy<y0+h-pd;yy+=32)rows.push(yy); }
+    const uniq=[]; for(const r of rows.sort((a,b)=>a-b))if(!uniq.some(q=>Math.abs(q-r)<pd+3))uniq.push(r);
+    for(const wl of [wallL(c),wallR(c)])for(const yy of uniq)for(const u of us)wl.circles.push([u,yy,pd/2+Math.max(0.1,fit/2)]); };
   const hole=(pn,x,z)=>pn.circles.push([pn.org!=null?x-pn.org:x+X/2,z+Z/2,pin.r]);
   cols.forEach((col,c)=>{
     const n=col.cells.length, cw=col.w, x0=col.x0;
@@ -1696,7 +1709,8 @@ function boxCabinetPanels(pl,fit){
       const oB=y0-(last?T:T/2)+gap/2, oT=y0+h+(i===0?T:T/2)-gap/2;
       if(k.shelves){ const m=k.shelves, ys=boxShelfYs(h,m,k.shelfAt,T);
         const dH=(k.type==='door'&&!over)?zf-T-Math.max(1,0.25*T+0.5)+Z/2:Z;
-        for(let j=1;j<=m;j++)level('Shelf '+key+'.'+j,c,y0+ys[j-1],dH); }
+        for(let j=1;j<=m;j++)level('Shelf '+key+'.'+j,c,y0+ys[j-1],dH,pegs);
+        if(pegs)pegHoles(c,y0,h,ys,dH); }
       if(k.type==='door'){
         const leaves=[];
         if(over){

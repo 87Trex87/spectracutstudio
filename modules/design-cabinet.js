@@ -115,7 +115,7 @@ function dzCabSvg(F, L, sel, drag) { const { cab, real } = F, X = L.X, Y = L.Y, 
 function dzCabSel(el, s) { const cols = s.cab.cols, sel = el._sel ||= { c: 0, k: 0 };
   sel.c = Math.max(0, Math.min(sel.c, cols.length - 1)); sel.k = Math.max(0, Math.min(sel.k, cols[sel.c].cells.length - 1)); return sel; }
 function dzCabForm(el, s) {
-  const kind = s.kind || 'cupboard', cab = s.cab, sec = dzAf.sec, seg = (k, v, o) => dzAf.seg('cb', k, v, o), hd = dzAf.hd, D0 = Object.assign(DZ_BOX.defaults(), { w: 300, h: 120, d: 250, dCols: 1, plinthH: 60, topOver: 0, glassW: 40 }), C0 = DZ_BOX.cabDefault();
+  const kind = s.kind || 'cupboard', cab = s.cab, sec = dzAf.sec, seg = (k, v, o) => dzAf.seg('cb', k, v, o), hd = dzAf.hd, D0 = Object.assign(DZ_BOX.defaults(), { w: 300, h: 120, d: 250, dCols: 1, plinthH: 60, topOver: 0, glassW: 40, pegD: 5 }), C0 = DZ_BOX.cabDefault();
   const num = (k, l, v, t, a, b, st = 1, u = 'mm') => dzAf.stp('cbn', k, l, v, t, a, b, st, u, k.startsWith('cab.') ? C0[k.slice(4)] : D0[k]);
   let h = seg('kind', kind, [['drawer', 'Drawer', 'Drawers that slide into a carcass sized from them, one above another'], ['cupboard', 'Cupboard', 'Openings in a grid, each with its own hinged door'], ['cabinet', 'Cabinet', 'Columns of sections, each open, a door or a drawer']]);
   if (kind === 'drawer') h += sec('cab-drw', 'Drawers', num('w', 'Width', s.w, 'Each drawer, outside, left to right', 20, 800) + num('h', 'Height', s.h, 'Each drawer, outside', 10, 400) + num('d', 'Depth', s.d, 'Front to back', 20, 800) + num('drawers', 'Rows', s.drawers || 1, 'Drawers one above another', 1, 8, 1, '') + num('dCols', 'Columns', s.dCols || 1, 'Drawers side by side', 1, 6, 1, '')
@@ -142,6 +142,9 @@ function dzCabForm(el, s) {
     h += sec('cab-extra', 'Base, top and doors', `${hd('Base', 'What it stands on')}${seg('cabBase', base, [['none', 'None', 'It stands on its bottom'], ['plinth', 'Plinth', 'An open frame of four walls under it, set back a little at the front, glued on']])}`
       + (base === 'plinth' ? num('plinthH', 'Plinth', s.plinthH || 60, 'How tall the plinth is', 12, 200) : '')
       + num('topOver', 'Top', s.topOver || 0, 'A top board glued on, standing this far past the sides and the front. 0 leaves it off', 0, 100)
+      + (kind === 'cabinet' ? `${hd('Back', 'A back panel, or open at the back')}${seg('cabNoBack', s.cabNoBack ? '1' : '0', [['0', 'Back', 'A back panel, jointed in: keeps it square'], ['1', 'No back', 'Open at the back, for a room divider or a shelf against a wall. Less rigid: a top board or plinth helps']])}`
+        + `${hd('Shelves', 'Fixed shelves, or loose ones on pegs')}${seg('cabPegs', s.cabPegs ? '1' : '0', [['0', 'Fixed', 'Shelves tabbed into the walls'], ['1', 'Pegs', 'Loose shelves on pegs, in rows of holes every 32 mm either side, so they can be moved']])}`
+        + (s.cabPegs ? num('pegD', 'Peg', s.pegD || 5, 'The pegs you have: the holes are cut a hair bigger. 5 mm is the usual shelf peg', 2, 10, 0.5) : '') : '')
       + (kind !== 'drawer' ? `${hd('Doors', 'Solid, or with a window cut in each')}${seg('cabGlass', gl, [['none', 'Solid', 'Plain solid doors'], ['window', 'Window', 'A window cut in every door, leaving a frame. Glue acrylic behind it for a glass door']])}`
         + (gl === 'window' ? num('glassW', 'Frame', s.glassW || 40, 'How wide the frame round each window is', 15, 150) : '') : ''), false); }
   h += sec('cab-hw', 'Handles and catches', `${hd('Handle', 'The pull on every door and drawer front')}${seg('handle', s.handle || 'cutout', DZ_BOX.handles)}`
@@ -187,7 +190,7 @@ function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el), svg
     const b = e.target.closest('[data-cb]'), x = e.target.closest('[data-cbx]');
     if (b) { const k = b.dataset.cb, v = b.dataset.v;
       if (k.startsWith('sel.')) { const sel = dzCabSel(el, s); s.cab.cols[sel.c].cells[sel.k][k.slice(4)] = v; }
-      else if (k.startsWith('cab.')) s.cab[k.slice(4)] = v; else s[k] = v;
+      else if (k.startsWith('cab.')) s.cab[k.slice(4)] = v; else s[k] = ['cabNoBack', 'cabPegs'].includes(k) ? v === '1' : v;
       return redo(true, k === 'kind'); }
     if (!x || x.disabled) return; const cols = s.cab.cols, sel = dzCabSel(el, s), col = cols[sel.c], cells = col.cells, T = +s.t || 3, a = x.dataset.cbx;
     const blank = () => ({ w: null, cells: [{ h: null, type: 'door', hinge: 'L', shelves: 1 }] });
