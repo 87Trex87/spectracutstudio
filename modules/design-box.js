@@ -175,6 +175,19 @@ function boxPlan(){
         if(c.s0*ca-T*sa>=pin.earU+sa*pin.earE+2)out.catch=c; else out.catchNote='no room for a catch between the pins and the front'; }
     }
   }
+  /* A LIVING HINGE lid (ScS): the back, a flex-cut bend and the lid are one strip. The back is jointed to the sides
+     and base up to where the bend starts; the bend turns a quarter circle over the top back edge; the lid lies on
+     the front and the sides, which stop one thickness short of the top, their back top corners rounded inside it. */
+  if(sh==='box'&&s.lid==='flex'){
+    const R=Math.max(3*T,Math.min(+s.flexR||Math.max(10,4*T),Math.min(Y,Z)/2)), Lb=Math.PI/2*(R-T/2), Yb=Y-R, Yf=Y-T;
+    if(Yb-2*T<1)return {...out,error:'Too low for a living hinge lid - make the box taller'};
+    if(Z-R<3*T)return {...out,error:'Too short front to back for a living hinge lid'};
+    const nYb=boxFingerCount(Yb,T,f), nYf=boxFingerCount(Yf,T,f);
+    const bp=brdBendPlan({x0:0,x1:X,y0:Yb,y1:Yb+Lb},{...boxBookBend(s),dir:'h',len:Math.max(6,Math.min(+s.bkLen||20,(X-2*T)/3))});
+    if(bp.error)return {...out,error:'Living hinge: '+bp.error};
+    out.lhinge={R,Lb,Yb,Yf,nYb,wYb:(Yb-2*T)/nYb,nYf,wYf:(Yf-2*T)/nYf,bend:bp};
+    minW=Math.min(minW,out.lhinge.wYb,out.lhinge.wYf);
+  }
   if(lid){
     out.Yf=Y-T;
     if(out.Yf-2*T<1)return {...out,error:'Too shallow for a hinged lid - the front has to stand more than twice the thickness below it'};
@@ -233,7 +246,7 @@ function boxPlan(){
     const cols=Math.max(1,Math.min(12,Math.round(+s.cols||1))), rows=Math.max(1,Math.min(12,Math.round(+s.rows||1)));
     const cl=Math.max(0.5,(+s.fit||0)+0.3), grid=cols>1||rows>1;
     // as high as anything inside may reach: the top, a lid's underside, a lift-off rim, a sliding lid
-    const topLimit=out.open?Y:out.lift?out.Yw-T:out.slide?out.slide.yb:Y-T;
+    const topLimit=out.open?Y:out.lift?out.Yw-T:out.slide?out.slide.yb:out.lhinge?out.lhinge.Yb:Y-T;
     const room=topLimit-(out.open?0:cl)-T;
     let trayH=0;
     if(s.tray){
@@ -322,7 +335,7 @@ function boxSquarePanels(pl,fit){
   // top and bottom: the odd fingers against front and back, the even against the sides
   const tb=nm=>P(nm,X,Z,[...K.core(X,Z),...K.lo(X,nX,false),...K.hi(X,Z,nX,false),...K.lf(Z,nZ,true),...K.rt(X,Z,nZ,true)]);
   if(pl.open)return boxCubePanels(X,Y,Z,T,+boxSpec.finger,fit,['Front','Back','Left','Right','Bottom']);
-  if(!pl.lid&&!pl.lift&&!pl.slide){
+  if(!pl.lid&&!pl.lift&&!pl.slide&&!pl.lhinge){
     const fb=nm=>P(nm,X,Y,[...K.core(X,Y),...K.corners(X,Y),...K.lo(X,nX,true),...K.hi(X,Y,nX,true),...K.lf(Y,nY,true),...K.rt(X,Y,nY,true)]);
     const lr=nm=>P(nm,Z,Y,[...K.core(Z,Y),...K.lo(Z,nZ,false),...K.hi(Z,Y,nZ,false),...K.lf(Y,nY,false),...K.rt(Z,Y,nY,false)]);
     return [fb('Front'),fb('Back'),tb('Top'),lr('Left'),lr('Right'),tb('Bottom')];
@@ -364,6 +377,26 @@ function boxSquarePanels(pl,fit){
     const lidP=P('Lid',X,Z,[[0,0,X,Z]]);
     const rimP=Object.assign(P('Lid',X,Z,[[T+cl,T+cl,X-T-cl,Z-T-cl]]),{name:'Lid rim',frame:rimF});
     return [fb('Front'),fb('Back'),lidP,rimP,lr('Left'),lr('Right'),tb('Bottom')];
+  }
+  if(pl.lhinge){
+    const {R,Lb,Yb,Yf,nYb,nYf,bend}=pl.lhinge, Ls=Yb+Lb+(Z-R), V=(x,y,z)=>new THREE.Vector3(x,y,z);
+    const front=P('Front',X,Yf,[...K.core(X,Yf),...K.corners(X,Yf),...K.lo(X,nX,true),[T,Yf-T,X-T,Yf],...K.lf(Yf,nYf,true),...K.rt(X,Yf,nYf,true)]);
+    /* the inside of the bend: the side's back top corner cut away outside it */
+    const ri=R-T, arc=[]; for(let i=0;i<=16;i++){ const a=Math.PI*i/32; arc.push([R-ri*Math.cos(a),Yb+ri*Math.sin(a)]); }
+    const side=nm=>P(nm,Z,Yf,[...K.core(Z,Yf),...K.lo(Z,nZ,false),...K.lf(Yb,nYb,false),...K.rt(Z,Yf,nYf,false),[T,Yf-T,Z-T,Yf]],
+      {holePolys:[[[-1,Yb],...arc,[R,Yf+1],[-1,Yf+1]]]});
+    const backRects=[[T,T,X-T,Yb],...K.corners(X,Yb),...K.lo(X,nX,true),...K.lf(Yb,nYb,true),...K.rt(X,Yb,nYb,true)];
+    /* what is cut: one strip, the back at the bottom, then the bend, then the lid */
+    const strip=Object.assign(P('Back',X,Ls,[...backRects,[0,Yb,X,Ls]],{holeRects:bend.rects.slice()}),{name:'Back, bend and lid',boardOnly:true,slotAs:'Back'});
+    /* what the 3D view draws: the back flat, the bend in short flat pieces, the lid flat */
+    const back3=Object.assign(P('Back',X,Yb,backRects),{sceneOnly:true});
+    const c=[-Z/2+R,Y-R], N=8, bends=[];
+    for(let i=0;i<N;i++){ const a0=Math.PI/2*i/N, a1=Math.PI/2*(i+1)/N, p0=[c[0]-R*Math.cos(a0),c[1]+R*Math.sin(a0)], p1=[c[0]-R*Math.cos(a1),c[1]+R*Math.sin(a1)];
+      const dz=p1[0]-p0[0], dy=p1[1]-p0[1], L=Math.hypot(dz,dy), am=(a0+a1)/2;
+      bends.push({name:'Living hinge '+(i+1),W:X,H:L,rects:[[0,0,X,L]],polys:[],holeRects:[],circles:[],sceneOnly:true,
+        frame:{A:V(-X/2,p0[1],p0[0]),ea:V(1,0,0),eh:V(0,dy/L,dz/L),ec:V(0,-Math.sin(am),Math.cos(am))}}); }
+    const lid3=Object.assign(P('Lid',X,Z-R,[[0,0,X,Z-R]]),{sceneOnly:true,frame:{...fr.Lid,A:V(-X/2,Y,-Z/2+R)}});
+    return [front,strip,back3,...bends,lid3,side('Left'),side('Right'),tb('Bottom')];
   }
   const {Yf,nYf,pin}=pl;
   const front=P('Front',X,Yf,[...K.core(X,Yf),...K.corners(X,Yf),...K.lo(X,nX,true),
@@ -863,7 +896,7 @@ function boxInterior(pl,fit,pans){
   const d=pl.div, t=pl.tray;
   if(!d&&!t)return pans;
   const {X,Z,T}=pl, V=(x,y,z)=>new THREE.Vector3(x,y,z), f=+boxSpec.finger, out=pans.slice();
-  const slotIn=(nm,rect)=>{ const p=pans.find(q=>q.name===nm); if(p)p.holeRects=(p.holeRects||[]).concat([rect]); };
+  const slotIn=(nm,rect)=>{ for(const p of pans.filter(q=>q.name===nm||q.slotAs===nm))p.holeRects=(p.holeRects||[]).concat([rect]); };
   if(d){
     const {Hd,xs,zs,th,h0}=d, h1=h0+th, w=T+fit;
     const ends=L=>[[0,h0,T,h1],[L-T,h0,L,h1]];
@@ -2042,6 +2075,7 @@ const DZ_BOX_KEY = 'scs_box';
 const DZ_BOX_LIDS = {
   box: [['closed', 'Closed', 'A closed box: the top is jointed on like the other five'], ['open', 'Open', 'No lid, an open tray'],
     ['hinged', 'Hinged', 'A lid that swings open on square pins turning in round holes in the sides, no hardware'],
+    ['flex', 'Living hinge', 'The back, a flex-cut bend and the lid cut as one strip. The bend curves over the back top edge, so the lid opens with no pins or hardware'],
     ['lift', 'Lift-off', 'A plate on the walls with a rim underneath that drops inside; the height includes the lid'],
     ['slide', 'Sliding', 'A lid that slides out through the front, in a slot in each side under a rail'],
     ['book', 'Book', 'A book box: back cover, spine and front cover cut as one strip that bends at the spine with a flex cut']],

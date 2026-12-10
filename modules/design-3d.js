@@ -97,7 +97,8 @@ function dz3dRoles(V, pl, model) { if (model.parts) return; const P = V.parts, w
   const lid = P.filter(p => /^Lid( |$)/.test(p.name) || p.name === 'Key handle'), lidKind = model.lid || pl.lid;
   if (lid.length) { const bb = lid.reduce((b, p) => b.union(wb(p)), new THREE.Box3()), T = pl.T || 3;
     for (const p of lid) { p.role = 'lid';
-      if (lidKind === 'hinged') p.turn = { o: new THREE.Vector3(0, bb.max.y - T / 2, bb.min.z + T / 2), ax: new THREE.Vector3(1, 0, 0), a: -105 };
+      if (lidKind === 'flex') p.turn = { o: new THREE.Vector3(0, bb.max.y - T / 2, bb.min.z), ax: new THREE.Vector3(1, 0, 0), a: -100 };
+      else if (lidKind === 'hinged') p.turn = { o: new THREE.Vector3(0, bb.max.y - T / 2, bb.min.z + T / 2), ax: new THREE.Vector3(1, 0, 0), a: -105 };
       else if (lidKind === 'slide') p.move = new THREE.Vector3(0, 0, Z * 0.8);
       else p.move = new THREE.Vector3(0, Math.max(40, Y * 0.5), -Z * 0.15); } }
   for (const p of P) { if (/^Tray /.test(p.name)) { p.role = 'tray'; p.move = new THREE.Vector3(0, Y + 20, 0); }

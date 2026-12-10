@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 94, when: '2026-12-10', added: [
+    'Box maker: a new Living hinge lid. The back, a flex-cut bend and the lid are cut as one strip, and the bend curves over the back top edge so the lid opens with no pins. The sides get rounded back corners to match, and it works with compartments and a tray.',
+  ], test: 'Pick Living hinge under Lid and hinge, look at the strip in Parts and open the lid in 3D.' },
   { build: 93, when: '2026-12-10', added: [
     'Cabinet maker: fixed the error when opening it from the Apps page.',
   ], test: 'Open Apps, Cabinet maker. The step by step window should open with no error.' },
