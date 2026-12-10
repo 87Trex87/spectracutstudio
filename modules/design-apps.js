@@ -156,9 +156,18 @@ function dzAppMount(el, id) { const svg = $('#dz-appsvg', el); if (!svg) return;
     const v = sv.dataset.afv ? Math.max(+sv.dataset.min, Math.min(+sv.dataset.max, r2((matNum(inp.value) || 0) + +sv.dataset.d * (e.shiftKey ? 10 : 1)))) : +sv.dataset.v;
     inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); const row = sv.closest('.dz-apstp'), df = row?.querySelector('.dz-apdef'); df?.classList.toggle('off', +v === +df.dataset.v); });
   svg.addEventListener('wheel', (e) => { e.preventDefault(); const r = svg.getBoundingClientRect(), s = v[2] / r.width; zoom(e.deltaY < 0 ? 0.85 : 1.18, v[0] + (e.clientX - r.left) * s, v[1] + (e.clientY - r.top) * s); }, { passive: false });
-  svg.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-drag],[data-cell]')) return; drag = { x: e.clientX, y: e.clientY, v: [...v] }; svg.setPointerCapture(e.pointerId); });
-  svg.addEventListener('pointermove', (e) => { if (!drag) return; const s = v[2] / svg.getBoundingClientRect().width; v = [drag.v[0] - (e.clientX - drag.x) * s, drag.v[1] - (e.clientY - drag.y) * s, v[2], v[3]]; set(); });
-  svg.addEventListener('pointerup', () => { drag = null; });
+  /* one finger or the mouse pans; two fingers pinch to zoom and pan together */
+  const ptrs = new Map(); let pin = null;
+  const two = () => { const [a, b] = [...ptrs.values()]; return { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, dd: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
+  svg.addEventListener('pointerdown', (e) => { ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size >= 2) { drag = null; pin = two(); try { svg.setPointerCapture(e.pointerId); } catch {} e.stopImmediatePropagation(); return; }
+    if (e.target.closest('[data-drag],[data-cell]')) return; drag = { x: e.clientX, y: e.clientY, v: [...v] }; try { svg.setPointerCapture(e.pointerId); } catch {} }, true);
+  svg.addEventListener('pointermove', (e) => { if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pin) { e.stopImmediatePropagation(); if (ptrs.size < 2) return; const n = two(), r = svg.getBoundingClientRect(), s = v[2] / r.width;
+      v = [v[0] - (n.cx - pin.cx) * s, v[1] - (n.cy - pin.cy) * s, v[2], v[3]]; zoom(pin.dd / n.dd, v[0] + (n.cx - r.left) * s, v[1] + (n.cy - r.top) * s); pin = n; return; }
+    if (!drag) return; const s = v[2] / svg.getBoundingClientRect().width; v = [drag.v[0] - (e.clientX - drag.x) * s, drag.v[1] - (e.clientY - drag.y) * s, v[2], v[3]]; set(); }, true);
+  const lift = (e) => { ptrs.delete(e.pointerId); if (pin) { e.stopImmediatePropagation(); if (!ptrs.size) pin = null; } drag = null; };
+  svg.addEventListener('pointerup', lift, true); svg.addEventListener('pointercancel', lift, true);
   /* a slider and its box follow each other; a folded section stays folded next time */
   el.addEventListener('input', (e) => { const r = e.target.closest('.dz-af'); if (r) r.querySelectorAll('input').forEach(i => { if (i !== e.target) i.value = e.target.value; }); }, true);
   /* a drop-down choice acts as the button it stands for */

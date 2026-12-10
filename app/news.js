@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 77, when: '2026-12-10', added: [
+    'Design studio: pinch with two fingers to zoom and drag them to pan on the Assemble map, in the 3D view and in the Box and Cabinet maker previews. Whatever the first finger had started is undone when the second lands, so cards no longer jump.',
+  ], test: 'On a phone or tablet, pinch and two finger pan on the Assemble map, the 3D view, a maker preview and the board.' },
   { build: 76, when: '2026-12-09', added: [
     'Assemble: a part set to sit on a part in the build now shows in 3D, so a lid can sit on the Floor again.',
     'Assemble: buttons that are switched on show their icon again instead of a plain orange block.',

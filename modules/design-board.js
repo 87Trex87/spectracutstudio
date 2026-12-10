@@ -331,7 +331,7 @@ function dzWire(S) {
   st.addEventListener('wheel', (e) => { e.preventDefault(); const p = dzPt(S, e); dzZoom(S, Math.exp(e.deltaY * 0.0015), p.x, p.y); }, { passive: false });
   const snapL = () => JSON.parse(JSON.stringify(dzObjs(S)));
   svg.addEventListener('pointerdown', (e) => {
-    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); svg.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { svg.setPointerCapture(e.pointerId); } catch {}
     if (ptrs.size === 2) { if (drag?.moved && drag.snap) { S.doc = JSON.parse(drag.snap); dzDraw(S); } drag = { pinch: true }; return; }
     if (ptrs.size > 2) return;
     S._snapPts = null; const raw = dzPt(S, e), h = e.target.closest('[data-h]'), nd = e.target.closest('[data-n]'), g0 = e.target.closest('.dz-o'), g = g0 && pickable(g0.dataset.id) ? g0 : null;

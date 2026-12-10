@@ -141,13 +141,23 @@ function dz3dFrameDraw(V) { if (!V.renderer || V.box.hidden) return;
   V.cam.position.set(t.x + o.d * Math.sin(o.ph) * Math.sin(o.th), t.y + o.d * Math.cos(o.ph), t.z + o.d * Math.sin(o.ph) * Math.cos(o.th)); V.cam.lookAt(t);
   R.render(V.scene, V.cam); if (more) V.draw(); }
 function dz3dWire(el, V) { const box = V.box; let drag = null;
-  box.addEventListener('pointerdown', (e) => { if (e.target.tagName !== 'CANVAS') return; drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey, o: { ...V.orb } }; e.target.setPointerCapture(e.pointerId); });
-  box.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, o = V.orb;
-    if (drag.pan) { const k = o.d / box.clientHeight * 0.8, c = Math.cos(o.th), s = Math.sin(o.th); o.tx = drag.o.tx - (dx * c) * k; o.tz = drag.o.tz + (dx * s) * k; o.ty = drag.o.ty + dy * k; }
+  /* one finger or the mouse turns the view (right button or Shift pans); two fingers pinch to zoom and drag to pan */
+  const ptrs = new Map(); let pin = null;
+  const two = () => { const [a, b] = [...ptrs.values()]; return { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, dd: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
+  const pan = (o0, dx, dy) => { const o = V.orb, k = o0.d / box.clientHeight * 0.8, c = Math.cos(o0.th), s = Math.sin(o0.th); o.tx = o0.tx - (dx * c) * k; o.tz = o0.tz + (dx * s) * k; o.ty = o0.ty + dy * k; };
+  box.addEventListener('pointerdown', (e) => { if (e.target.tagName !== 'CANVAS') return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { e.target.setPointerCapture(e.pointerId); } catch {}
+    if (ptrs.size >= 2) { drag = null; pin = { ...two(), o: { ...V.orb } }; return; }
+    drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey, o: { ...V.orb } }; });
+  box.addEventListener('pointermove', (e) => { if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pin) { if (ptrs.size < 2) return; const n = two(); pan(pin.o, n.cx - pin.cx, n.cy - pin.cy); V.orb.d = pin.o.d * pin.dd / n.dd; return V.draw(); }
+    if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, o = V.orb;
+    if (drag.pan) pan(drag.o, dx, dy);
     else { o.th = drag.o.th - dx * 0.008; o.ph = Math.max(0.08, Math.min(Math.PI - 0.08, drag.o.ph - dy * 0.008)); }
     V.draw(); });
+  const lift = (e) => { ptrs.delete(e.pointerId); if (pin) { if (!ptrs.size) pin = null; return true; } };
+  box.addEventListener('pointercancel', (e) => { lift(e); drag = null; });
   /* a click that did not turn the view picks the part under it, where the screen asks (Assemble) */
-  box.addEventListener('pointerup', (e) => { const dn = drag; drag = null; if (!dn || !V.onPick || !V.parts || !V.cam || Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > 4) return;
+  box.addEventListener('pointerup', (e) => { if (lift(e)) return; const dn = drag; drag = null; if (!dn || !V.onPick || !V.parts || !V.cam || Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > 4) return;
     const r = V.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), V.cam);
     const hit = ray.intersectObjects(V.parts.map(p => p.mesh), false)[0]; V.onPick(hit ? V.parts.find(p => p.mesh === hit.object) : null); });
   box.addEventListener('contextmenu', (e) => e.preventDefault());

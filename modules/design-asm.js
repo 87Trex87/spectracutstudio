@@ -943,6 +943,20 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
   ov.addEventListener('toggle', (e) => { const d = e.target; if (!d.matches?.('[data-apsec]')) return; let o = {}; try { o = JSON.parse(localStorage.getItem('scs_asm_secs') || '{}'); } catch {} o[d.dataset.apsec] = d.open; localStorage.setItem('scs_asm_secs', JSON.stringify(o)); }, true);
   svg.addEventListener('wheel', (e) => { e.preventDefault(); const p = pt(e); zoom(e.deltaY < 0 ? 0.88 : 1.14, p.x, p.y); }, { passive: false });
   let d = null;
+  /* two fingers pinch to zoom and drag to pan the map; whatever the first finger had started is undone. These run
+     before the one-finger handlers below and keep them out while two fingers are down */
+  const ptrs = new Map(); let pin = null;
+  const two = () => { const [a, b] = [...ptrs.values()]; return { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, dd: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
+  svg.addEventListener('pointerdown', (e) => { ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size < 2) return;
+    e.stopImmediatePropagation(); try { svg.setPointerCapture(e.pointerId); } catch {}
+    if (d && !pin) { if (d.snap && d.moved) { S.doc = JSON.parse(d.snap); U().fast = false; dzAsmMapDraw(S); }
+      $('#dz-asmrub', svg)?.setAttribute('d', ''); svg.querySelectorAll('.snap,.snapto').forEach(x => x.classList.remove('snap', 'snapto')); }
+    d = null; pin = two(); }, true);
+  svg.addEventListener('pointermove', (e) => { if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (!pin) return; e.stopImmediatePropagation(); if (ptrs.size < 2) return;
+    const n = two(), a = pt({ clientX: pin.cx, clientY: pin.cy }), b = pt({ clientX: n.cx, clientY: n.cy }), v = U().view; v.x -= b.x - a.x; v.y -= b.y - a.y; vbSet();
+    const c = pt({ clientX: n.cx, clientY: n.cy }); zoom(pin.dd / n.dd, c.x, c.y); pin = n; }, true);
+  const lift = (e) => { ptrs.delete(e.pointerId); if (pin) { e.stopImmediatePropagation(); if (!ptrs.size) pin = null; } };
+  svg.addEventListener('pointerup', lift, true); svg.addEventListener('pointercancel', lift, true);
   svg.addEventListener('pointerdown', (e) => { const p = pt(e), ed = e.target.closest('[data-edge]'), cd = e.target.closest('[data-card]'), lk = e.target.closest('[data-link]');
     try { svg.setPointerCapture(e.pointerId); } catch {} $('#dz-asmpop', ov).hidden = true;
     const rt = e.target.closest('[data-cardrot]'), fl = e.target.closest('[data-cardflip]'), si = e.target.closest('[data-cardsit]');
