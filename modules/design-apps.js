@@ -165,7 +165,7 @@ function dzAfWire(root) {
    [{ k, t, secs, kind, extra }], form(), presets, presetOn(), presetSize(P), preset(id), model(), onClick, onInput, onChange. */
 function dzAppWizard(el, cfg) { let at = null;
   const d = dialog(`<div class="dz-wiz"><div class="dz-wzhd"><b>${esc(cfg.title)}</b><span class="muted tiny" id="dz-wzof"></span></div><div class="dz-wztabs" id="dz-wztabs"></div>
-    <div class="dz-wzbody"><div class="dz-wzform dz-panel dz-apppanel" id="dz-wzform"></div><div class="dz-wzprev"><div class="dz-wzstage" id="dz-appstage"></div><p class="muted tiny" id="dz-wzstat"></p></div></div>
+    <div class="dz-wzbody"><div class="dz-wzform dz-panel dz-apppanel" id="dz-wzform"></div><div class="dz-wzprev">${cfg.flat ? '<div class="dz-wzflat" id="dz-wzflat"><svg id="dz-wzsvg" class="dz-wzsvg" preserveAspectRatio="xMidYMid meet"></svg><p class="muted tiny" id="dz-wzflath"></p></div>' : ''}<div class="dz-wzstage" id="dz-appstage"></div><p class="muted tiny" id="dz-wzstat"></p></div></div>
     <div class="row dz-wzfoot"><button class="btn small" data-wz="skip" data-tip="${esc('Go straight to the ' + cfg.app + ' with it as it is')}">Skip</button><span class="dz-sp"></span><button class="btn" data-wz="prev">Back</button><button class="btn primary" data-wz="next">Next</button></div></div>`, { wide: true, cls: 'dz-wizcard' });
   const w = d.el, form = $('#dz-wzform', w);
   const render = (full) => { const S = cfg.steps(); let i = S.findIndex(x => x.k === at); if (i < 0) { i = at == null ? 0 : Math.min(S.length - 1, 1); at = S[i].k; } const st = S[i];
@@ -179,8 +179,10 @@ function dzAppWizard(el, cfg) { let at = null;
       let seen = false; [...form.children].forEach(c => { if (c.matches('.dz-wzpre,.dz-wzx')) return; const sec = c.dataset?.afsec; if (sec) { seen = true; c.hidden = !st.secs.includes(sec); c.open = true; } else c.hidden = !st.kind || seen; }); }
     $('[data-wz="prev"]', w).disabled = i === 0; $('[data-wz="next"]', w).textContent = i === S.length - 1 ? 'Finish' : 'Next';
     const P = el._box; $('#dz-wzstat', w).textContent = P?.error ? P.error : P ? `${P.items.length} parts · ${r2(P.pl.T)} mm stock` : '';
+    /* the drag view, while nothing is being dragged in it (the drag redraws it itself) */
+    const fl = $('#dz-wzflat', w); if (fl && !el._drag && !el._topDrag) { let hint = ''; try { hint = P && !P.error ? cfg.flat($('#dz-wzsvg', w)) : ''; } catch (err) { console.warn(err); } fl.hidden = !hint; $('#dz-wzflath', w).textContent = hint || ''; w.querySelector('.dz-wiz').classList.toggle('dz-wzhasflat', !!hint); }
     try { dz3dShow(w, P && !P.error ? cfg.model() : { error: P?.error || '' }); } catch (err) { console.warn(err); } };
-  el._wiz = { redo: (f) => render(f) };
+  el._wiz = { redo: (f) => render(f) }; if (cfg.bindFlat) cfg.bindFlat($('#dz-wzsvg', w));
   dzAfWire(w); w.addEventListener('click', cfg.onClick); w.addEventListener('input', cfg.onInput); if (cfg.onChange) w.addEventListener('change', cfg.onChange);
   w.addEventListener('click', (e) => { const pr = e.target.closest('[data-wzpre]'); if (pr) { if (w._3d) w._3d.framed = false; return cfg.preset(pr.dataset.wzpre); }
     const tb = e.target.closest('[data-wzt]'); if (tb) { at = tb.dataset.wzt; return render(); }

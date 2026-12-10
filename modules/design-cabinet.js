@@ -42,7 +42,7 @@ const dzCabPresetSize = (P) => { const q = P.s; if (q.kind === 'cabinet') return
 function dzCabWizSteps(el, s) { const kind = s.kind || 'cupboard';
   const pick = () => { const sel = dzCabSel(el, s); return `<div class="dz-shg dz-aphd">Pick a section</div><div class="dz-wzcab">${s.cab.cols.map((c, ci) => `<div class="dz-wzcol">${c.cells.map((k, ki) => `<button type="button" class="dz-wzcell ${ci === sel.c && ki === sel.k ? 'on' : ''}" style="flex:${k.h || 160}" data-cbpick="${ci},${ki}">${esc({ open: 'Open', door: 'Door', drawer: 'Drawer' }[k.type] || k.type)}</button>`).join('')}</div>`).join('')}</div>`; };
   return [{ k: 'size', t: 'Type and size', secs: [kind === 'drawer' ? 'cab-drw' : kind === 'cupboard' ? 'cab-cup' : 'cab-size'], kind: true }]
-    .concat(kind === 'cabinet' ? [{ k: 'layout', t: 'Sections', secs: ['cab-col', 'cab-cell'], extra: pick }] : [])
+    .concat(kind === 'cabinet' ? [{ k: 'layout', t: 'Sections', secs: ['cab-col', 'cab-cell'] }] : [])
     .concat([{ k: 'hw', t: 'Handles', secs: ['cab-hw'] }, { k: 'mat', t: 'Material', secs: ['cab-mat'] }]); }
 function dzCabSpec() { let s = {}; try { s = JSON.parse(localStorage.getItem(DZ_CAB_KEY) || '{}'); } catch {}
   const d = Object.assign(DZ_BOX.defaults(), { kind: 'cupboard', w: 300, h: 120, d: 250, dWidths: [300], dHeights: [400], view: 'front' }, s);
@@ -144,9 +144,10 @@ function dzCabForm(el, s) {
   if (kind !== 'drawer') h += hd(kind === 'cabinet' ? 'Click a section in the front view' : 'Drag the lines in the front view', 'Drag a line between two sections to trade size between them, the right or bottom edge to change the whole, or a shelf to move it. Shift moves 10 mm at a time');
   return h; }
 /* The front, drawn into the preview. fit re-frames the view; a drag leaves it where it is. */
-function dzCabDrawFront(el, s, fit) { const svg = $('#dz-appsvg', el), F = dzCabFront(s), L = dzCabLoose(F.cab, F.T), pad = Math.max(L.X, L.Y) * 0.08;
+/* svgEl: another drawing to draw it into (the step-by-step window's), framed to fit there */
+function dzCabDrawFront(el, s, fit, svgEl) { const svg = svgEl || $('#dz-appsvg', el), F = dzCabFront(s), L = dzCabLoose(F.cab, F.T), pad = Math.max(L.X, L.Y) * 0.08;
   el._front = { F, L }; svg.innerHTML = dzCabSvg(F, L, s.kind === 'cabinet' ? dzCabSel(el, s) : null, el._drag);
-  el._fit = [-pad, -pad * 1.4, L.X + 2 * pad, L.Y + 2.4 * pad]; if (fit) el._zoomFit?.(); }
+  const fr = [-pad, -pad * 1.4, L.X + 2 * pad, L.Y + 2.4 * pad]; if (svgEl) return svgEl.setAttribute('viewBox', fr.map(r2).join(' ')); el._fit = fr; if (fit) el._zoomFit?.(); }
 function dzCabPreview(el, s, fit = true) { const svg = $('#dz-appsvg', el), st = $('#dz-bxstat', el), P = dzBoxLay(dzCabEngineSpec(s)); el._box = P;
   const v3 = s.view === '3d', vs = $('#dz-cabview', el); if (vs) vs.querySelectorAll('[data-v]').forEach(b => { b.classList.toggle('on', b.dataset.v === (v3 ? '3d' : dzCabFrontOn(s) ? 'front' : 'parts')); if (b.dataset.v === 'front') b.hidden = s.kind === 'drawer'; });
   dzApp3d(el, v3, () => P.error ? { error: P.error } : { src: [{ e: dzCabEngineSpec(s) }] });
@@ -207,11 +208,15 @@ function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el), svg
   const onChange = (e) => { if ((e.target.dataset.cbs || (s.kind === 'drawer' && ['w', 'dCols'].includes(e.target.dataset.cbn))) && e.target.type !== 'range') redo(true, false); };
   host.addEventListener('input', onField); host.addEventListener('change', onChange);
   el._cbWiz = () => { if (el._wiz) return; dzAppWizard(el, { title: 'New cupboard, drawer or cabinet', app: 'Cabinet maker', steps: () => dzCabWizSteps(el, s), form: () => dzCabForm(el, s), presets: DZ_CAB_PRESETS,
-    presetOn: () => s.preset || 'default', presetSize: dzCabPresetSize, preset: (id) => { dzCabPreset(el, s, id); redo(true); }, model: () => ({ src: [{ e: dzCabEngineSpec(s) }] }), onClick, onInput: onField, onChange }); };
+    presetOn: () => s.preset || 'default', presetSize: dzCabPresetSize, preset: (id) => { dzCabPreset(el, s, id); redo(true); }, model: () => ({ src: [{ e: dzCabEngineSpec(s) }] }), onClick, onInput: onField, onChange,
+    flat: (svg) => { if (s.kind === 'drawer') return ''; dzCabDrawFront(el, s, false, svg); return s.kind === 'cabinet' ? 'Tap a section to pick it. Drag a line between sections, the right or bottom edge, or a shelf' : 'Drag a line between doors, the right or bottom edge, or a shelf'; },
+    bindFlat: (svg) => bindFront(svg, true) }); };
   if (fresh) el._cbWiz();
   /* the front view: click a section to pick it, drag a line to resize */
+  /* the front, here and in the step-by-step window (wiz) */
+  const bindFront = (svg, wiz) => {
   let down = null;
-  svg.addEventListener('pointerdown', (e) => { if (!dzCabFrontOn(s) || !el._front) return; const g = e.target.closest('[data-drag]'), cell = e.target.closest('[data-cell]');
+  svg.addEventListener('pointerdown', (e) => { if (!(wiz || dzCabFrontOn(s)) || !el._front) return; const g = e.target.closest('[data-drag]'), cell = e.target.closest('[data-cell]');
     if (cell && !g) { down = { x: e.clientX, y: e.clientY, cell: cell.dataset.cell }; return; }
     if (!g) return; e.preventDefault();
     const { F, L } = el._front, cab = F.cab, T = F.T, cup = !!cab.cupboard, real = F.real;
@@ -244,10 +249,12 @@ function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el), svg
         if (!cab.cols.some(c => c.w == null)) { const i = cab.cols.length - 1; cab.cols[i].w = Math.max(min, d.widths[i] + nw - d.a); } }
       else { const nh = Math.max(40, snap(d.a + delta)); cab.h = nh;
         cab.cols.forEach((col, i) => { if (!col.cells.some(k => k.h == null)) { const j = col.cells.length - 1; col.cells[j].h = Math.max(min, d.heights[i][j] + nh - d.a); } }); } }
-    dzCabDrawFront(el, s, false); });
+    dzCabDrawFront(el, s, false, wiz ? svg : null); });
   const end = (e) => { if (down && e.type === 'pointerup' && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5 && s.kind === 'cabinet') { const [c, k] = down.cell.split(',').map(Number); el._sel = { c, k }; down = null; return redo(true, false); }
     down = null; const d = el._drag; if (!d || e.pointerId !== d.id) return; el._drag = null; redo(true, false); };
   svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  };
+  bindFront(svg, false); el._cbBindFront = bindFront;
   $('#dz-bxsend', el).addEventListener('click', () => dzCabSend(el, s));
   $('#dz-bxreset', el).addEventListener('click', async () => { if (!await ask('Put every cupboard, drawer and cabinet setting back to its default?')) return; localStorage.removeItem(DZ_CAB_KEY); Object.keys(s).forEach(k => delete s[k]); Object.assign(s, dzCabSpec()); el._sel = null; redo(true); }); }
 async function dzCabSend(el, s) { const P = el._box; if (!P || P.error) return;

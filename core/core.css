@@ -663,3 +663,12 @@ svg.dz-live * { pointer-events: none; }
 #dz-bxform > .dz-segic:first-child { margin-bottom: 2px; }
 #dz-bxform .dz-segic .dz-tb, #dz-wzform .dz-segic .dz-tb { text-transform: none; letter-spacing: 0; } #dz-bxform .dz-tbl, .dz-wiz .dz-tbl { font-size: 10.5px; }
 #dz-wzform .dz-segic .dz-tb { border-radius: 6px; background: var(--bg3); border: 1px solid transparent; } #dz-wzform .dz-segic .dz-tb.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--bg3)); color: var(--ink); }
+/* the step-by-step window, larger, with the drag view (box from above, cabinet from the front) over a smaller 3D view */
+.dlg-card.dz-wizcard { max-width: 1180px; width: min(1180px, 96vw); }
+.dz-wiz.dz-wzhasflat .dz-wzbody { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+.dz-wzprev { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dz-wzflat { display: flex; flex-direction: column; gap: 4px; }
+.dz-wzsvg { width: 100%; height: clamp(220px, 42vh, 420px); border-radius: 6px; background: #c9c5bd; touch-action: none; stroke: none; }
+.dz-wzsvg text { stroke: none; } .dz-wzsvg [data-cell] { cursor: pointer; }
+.dz-wiz.dz-wzhasflat .dz-wzstage { min-height: 170px; flex: 0 0 190px; }
+@media (max-width: 700px) { .dz-wiz.dz-wzhasflat .dz-wzbody { grid-template-columns: minmax(0, 1fr); } .dz-wzsvg { height: 240px; } }

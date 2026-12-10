@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 92, when: '2026-12-10', added: [
+    'Box and Cabinet maker: the step by step window is bigger and has the drag view in it. Drag the box dividers from above, or the cabinet lines, edges and shelves from the front, with the 3D view under it. Tap a cabinet section to pick it.',
+  ], test: 'Open the step by step window in each maker and drag a divider or a line in the big drawing.' },
   { build: 91, when: '2026-12-10', added: [
     'Box and Cabinet maker: tidier panels. They are a little wider, every icon button has its name under it, the choices sit in even rows of up to three, and the picked one is outlined.',
   ], test: 'Open the Box maker and Cabinet maker and look through every section of the panel and the step by step window.' },

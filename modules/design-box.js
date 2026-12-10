@@ -2211,7 +2211,7 @@ function dzBoxForm(s) {
    Only a box (not a book) and a sloped box have compartments to show. */
 const dzBoxTopOk = (s) => ((s.kind || 'box') === 'box' && s.lid !== 'book') || s.kind === 'slope';
 function dzBoxTopCells(lo, hi, lines, T) { const e = [lo - T / 2, ...lines, hi + T / 2]; return e.slice(1).map((x, i) => x - e[i] - T); }
-function dzBoxDrawTop(el, s, fit) { const svg = $('#dz-appsvg', el); let p = null; try { p = DZ_BOX.plan(dzBoxEngineSpec(s)); } catch {}
+function dzBoxDrawTop(el, s, fit, svgEl) { const svg = svgEl || $('#dz-appsvg', el); let p = null; try { p = DZ_BOX.plan(dzBoxEngineSpec(s)); } catch {}
   if (!p || p.error) { svg.innerHTML = ''; return; }
   const { X, Z, T } = p, g = p.div || p.sdiv || { xs: [], zs: [] }, fs = Math.max(X, Z) / 28, ox = X / 2, oz = Z / 2, d = el._topDrag;
   const CW = dzBoxTopCells(-X / 2 + T, X / 2 - T, g.xs, T), CD = dzBoxTopCells(-Z / 2 + T, Z / 2 - T, g.zs, T);
@@ -2227,7 +2227,7 @@ function dzBoxDrawTop(el, s, fit) { const svg = $('#dz-appsvg', el); let p = nul
   h += `<text x="${X / 2}" y="${Z + fs * 1.1}" font-size="${fs * 0.7}" text-anchor="middle" class="dz-cabtop">Front</text>`;
   if (!g.xs.length && !g.zs.length) h += `<text x="${X / 2}" y="${-fs * 0.6}" font-size="${fs * 0.6}" text-anchor="middle" class="dz-cabtop">Set Across or Deep to more than 1 for compartments</text>`;
   svg.innerHTML = h; el._top = { p, CW, CD };
-  const pad = Math.max(X, Z) * 0.08; el._fit = [-pad, -pad * 1.4, X + 2 * pad, Z + 2.6 * pad]; if (fit) el._zoomFit?.(); }
+  const pad = Math.max(X, Z) * 0.08, fr = [-pad, -pad * 1.4, X + 2 * pad, Z + 2.6 * pad]; if (svgEl) return svgEl.setAttribute('viewBox', fr.map(r2).join(' ')); el._fit = fr; if (fit) el._zoomFit?.(); }
 function dzBoxPreview(el, s, fit = true) { const svg = $('#dz-appsvg', el), st = $('#dz-bxstat', el), P = dzBoxParts(s); el._box = P;
   dzApp3d(el, s.view === '3d', () => dzBox3dModel(s, P));
   if (P.error) { svg.innerHTML = ''; st.innerHTML = `<p class="dz-bxerr">${esc(P.error)}</p>`; $('#dz-bxsend', el).disabled = true; return; }
@@ -2253,17 +2253,18 @@ function dzBoxMount(el) { const s = dzBoxSpec(), host = $('#dz-bxform', el); let
   { const d = $('#dz-bxreset', el); d.className = 'dz-ib'; d.innerHTML = dzAsmI('reset'); d.setAttribute('aria-label', 'Every setting back to its default'); }
   let hist = null; const redo = (form, fit = true) => { dzBoxSave(s); if (form) host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s, fit); strip(); hist?.note(); el._wiz?.redo(form); };
   /* the top view: drag a divider; the compartments either side of it trade size */
-  const svg = $('#dz-appsvg', el);
-  svg.addEventListener('pointerdown', (e) => { const gr = e.target.closest('[data-drag]'); if (!gr || s.view !== 'top' || !el._top) return; e.preventDefault();
+  const bindTop = (svg, wiz) => {
+  svg.addEventListener('pointerdown', (e) => { const gr = e.target.closest('[data-drag]'); if (!gr || (!wiz && s.view !== 'top') || !el._top) return; e.preventDefault();
     const [ax, si] = gr.dataset.drag.split(':'), i = +si, cells = (ax === 'x' ? el._top.CW : el._top.CD).slice();
     el._topDrag = { ax, i, cells, id: e.pointerId, inv: svg.getScreenCTM().inverse(), p0: new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()), T: el._top.p.T };
     try { svg.setPointerCapture(e.pointerId); } catch {} });
   svg.addEventListener('pointermove', (e) => { const d = el._topDrag; if (!d || e.pointerId !== d.id) return;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(d.inv), delta = d.ax === 'x' ? p.x - d.p0.x : p.y - d.p0.y, st = e.shiftKey ? 10 : 1;
     const a = d.cells[d.i], b = d.cells[d.i + 1], min = Math.max(2 * d.T, 8), na = Math.max(min, Math.min(a + b - min, Math.round((a + delta) / st) * st));
-    const c = d.cells.slice(); c[d.i] = na; c[d.i + 1] = a + b - na; s[d.ax === 'x' ? 'cW' : 'cD'] = c.map(v => Math.round(v * 10) / 10); dzBoxDrawTop(el, s, false); });
+    const c = d.cells.slice(); c[d.i] = na; c[d.i + 1] = a + b - na; s[d.ax === 'x' ? 'cW' : 'cD'] = c.map(v => Math.round(v * 10) / 10); dzBoxDrawTop(el, s, false, wiz ? svg : null); });
   const topEnd = (e) => { const d = el._topDrag; if (!d || e.pointerId !== d.id) return; el._topDrag = null; redo(true, false); };
-  svg.addEventListener('pointerup', topEnd); svg.addEventListener('pointercancel', topEnd);
+  svg.addEventListener('pointerup', topEnd); svg.addEventListener('pointercancel', topEnd); };
+  bindTop($('#dz-appsvg', el), false);
   host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s); hist = dzAppHist(el, s, () => { clearTimeout(t); redo(true); });
   const onClick = (e) => { const b = e.target.closest('[data-bx]'); if (!b) return; const k = b.dataset.bx, v = b.dataset.v;
     if (['inside', 'tray', 'support', 'liftKey'].includes(k)) s[k] = v === '1'; else s[k] = v;
@@ -2273,7 +2274,7 @@ function dzBoxMount(el) { const s = dzBoxSpec(), host = $('#dz-bxform', el); let
     const k = e.target.dataset.bxn; if (!k) return; const v = matNum(e.target.value); if (v == null) return; s[k] = v; clearTimeout(t); t = setTimeout(() => redo(false), 250); };
   host.addEventListener('click', onClick); host.addEventListener('input', onInput);
   /* the step-by-step window: on opening from the Apps page, and from its button on the rail */
-  el._bxWiz = () => { if (!el._wiz) dzBoxWizard(el, s, onClick, onInput, () => redo(true)); }; if (fresh) el._bxWiz();
+  el._bxWiz = () => { if (!el._wiz) dzBoxWizard(el, s, onClick, onInput, () => redo(true), bindTop); }; if (fresh) el._bxWiz();
   $('#dz-bxsend', el).addEventListener('click', () => dzBoxSend(el, s));
   $('#dz-bxreset', el).addEventListener('click', async () => { if (!await ask('Put every Box maker setting back to its default?')) return; localStorage.removeItem(DZ_BOX_KEY); Object.keys(s).forEach(k => delete s[k]); Object.assign(s, dzBoxSpec()); redo(true); }); }
 /* The step-by-step window: the same controls as the panel, one part of it at a time, with a small 3D view of the box
@@ -2283,9 +2284,11 @@ function dzBoxWizSteps(s) { const kind = s.kind || 'box', lids = DZ_BOX_LIDS[kin
   return [{ k: 'size', t: book ? 'Type and book' : 'Type and size', secs: ['bx-size'], kind: true }, { k: 'lid', t: kind === 'poly' ? 'Top' : 'Lid', secs: ['bx-lid'] }]
     .concat(book ? [{ k: 'flex', t: 'Flex cut', secs: ['bx-flex'] }] : []).concat((kind === 'box' && !book) || kind === 'slope' ? [{ k: 'in', t: 'Compartments', secs: ['bx-in'] }] : [])
     .concat([{ k: 'mat', t: 'Material', secs: ['bx-mat'] }]); }
-function dzBoxWizard(el, s, onClick, onInput, apply) {
+function dzBoxWizard(el, s, onClick, onInput, apply, bindTop) {
   dzAppWizard(el, { title: 'New box', app: 'Box maker', steps: () => dzBoxWizSteps(s), form: () => dzBoxForm(s), presets: DZ_BOX_PRESETS, presetOn: () => s.preset || 'default', presetSize: dzBoxPresetSize,
-    preset: (id) => { dzBoxPreset(s, id); apply(); }, model: () => dzBox3dModel(s, el._box), onClick, onInput }); }
+    preset: (id) => { dzBoxPreset(s, id); apply(); }, model: () => dzBox3dModel(s, el._box), onClick, onInput,
+    flat: (svg) => { if (!dzBoxTopOk(s)) return ''; dzBoxDrawTop(el, s, false, svg); return (+s.cols || 1) > 1 || (+s.rows || 1) > 1 ? 'From above: drag a divider to size the compartments' : 'From above: set Across or Deep for compartments, then drag the dividers'; },
+    bindFlat: (svg) => bindTop(svg, true) }); }
 /* A new design on the machine's bed, the parts as cut paths in the middle of it, then open it. */
 async function dzBoxSend(el, s) { const P = el._box; if (!P || P.error) return;
   const m = await dzMachine(), W = Math.max(+m?.bed_w || 400, P.W + 10), H = Math.max(+m?.bed_h || 400, P.H + 10), ox = (W - P.W) / 2, oy = (H - P.H) / 2, g = P.items.length > 1 ? dzId() : null;
