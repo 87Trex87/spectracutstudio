@@ -118,7 +118,7 @@ function dzCabSvg(F, L, sel, drag) { const { cab, real } = F, X = L.X, Y = L.Y, 
 function dzCabSel(el, s) { const cols = s.cab.cols, sel = el._sel ||= { c: 0, k: 0 };
   sel.c = Math.max(0, Math.min(sel.c, cols.length - 1)); sel.k = Math.max(0, Math.min(sel.k, cols[sel.c].cells.length - 1)); return sel; }
 function dzCabForm(el, s) {
-  const kind = s.kind || 'cupboard', cab = s.cab, sec = dzAf.sec, seg = (k, v, o) => dzAf.seg('cb', k, v, o), hd = dzAf.hd, D0 = Object.assign(DZ_BOX.defaults(), { w: 300, h: 120, d: 250, dCols: 1, plinthH: 60, topOver: 0, glassW: 40, pegD: 5 }), C0 = DZ_BOX.cabDefault();
+  const kind = s.kind || 'cupboard', cab = s.cab, sec = dzAf.sec, seg = (k, v, o) => dzAf.seg('cb', k, v, o), hd = dzAf.hd, D0 = Object.assign(DZ_BOX.defaults(), { w: 300, h: 120, d: 250, dCols: 1, plinthH: 60, topOver: 0, glassW: 40, pegD: 5, railH: 60, screwHead: 10 }), C0 = DZ_BOX.cabDefault();
   const num = (k, l, v, t, a, b, st = 1, u = 'mm') => dzAf.stp('cbn', k, l, v, t, a, b, st, u, k.startsWith('cab.') ? C0[k.slice(4)] : D0[k]);
   let h = seg('kind', kind, [['drawer', 'Drawer', 'Drawers that slide into a carcass sized from them, one above another'], ['cupboard', 'Cupboard', 'Openings in a grid, each with its own hinged door'], ['cabinet', 'Cabinet', 'Columns of sections, each open, a door or a drawer']]);
   if (kind === 'drawer') h += sec('cab-drw', 'Drawers', num('w', 'Width', s.w, 'Each drawer, outside, left to right', 20, 800) + num('h', 'Height', s.h, 'Each drawer, outside', 10, 400) + num('d', 'Depth', s.d, 'Front to back', 20, 800) + num('drawers', 'Rows', s.drawers || 1, 'Drawers one above another', 1, 8, 1, '') + num('dCols', 'Columns', s.dCols || 1, 'Drawers side by side', 1, 6, 1, '')
@@ -143,8 +143,10 @@ function dzCabForm(el, s) {
       + `<div class="dz-seg dz-segic">${btn('split', 'Split', 'Divide this section into two', col.cells.length >= 10)}${btn('mergeup', 'Merge up', 'Join this section with the one above', !sel.k)}${btn('mergedown', 'Merge down', 'Join this section with the one below', sel.k >= col.cells.length - 1)}</div>`); }
   /* base, top and doors */
   { const base = s.cabBase === 'plinth' ? 'plinth' : 'none', gl = s.cabGlass === 'window' ? 'window' : 'none';
-    h += sec('cab-extra', 'Base, top and doors', `${hd('Base', 'What it stands on')}${seg('cabBase', base, [['none', 'None', 'It stands on its bottom'], ['plinth', 'Plinth', 'An open frame of four walls under it, set back a little at the front, glued on']])}`
+    h += sec('cab-extra', 'Base, top, hanging and doors', `${hd('Base', 'What it stands on')}${seg('cabBase', base, [['none', 'None', 'It stands on its bottom'], ['plinth', 'Plinth', 'An open frame of four walls under it, set back a little at the front, glued on']])}`
       + (base === 'plinth' ? num('plinthH', 'Plinth', s.plinthH || 60, 'How tall the plinth is', 12, 200) : '')
+      + `${hd('Wall hanging', 'A rail across the back for hanging it on a wall')}${seg('cabHang', s.cabHang === 'rail' ? 'rail' : 'none', [['none', 'None', 'Not for hanging'], ['rail', 'Rail', 'A rail glued across the back at the top, outside, with two keyhole slots: hang it over two screws in the wall']])}`
+      + (s.cabHang === 'rail' ? num('railH', 'Rail', s.railH || 60, 'How tall the hanging rail is', 20, 200) + num('screwHead', 'Screw', s.screwHead || 10, 'The screw head the keyholes go over: the round end is this wide, the slot about half', 5, 16, 0.5) : '')
       + num('topOver', 'Top', s.topOver || 0, 'A top board glued on, standing this far past the sides and the front. 0 leaves it off', 0, 100)
       + (kind === 'cabinet' ? `${hd('Back', 'A back panel, or open at the back')}${seg('cabNoBack', s.cabNoBack ? '1' : '0', [['0', 'Back', 'A back panel, jointed in: keeps it square'], ['1', 'No back', 'Open at the back, for a room divider or a shelf against a wall. Less rigid: a top board or plinth helps']])}`
         + `${hd('Shelves', 'Fixed shelves, or loose ones on pegs')}${seg('cabPegs', s.cabPegs ? '1' : '0', [['0', 'Fixed', 'Shelves tabbed into the walls'], ['1', 'Pegs', 'Loose shelves on pegs, in rows of holes every 32 mm either side, so they can be moved']])}`

@@ -1783,6 +1783,14 @@ function boxCabExtras(pl,fit,pans){
   const o=Math.max(0,Math.min(100,+s.topOver||0));
   if(o>0)pans.push({name:'Top board',W:X+2*o,H:Z+o,rects:[[0,0,X+2*o,Z+o]],polys:[],holeRects:[],circles:[],
     frame:{A:V(-X/2-o,Y+T,-Z/2),ea:V(1,0,0),eh:V(0,0,1),ec:V(0,-1,0)}});
+  /* a hanging rail glued across the back at the top, outside, with two keyholes: the round end goes over a screw
+     head in the wall and the cabinet drops onto the slot. It holds the cabinet a sheet off the wall. */
+  if(s.cabHang==='rail'){ const hr=Math.max(20,Math.min(Y/3,+s.railH||60)), hd=Math.max(5,Math.min(16,+s.screwHead||10)), sw=Math.max(2.5,Math.min(hd-2,hd*0.5));
+    const rail={name:'Hanging rail',W:X,H:hr,rects:[[0,0,X,hr]],polys:[],holeRects:[],circles:[],
+      frame:{A:V(-X/2,Y-hr,-Z/2),ea:V(1,0,0),eh:V(0,1,0),ec:V(0,0,-1)}};
+    const k=Math.max(hd+10,Math.min(X*0.15,120)), lo=hr*0.3, hi=Math.min(hr-sw/2-4,lo+hd+6);
+    if(X>2*k+hd&&hi>lo)for(const u of [k,X-k]){ rail.circles.push([u,lo,hd/2],[u,hi,sw/2]); rail.holeRects.push([u-sw/2,lo,u+sw/2,hi]); }
+    pans.push(rail); }
   if(s.cabBase==='plinth'){ const hp=Math.max(4*T,Math.min(200,+s.plinthH||60)), r=Math.min(40,Math.max(0,(Z-6*T)/4)), Zp=Z-r;
     if(Zp>6*T&&X>6*T)pans.push(...boxCubePanels(X,hp,Zp,T,f,fit,['Front','Back','Left','Right'],{offset:V(0,-hp,-r/2),prefix:'Plinth '})); }
   return pans;

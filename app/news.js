@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 99, when: '2026-12-10', added: [
+    'Cabinet maker: a wall hanging rail. Turn on Rail under Wall hanging for a rail glued across the back at the top with two keyhole slots. Hang it over two screws in the wall, and set the rail height and screw head size to suit.',
+  ], test: 'Pick the Medicine cabinet, set Wall hanging to Rail and check the Hanging rail and its keyholes in Parts.' },
   { build: 98, when: '2026-12-10', added: [
     'Cabinet maker: drawer rows can have different heights. With more than one row, type each height into Heights, top to bottom, separated by commas. Changing Height puts them all back the same.',
   ], test: 'Pick Drawer, set Rows to 3, type 60, 120, 180 into Heights and look at it in 3D.' },
