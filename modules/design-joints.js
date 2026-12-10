@@ -22,7 +22,7 @@ const dzAddPath = (S, subs, c, name) => { const o = { id: dzId(), t: 'path', c, 
    Single: one tab, socket or slot of exactly Width, centred where you click.
    Joint nodes are marked (n[7] = 1), so a new joint is never laid over one already cut, and every joint is
    checked for room first: the hover preview turns red, and a click says why. */
-const dzJoint = (S) => { S.doc.board ||= {}; return S.doc.board.joint = { tool: 'row', mode: 'tabs', w: 10, t: 3, fit: 0.1, inset: 3, phase: 1, flush: true, pair: false, ...(S.doc.board.joint || {}) }; };
+const dzJoint = (S) => { S.doc.board ||= {}; return S.doc.board.joint = { tool: 'row', mode: 'tabs', w: 6, t: 3, fit: 0.1, inset: 3, phase: 1, flush: true, pair: false, ...(S.doc.board.joint || {}) }; };
 const DZ_JT_MIN = 6, DZ_JT_GAP = 1;   /* mm: the shortest edge that takes a joint; the wood kept between two joints */
 const dzJtStraight = (a, b) => a[4] === a[0] && a[5] === a[1] && b[2] === b[0] && b[3] === b[1];
 /* The straight edge of a closed shape nearest p (within 10 screen px), with which way is out. */
@@ -42,7 +42,7 @@ function dzJtEdge(S, p) {
 /* What a joint on edge h would be: { mode, segs: [[t0, t1]], pts (tab or socket outline along the edge),
    holes (slots), count, fw, err }. over: { count, mode, phase } for the mate of a pair. */
 function dzJtPlan(S, h, over) {
-  const J = dzJoint(S), mode = over?.mode || J.mode, w = Math.max(0.5, +J.w || 10), dep = Math.max(0.2, +J.t || 3), fit = Math.max(0, +J.fit || 0), L = h.L;
+  const J = dzJoint(S), mode = over?.mode || J.mode, w = Math.max(0.5, +J.w || 6), dep = Math.max(0.2, +J.t || 3), fit = Math.max(0, +J.fit || 0), L = h.L;
   const P = (t, d) => [h.A[0] + h.u[0] * t + h.n[0] * d, h.A[1] + h.u[1] * t + h.n[1] * d], out = { mode, segs: [], holes: [], L };
   const name = { tabs: 'tab', sockets: 'socket', slots: 'slot' }[mode];
   if (L < DZ_JT_MIN) return { ...out, err: 'That edge is too short for a joint.' };

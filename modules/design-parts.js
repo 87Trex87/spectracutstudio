@@ -69,11 +69,11 @@ async function dzFlex(S, L) {
 async function dzFingers(S, L) {
   const lines = L.filter(o => (o.t === 'line') || (o.t === 'path' && o.subs.length === 1 && o.subs[0].p.length === 2 && !o.subs[0].z));
   if (!lines.length) return toast('Select a straight line (draw it with the Line or Pen tool) for the joint edge.', 3500);
-  const v = await dzForm('Finger joint', [['t', 'Material thickness', 3, 'mm'], ['fw', 'Finger width', 10, 'mm'], ['side', 'Gaps go', [['l', 'To the left of the line'], ['r', 'To the right']], 'select'],
+  const v = await dzForm('Finger joint', [['t', 'Material thickness', 3, 'mm'], ['fw', 'Finger width', 6, 'mm'], ['side', 'Gaps go', [['l', 'To the left of the line'], ['r', 'To the right']], 'select'],
     ['start', 'Ends with', [['tab', 'Fingers at both ends'], ['gap', 'Gaps at both ends (the mating side)']], 'select']], 'Make one side with fingers at both ends and its partner with gaps, at the same length and finger width.'); if (!v) return;
   dzPush(S); const ids = [];
   for (const o of lines) { const s = dzToSubs(o)[0].p, A = s[0], B = s[1], len = Math.hypot(B[0] - A[0], B[1] - A[1]); if (len < 1) continue;
-    let n = Math.max(3, Math.round(len / Math.max(1, v.fw || 10))); if (n % 2 === 0) n++; const fw = len / n, ux = (B[0] - A[0]) / len, uy = (B[1] - A[1]) / len;
+    let n = Math.max(3, Math.round(len / Math.max(1, v.fw || 6))); if (n % 2 === 0) n++; const fw = len / n, ux = (B[0] - A[0]) / len, uy = (B[1] - A[1]) / len;
     const sg = v.side === 'r' ? 1 : -1, nx = -uy * sg, ny = ux * sg, t = Math.max(0.1, v.t || 3), pts = [];
     for (let i = 0; i < n; i++) { const gapSeg = (i % 2 === 1) !== (v.start === 'gap'), off = gapSeg ? t : 0;
       for (const d of [i * fw, (i + 1) * fw]) { const q = [r2(A[0] + ux * d + nx * off), r2(A[1] + uy * d + ny * off)]; const last = pts.at(-1); if (!last || last[0] !== q[0] || last[1] !== q[1]) pts.push(q); } }

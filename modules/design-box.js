@@ -16,7 +16,7 @@ const THREE = { Vector3: class { constructor(x = 0, y = 0, z = 0) { this.x = x; 
 /* The narrowest a flex-cut slit or rib can be: about one beam width. Kerf itself is added at Export, not here. */
 const kerfBeam = () => 0.15;
 const kerfOf = () => 0.15;
-let boxSpec={w:120,h:80,d:100,inside:false,t:3,finger:10,kerf:0.2,fit:0,lid:'closed',
+let boxSpec={w:120,h:80,d:100,inside:false,t:3,finger:6,kerf:0.2,fit:0,lid:'closed',
   shape:'box',hf:40,sides:6,radius:20,top:'closed',src:'rrect',slitW:0.8,slitPitch:2.5,catch:true,catchGrip:0.15,cols:1,rows:1,tray:false,trayH:30,drawers:1,dWidths:null,dHeights:null,drawerFit:0,hinge:'out',bayShelves:1,cab:null,
   rbPat:'straight',rbSeam:'plain',rbLen:0,rbBridge:0,rbPW:null,
   bkOver:3,bkSpine:'round',bkLatch:true,bkLatchType:'tab',bkFormer:true,handle:'cutout',handleSize:null,doorCatch:'none',magD:6,bedLen:0,bkPat:'straight',bkSlit:0.8,bkPitch:2.5,bkLen:20,bkBridge:3,bkPW:null,bkSized:false,

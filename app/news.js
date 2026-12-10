@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 86, when: '2026-12-10', added: [
+    'Finger joints now default to 6 mm wide instead of 10 mm, in the Box maker, Cabinet maker, the Joint tool on the board and the Finger joint part. Settings you already changed stay as they were.',
+  ], test: 'Open the Box maker from Apps and check Finger reads 6 on the Material step.' },
   { build: 85, when: '2026-12-10', added: [
     'Box maker: the Playing card box template now works. The deck lies flat so the sliding lid fits.',
     'Cabinet maker: 11 more templates, including a drawer tower, tall cupboard, medicine cabinet, six door locker, cube shelf, dresser, wardrobe, kitchen base unit, display hutch and shoe cabinet.',
