@@ -2044,6 +2044,29 @@ const DZ_BOX_LIDS = {
   slope: [['closed', 'Open', 'Open at the top, like a card holder or a tray'], ['hinged', 'Hinged', 'A lid hinged along the slope on square pins'],
     ['slide', 'Sliding', 'A lid that slides down the slope and out through the front']],
   poly: [['closed', 'Closed', 'A top slotted through the walls'], ['open', 'Open', 'No top'], ['lift', 'Lift-off', 'A top with a rim that drops inside']] };
+/* Starting points for the step-by-step window. Sizes are mm; inside: true means they are the space inside. */
+const DZ_BOX_PRESETS = [
+  { id: 'default', name: 'Default', note: 'A plain closed box', s: {} },
+  { id: 'card', name: 'Business card box', note: 'Holds about 100 cards on edge', s: { w: 92, h: 42, d: 58, inside: true, lid: 'lift' } },
+  { id: 'deck', name: 'Playing card box', note: 'One deck, sliding lid', s: { w: 67, h: 92, d: 23, inside: true, lid: 'slide' } },
+  { id: 'tea', name: 'Tea box', note: '4 by 2 compartments for tea bags', s: { w: 290, h: 80, d: 150, inside: true, lid: 'hinged', cols: 4, rows: 2 } },
+  { id: 'trinket', name: 'Trinket box', note: 'Hinged, 3 by 2 compartments', s: { w: 150, h: 60, d: 100, lid: 'hinged', cols: 3, rows: 2 } },
+  { id: 'jewel', name: 'Jewellery box', note: 'With a lift-out tray', s: { w: 200, h: 110, d: 140, lid: 'lift', cols: 2, rows: 1, tray: true, trayH: 35 } },
+  { id: 'pencil', name: 'Pencil box', note: 'Long, with a sliding lid', s: { w: 210, h: 40, d: 70, lid: 'slide' } },
+  { id: 'watch', name: 'Watch box', note: '4 compartments in a row', s: { w: 300, h: 80, d: 120, lid: 'hinged', cols: 4, rows: 1 } },
+  { id: 'dice', name: 'Dice box', note: 'Small cube, lift-off lid', s: { w: 50, h: 50, d: 50, inside: true, lid: 'lift' } },
+  { id: 'coaster', name: 'Coaster holder', note: 'Open top, for 100 mm coasters', s: { w: 106, h: 50, d: 106, inside: true, lid: 'open' } },
+  { id: 'crate', name: 'Storage crate', note: 'Open top', s: { w: 300, h: 150, d: 200, lid: 'open' } },
+  { id: 'gift', name: 'Gift box', note: 'Lift-off lid with a key handle', s: { w: 160, h: 100, d: 160, lid: 'lift', liftKey: true } },
+  { id: 'recipe', name: 'Recipe card holder', note: 'Sloped, for 6 by 4 inch cards', s: { kind: 'slope', w: 160, h: 120, hf: 60, d: 120, inside: true, lid: 'closed' } },
+  { id: 'tray', name: 'Display tray', note: 'Sloped and low', s: { kind: 'slope', w: 200, h: 60, hf: 30, d: 150, lid: 'closed' } },
+  { id: 'hex', name: 'Hexagon box', note: 'Six sides, lift-off top', s: { kind: 'poly', sides: 6, w: 120, h: 60, lid: 'lift' } },
+  { id: 'oct', name: 'Octagon tray', note: 'Eight sides, open', s: { kind: 'poly', sides: 8, w: 180, h: 40, lid: 'open' } },
+  { id: 'book', name: 'Book box', note: 'A book with a flex spine', s: { lid: 'book', w: 150, h: 210, d: 45, bkSized: true } }];
+/* a template over the defaults: the material (thickness, fingers, fit) stays as it was, as that is the stock in hand */
+function dzBoxPreset(s, id, keepMat = true) { const P = DZ_BOX_PRESETS.find(x => x.id === id) || DZ_BOX_PRESETS[0], mat = keepMat ? { t: s.t, finger: s.finger, fit: s.fit } : {}, view = s.view;
+  Object.keys(s).forEach(k => delete s[k]); Object.assign(s, DZ_BOX.defaults(), { kind: 'box' }, P.s, ...(keepMat ? [Object.fromEntries(Object.entries(mat).filter(([, v]) => v != null))] : []), { preset: P.id }, view ? { view } : {}); }
+const dzBoxPresetSize = (P) => { const q = Object.assign(DZ_BOX.defaults(), P.s); return `${r2(q.w)} × ${r2(q.h)} × ${r2(q.kind === 'poly' ? q.w : q.d)}${q.inside ? ' inside' : ''}`; };
 function dzBoxSpec() { let s = {}; try { s = JSON.parse(localStorage.getItem(DZ_BOX_KEY) || '{}'); } catch {}
   return Object.assign(DZ_BOX.defaults(), { kind: 'box' }, s); }
 const dzBoxSave = (s) => localStorage.setItem(DZ_BOX_KEY, JSON.stringify(s));
@@ -2183,24 +2206,28 @@ function dzBoxPreview(el, s) { const svg = $('#dz-appsvg', el), st = $('#dz-bxst
   const trayW = (s.kind || 'box') === 'box' && s.tray && !(s.lid === 'book') ? (s.lid === 'hinged' ? 'The hinge pins cross the top of the box, so the tray will not lift out past them' : (s.support && (s.lid === 'lift' || s.lid === 'open')) ? 'The support top overhangs the walls, so the tray will not lift out past it' : '') : '';
   st.innerHTML = (trayW ? `<p class="dz-bxwarn">${esc(trayW)}. It can only go in while the box is put together, and will be stuck inside after.</p>` : '') + `<p class="muted tiny">${P.items.length} parts · laid out ${r2(P.W)} × ${r2(P.H)} mm · ${r2(P.pl.T)} mm stock</p>`; $('#dz-bxsend', el).disabled = false; }
 function dzBoxMount(el) { const s = dzBoxSpec(), host = $('#dz-bxform', el); let t = null;
+  /* opened from the Apps page: a fresh box from the Default template, and the step-by-step window */
+  const fresh = sessionStorage.getItem('scs_app_new') === '1'; sessionStorage.removeItem('scs_app_new'); if (fresh) { dzBoxPreset(s, 'default', false); dzBoxSave(s); }
   dzAppViewSeg(el, s, [['parts', 'Parts', 'The parts laid out flat, as they will be cut'], ['3d', '3D', 'The box put together: drag to turn it, open the lid, lift the tray']], () => { dzBoxSave(s); dzBoxPreview(el, s); });
   /* the rail on the left is the tool strip: the view, and zoom for the flat parts */
   const rail = $('.dz-apprail', el), ib = (a, ic, tip, on) => `<button type="button" class="dz-ib ${on ? 'on' : ''}" ${a} data-tip="${esc(tip)}" aria-label="${esc(tip)}">${ic}</button>`;
   const strip = () => { const v3 = s.view === '3d'; rail.innerHTML = ib('data-bxview="parts"', dzAfIc('view', 'parts'), 'Parts: laid out flat, as they will be cut', !v3) + ib('data-bxview="3d"', dzAfIc('view', '3d'), '3D: the box put together. Drag to turn it, open the lid, lift the tray', v3)
-    + (v3 ? '' : '<span class="dz-asmstripd"></span>' + ib('data-z="0.8"', dzAsmI('plus'), 'Zoom in') + ib('data-z="1.25"', dzAsmI('minus'), 'Zoom out') + ib('data-z="0"', dzAsmI('fit'), 'Fit the parts')); };
+    + (v3 ? '' : '<span class="dz-asmstripd"></span>' + ib('data-z="0.8"', dzAsmI('plus'), 'Zoom in') + ib('data-z="1.25"', dzAsmI('minus'), 'Zoom out') + ib('data-z="0"', dzAsmI('fit'), 'Fit the parts'))
+    + '<span class="dz-asmstripd"></span>' + ib('data-bxwiz', dzAsmI('steps'), 'Step by step: back to the New box window, with everything as it is now'); };
   el.classList.add('dz-appstrip'); strip();
-  rail.addEventListener('click', (e) => { const b = e.target.closest('[data-bxview]'); if (!b) return; $(`#dz-appview [data-v="${b.dataset.bxview}"]`, el)?.click(); strip(); });
+  rail.addEventListener('click', (e) => { if (e.target.closest('[data-bxwiz]')) return el._bxWiz?.(); const b = e.target.closest('[data-bxview]'); if (!b) return; $(`#dz-appview [data-v="${b.dataset.bxview}"]`, el)?.click(); strip(); });
   { const d = $('#dz-bxreset', el); d.className = 'dz-ib'; d.innerHTML = dzAsmI('reset'); d.setAttribute('aria-label', 'Every setting back to its default'); }
   let hist = null; const redo = (form) => { dzBoxSave(s); if (form) host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s); hist?.note(); el._wiz?.redo(form); };
   host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s); hist = dzAppHist(el, s, () => { clearTimeout(t); redo(true); });
-  const onClick = (e) => { const b = e.target.closest('[data-bx]'); if (!b) return; const k = b.dataset.bx, v = b.dataset.v;
+  const onClick = (e) => { const pr = e.target.closest('[data-bxpre]'); if (pr) { dzBoxPreset(s, pr.dataset.bxpre); return redo(true); }
+    const b = e.target.closest('[data-bx]'); if (!b) return; const k = b.dataset.bx, v = b.dataset.v;
     if (['inside', 'tray', 'support', 'liftKey'].includes(k)) s[k] = v === '1'; else s[k] = v;
     /* the first time the book is picked it gets a book's size, as FORMAthing does */
     if (k === 'lid' && v === 'book' && !s.bkSized) Object.assign(s, { w: 150, h: 210, d: 45, bkSized: true }); redo(true); };
   const onInput = (e) => { const k = e.target.dataset.bxn; if (!k) return; const v = matNum(e.target.value); if (v == null) return; s[k] = v; clearTimeout(t); t = setTimeout(() => redo(false), 250); };
   host.addEventListener('click', onClick); host.addEventListener('input', onInput);
-  /* opening the Box maker starts with the step-by-step window */
-  dzBoxWizard(el, s, onClick, onInput);
+  /* the step-by-step window: on opening from the Apps page, and from its button on the rail */
+  el._bxWiz = () => { if (!el._wiz) dzBoxWizard(el, s, onClick, onInput); }; if (fresh) el._bxWiz();
   $('#dz-bxsend', el).addEventListener('click', () => dzBoxSend(el, s));
   $('#dz-bxreset', el).addEventListener('click', async () => { if (!await ask('Put every Box maker setting back to its default?')) return; localStorage.removeItem(DZ_BOX_KEY); Object.keys(s).forEach(k => delete s[k]); Object.assign(s, dzBoxSpec()); redo(true); }); }
 /* The step-by-step window: the same controls as the panel, one part of it at a time, with a small 3D view of the box
@@ -2218,7 +2245,7 @@ function dzBoxWizard(el, s, onClick, onInput) { let at = 'size';
   const render = (full) => { const S = dzBoxWizSteps(s); let i = S.findIndex(x => x.k === at); if (i < 0) { i = Math.min(S.length - 1, 1); at = S[i].k; } const st = S[i];
     $('#dz-wztabs', w).innerHTML = S.map((x, j) => `<button type="button" class="dz-wztab ${j === i ? 'on' : ''} ${j < i ? 'done' : ''}" data-wzt="${x.k}"><i>${j + 1}</i>${esc(x.t)}</button>`).join('');
     $('#dz-wzof', w).textContent = `Step ${i + 1} of ${S.length}`;
-    if (full !== false) { form.innerHTML = dzBoxForm(s);
+    if (full !== false) { form.innerHTML = `<div class="dz-wzpre"><div class="dz-shg dz-aphd">Start from</div><div class="dz-wzpres">${DZ_BOX_PRESETS.map(P => `<button type="button" class="dz-wzp ${(s.preset || 'default') === P.id ? 'on' : ''}" data-bxpre="${P.id}" data-tip="${esc(P.note)}"><b>${esc(P.name)}</b><span>${esc(dzBoxPresetSize(P))}</span></button>`).join('')}</div></div>` + dzBoxForm(s);
       /* only this step's part of the panel shows, open, without its fold */
       [...form.children].forEach(c => { const sec = c.dataset?.afsec; c.hidden = sec ? !st.secs.includes(sec) : !st.kind; if (sec) c.open = true; }); }
     $('[data-wz="prev"]', w).disabled = i === 0; const nx = $('[data-wz="next"]', w); nx.textContent = i === S.length - 1 ? 'Finish' : 'Next';

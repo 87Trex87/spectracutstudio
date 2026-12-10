@@ -22,7 +22,7 @@ const DZ_ASM_HON = [['lid', 'Lid', 'On a lid'], ['door', 'Door', 'On a door'], [
 /* A handle's part: the one picked, if it is still of the kind chosen, else the first of that kind */
 function dzAsmHost(A, P, c) { const on = c.on || 'lid', ids = P.filter(p => dzAsmCard(A, p).type === on).map(p => p.id); return ids.includes(c.to) ? c.to : ids[0]; }
 const DZ_ASM_CW = 150, DZ_ASM_CH = 124;
-const DZ_ASM_IC = { minimap: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M16 9l3 1.7v3.6L16 16l-3-1.7v-3.6z"/><path d="M6 9h4M6 12h3M6 15h4"/>',
+const DZ_ASM_IC = { steps: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h2M7 13h2M7 17h2M11 9h6M11 13h6M11 17h4"/>', minimap: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M16 9l3 1.7v3.6L16 16l-3-1.7v-3.6z"/><path d="M6 9h4M6 12h3M6 15h4"/>',
   mounts: '<rect x="3" y="4" width="18" height="16"/><path d="M3 12h18"/><circle cx="8" cy="12" r="1.8"/><circle cx="16" cy="12" r="1.8"/>',
   eraser: '<path d="M4 15l8-8 6 6-5 5H7z"/><path d="M9 10l6 6M13 18h8"/>', fwd: '<path d="M18 6L6 18M6 18h7M6 18v-7"/>', bwd: '<path d="M6 18L18 6M18 6h-7M18 6v7"/>',
   auto: '<path d="M3 12h18M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/><path d="M12 6v12" stroke-dasharray="2 2"/>', slotadd: '<rect x="2" y="10" width="12" height="4"/><path d="M19 8v8M15 12h8"/>', eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',

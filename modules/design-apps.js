@@ -29,6 +29,8 @@ function dzKerfTagsDraw(S) { const g = $('#dz-ktags', S.el); if (g) g.innerHTML 
 const DZ_APPS = [
   { id: 'box', name: 'Box maker', about: 'Boxes, sloped boxes and polygon boxes with finger joints, lids and hinges, including a book with a bending flex hinge.', ready: true, icon: '<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>' },
   { id: 'cabinet', name: 'Cupboard, drawer and cabinet', about: 'Cupboards with doors and handles, drawers that fit them, and cabinets that hold both.', ready: true, icon: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M4 12h16M12 3v9"/><path d="M10 7.5v1M14 7.5v1M10.5 16.5h3"/>' }];
+/* An app opened from this page starts fresh; one come back to (a reload, Back) carries on where it was */
+document.addEventListener('click', (e) => { if (e.target.closest?.('a.dz-app')) sessionStorage.setItem('scs_app_new', '1'); }, true);
 function dzAppsPage() {
   return `<div class="dz-apps"><p class="muted">Apps make parts in their own screen and send them into a design. They are built one at a time.</p>
     <div class="dz-appgrid">${DZ_APPS.map(a => `<a class="dz-app" href="#design-app/${a.id}"><svg viewBox="0 0 24 24">${a.icon}</svg><b>${esc(a.name)}</b><span>${esc(a.about)}</span>${a.ready ? '' : '<em>Coming next</em>'}</a>`).join('')}</div></div>`;
@@ -111,7 +113,7 @@ const dzAf = {
   /* one row: icon buttons where there are icons, a drop-down list where there are many choices and none */
   seg: (attr, k, v, opts) => { const ic = opts.some(o => dzAfIc(k, o[0]));
     if (!ic && opts.length > 4) return `<select class="in dz-segsel" data-segattr="${attr}" data-segk="${k}" data-tip="${esc(opts.find(o => String(o[0]) === String(v))?.[2] || '')}">${opts.map(([id, l]) => `<option value="${id}" ${String(v) === String(id) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-    return `<div class="dz-seg ${ic ? 'dz-segic' : ''}">${opts.map(([id, l, t]) => { const i = dzAfIc(k, id); return `<button type="button" class="dz-tb ${String(v) === String(id) ? 'on' : ''}" data-${attr}="${k}" data-v="${id}" data-tip="${esc(i ? l + ': ' + t : t)}" aria-label="${esc(l)}">${i || l}</button>`; }).join('')}</div>`; },
+    return `<div class="dz-seg ${ic ? 'dz-segic' : ''}">${opts.map(([id, l, t]) => { const i = dzAfIc(k, id); return `<button type="button" class="dz-tb ${String(v) === String(id) ? 'on' : ''}" data-${attr}="${k}" data-v="${id}" data-tip="${esc(i ? l + ': ' + t : t)}" aria-label="${esc(l)}">${i ? i + `<span class="dz-tbl">${esc(l)}</span>` : l}</button>`; }).join('')}</div>`; },
   /* a heading with its help behind a little i */
   hd: (t, tip) => `<div class="dz-shg dz-aphd">${t}${tip ? `<span class="dz-apinfo" data-tip="${esc(tip)}">${dzAsmI('info')}</span>` : ''}</div>`,
   /* one value: its name, arrows either side of the box, and a button back to its default */

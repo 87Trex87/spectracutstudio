@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 83, when: '2026-12-10', added: [
+    'Box maker: the step by step window now starts from a template. Default is picked first, and there are boxes for business cards, playing cards, tea, trinkets, jewellery, pencils, watches, dice, coasters, gifts, recipe cards, books and more. Your sheet thickness stays as it was.',
+    'Box maker: the buttons in the step by step window now show their names under the icons.',
+    'Box maker: opening it from Apps starts a fresh box. A new button on the left rail brings the step by step window back with everything as it is.',
+  ], test: 'Open Apps, Box maker, pick a few templates and step through. Finish, change something, then use the step by step button on the rail.' },
   { build: 82, when: '2026-12-10', added: [
     'Box maker: opening it now starts a step by step window with a small 3D view. Pick the type and size, then the lid, compartments and material, using Next and Back or the tabs. Finish takes you into the Box maker to change it further.',
   ], test: 'Open Apps, Box maker. Step through with Next and Back, change a few settings, watch the 3D view, then Finish and check the maker shows them.' },
