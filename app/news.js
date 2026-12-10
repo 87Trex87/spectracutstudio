@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 90, when: '2026-12-10', added: [
+    'Box maker: a new Top view shows the box from above with each compartment and its inside size. Drag a divider to make the compartments either side bigger or smaller. Hold Shift for 10 mm steps.',
+  ], test: 'In the Box maker set Across to 3, pick the Top view on the rail and drag a divider.' },
   { build: 89, when: '2026-12-10', added: [
     'Box maker: compartments can be different sizes. With more than one across or deep, type the sizes into Widths or Depths, separated by commas. They are scaled to fill the box, so 1, 2, 1 works too. Leave it blank for equal sizes.',
   ], test: 'Set Across to 3, type 100, 40, 40 into Widths, open the lid in 3D and check the left compartment is the big one.' },

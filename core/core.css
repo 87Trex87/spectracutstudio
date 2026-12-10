@@ -640,3 +640,4 @@ svg.dz-live * { pointer-events: none; }
 .dz-wzcol { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .dz-wzcell { min-height: 22px; border: 1px solid var(--line2); border-radius: 4px; background: var(--bg2); color: var(--ink2); font: inherit; font-size: 11px; cursor: pointer; overflow: hidden; }
 .dz-wzcell.on { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 18%, var(--bg2)); }
+.dz-boxtopl { fill: #e8dccb; font-family: var(--cond); pointer-events: none; }

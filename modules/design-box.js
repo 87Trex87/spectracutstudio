@@ -2207,9 +2207,31 @@ function dzBoxForm(s) {
   h += sec('bx-mat', 'Material', num('t', 'Thick', s.t, 'The sheet thickness', 1, 12, 0.5) + num('finger', 'Finger', s.finger, 'About how wide each finger is', 3, 40) + num('fit', 'Fit', s.fit, 'Extra gap in every joint, for a looser fit. Kerf is added at Export, not here', 0, 1, 0.05), false, `${r2(s.t)} mm`);
   return h;
 }
-function dzBoxPreview(el, s) { const svg = $('#dz-appsvg', el), st = $('#dz-bxstat', el), P = dzBoxParts(s); el._box = P;
+/* The view from above: the walls, the compartments with their inside sizes, and a grip on each divider to drag it.
+   Only a box (not a book) and a sloped box have compartments to show. */
+const dzBoxTopOk = (s) => ((s.kind || 'box') === 'box' && s.lid !== 'book') || s.kind === 'slope';
+function dzBoxTopCells(lo, hi, lines, T) { const e = [lo - T / 2, ...lines, hi + T / 2]; return e.slice(1).map((x, i) => x - e[i] - T); }
+function dzBoxDrawTop(el, s, fit) { const svg = $('#dz-appsvg', el); let p = null; try { p = DZ_BOX.plan(dzBoxEngineSpec(s)); } catch {}
+  if (!p || p.error) { svg.innerHTML = ''; return; }
+  const { X, Z, T } = p, g = p.div || p.sdiv || { xs: [], zs: [] }, fs = Math.max(X, Z) / 28, ox = X / 2, oz = Z / 2, d = el._topDrag;
+  const CW = dzBoxTopCells(-X / 2 + T, X / 2 - T, g.xs, T), CD = dzBoxTopCells(-Z / 2 + T, Z / 2 - T, g.zs, T);
+  let h = `<rect x="0" y="0" width="${X}" height="${Z}" fill="#b98a55" stroke="#5c4128" stroke-width="${fs * 0.06}"/><rect x="${T}" y="${T}" width="${X - 2 * T}" height="${Z - 2 * T}" fill="#2a2622"/>`;
+  g.xs.forEach(x => { h += `<rect x="${x + ox - T / 2}" y="${T}" width="${T}" height="${Z - 2 * T}" fill="#b98a55"/>`; });
+  g.zs.forEach(z => { h += `<rect x="${T}" y="${z + oz - T / 2}" width="${X - 2 * T}" height="${T}" fill="#b98a55"/>`; });
+  /* each compartment's inside size, in its middle */
+  let x0 = T; CW.forEach((w, i) => { let z0 = T; CD.forEach((dd, j) => { const f = Math.max(fs * 0.3, Math.min(fs * 0.6, w * 0.16, dd * 0.3));
+    h += `<text x="${x0 + w / 2}" y="${z0 + dd / 2 + f * 0.35}" font-size="${f}" text-anchor="middle" class="dz-boxtopl">${Math.round(w)} × ${Math.round(dd)}</text>`; z0 += dd + T; }); x0 += w + T; });
+  const grip = fs * 0.9;
+  g.xs.forEach((x, i) => { const hot = d && d.ax === 'x' && d.i === i; h += `<rect class="dz-cabgrip${hot ? ' on' : ''}" data-drag="x:${i}" x="${x + ox - grip / 2}" y="${T}" width="${grip}" height="${Z - 2 * T}" style="cursor:ew-resize"><title>Divider ${i + 1}. Drag to move it</title></rect>`; });
+  g.zs.forEach((z, i) => { const hot = d && d.ax === 'z' && d.i === i; h += `<rect class="dz-cabgrip${hot ? ' on' : ''}" data-drag="z:${i}" x="${T}" y="${z + oz - grip / 2}" width="${X - 2 * T}" height="${grip}" style="cursor:ns-resize"><title>Divider ${i + 1}. Drag to move it</title></rect>`; });
+  h += `<text x="${X / 2}" y="${Z + fs * 1.1}" font-size="${fs * 0.7}" text-anchor="middle" class="dz-cabtop">Front</text>`;
+  if (!g.xs.length && !g.zs.length) h += `<text x="${X / 2}" y="${-fs * 0.6}" font-size="${fs * 0.6}" text-anchor="middle" class="dz-cabtop">Set Across or Deep to more than 1 for compartments</text>`;
+  svg.innerHTML = h; el._top = { p, CW, CD };
+  const pad = Math.max(X, Z) * 0.08; el._fit = [-pad, -pad * 1.4, X + 2 * pad, Z + 2.6 * pad]; if (fit) el._zoomFit?.(); }
+function dzBoxPreview(el, s, fit = true) { const svg = $('#dz-appsvg', el), st = $('#dz-bxstat', el), P = dzBoxParts(s); el._box = P;
   dzApp3d(el, s.view === '3d', () => dzBox3dModel(s, P));
   if (P.error) { svg.innerHTML = ''; st.innerHTML = `<p class="dz-bxerr">${esc(P.error)}</p>`; $('#dz-bxsend', el).disabled = true; return; }
+  if (s.view === 'top' && dzBoxTopOk(s)) { dzBoxDrawTop(el, s, fit); st.innerHTML = `<p class="muted tiny">${P.items.length} parts · ${r2(P.pl.T)} mm stock · drag a divider to move it, Shift for 10 mm steps</p>`; $('#dz-bxsend', el).disabled = false; return; }
   const big = Math.max(P.W, P.H), pad = big * 0.05, fs = big / 55;
   svg.innerHTML = P.items.map(it => `<path d="${it.rings.map(r => 'M' + r.map(q => r2(q.x + it.dx) + ' ' + r2(q.y + it.dy)).join('L') + 'Z').join('')}" class="dz-bxpart" fill-rule="evenodd" vector-effect="non-scaling-stroke"/>
     <text x="${r2(it.bb.x0 + it.dx + it.bb.w / 2)}" y="${r2(it.bb.y0 + it.dy + it.bb.h / 2)}" font-size="${r2(Math.max(fs * 0.4, Math.min(fs, it.bb.h * 0.16, it.bb.w * 0.1)))}" class="dz-bxlbl">${esc(it.name)}</text>`).join('');
@@ -2219,16 +2241,29 @@ function dzBoxPreview(el, s) { const svg = $('#dz-appsvg', el), st = $('#dz-bxst
 function dzBoxMount(el) { const s = dzBoxSpec(), host = $('#dz-bxform', el); let t = null;
   /* opened from the Apps page: a fresh box from the Default template, and the step-by-step window */
   const fresh = dzAppFresh(); if (fresh) { dzBoxPreset(s, 'default', false); dzBoxSave(s); }
-  dzAppViewSeg(el, s, [['parts', 'Parts', 'The parts laid out flat, as they will be cut'], ['3d', '3D', 'The box put together: drag to turn it, open the lid, lift the tray']], () => { dzBoxSave(s); dzBoxPreview(el, s); });
+  dzAppViewSeg(el, s, [['top', 'Top', 'From above: drag the dividers to size the compartments'], ['parts', 'Parts', 'The parts laid out flat, as they will be cut'], ['3d', '3D', 'The box put together: drag to turn it, open the lid, lift the tray']], () => { dzBoxSave(s); dzBoxPreview(el, s); });
   /* the rail on the left is the tool strip: the view, and zoom for the flat parts */
   const rail = $('.dz-apprail', el), ib = (a, ic, tip, on) => `<button type="button" class="dz-ib ${on ? 'on' : ''}" ${a} data-tip="${esc(tip)}" aria-label="${esc(tip)}">${ic}</button>`;
-  const strip = () => { const v3 = s.view === '3d'; rail.innerHTML = ib('data-bxview="parts"', dzAfIc('view', 'parts'), 'Parts: laid out flat, as they will be cut', !v3) + ib('data-bxview="3d"', dzAfIc('view', '3d'), '3D: the box put together. Drag to turn it, open the lid, lift the tray', v3)
+  const strip = () => { const v3 = s.view === '3d', top = s.view === 'top' && dzBoxTopOk(s); $('#dz-appview [data-v="top"]', el)?.toggleAttribute('hidden', !dzBoxTopOk(s));
+    rail.innerHTML = (dzBoxTopOk(s) ? ib('data-bxview="top"', dzAfIc('view', 'front'), 'Top: from above. Drag the dividers to size the compartments', top) : '') + ib('data-bxview="parts"', dzAfIc('view', 'parts'), 'Parts: laid out flat, as they will be cut', !v3 && !top) + ib('data-bxview="3d"', dzAfIc('view', '3d'), '3D: the box put together. Drag to turn it, open the lid, lift the tray', v3)
     + (v3 ? '' : '<span class="dz-asmstripd"></span>' + ib('data-z="0.8"', dzAsmI('plus'), 'Zoom in') + ib('data-z="1.25"', dzAsmI('minus'), 'Zoom out') + ib('data-z="0"', dzAsmI('fit'), 'Fit the parts'))
     + '<span class="dz-asmstripd"></span>' + ib('data-bxwiz', dzAsmI('steps'), 'Step by step: back to the New box window, with everything as it is now'); };
   el.classList.add('dz-appstrip'); strip();
   rail.addEventListener('click', (e) => { if (e.target.closest('[data-bxwiz]')) return el._bxWiz?.(); const b = e.target.closest('[data-bxview]'); if (!b) return; $(`#dz-appview [data-v="${b.dataset.bxview}"]`, el)?.click(); strip(); });
   { const d = $('#dz-bxreset', el); d.className = 'dz-ib'; d.innerHTML = dzAsmI('reset'); d.setAttribute('aria-label', 'Every setting back to its default'); }
-  let hist = null; const redo = (form) => { dzBoxSave(s); if (form) host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s); hist?.note(); el._wiz?.redo(form); };
+  let hist = null; const redo = (form, fit = true) => { dzBoxSave(s); if (form) host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s, fit); strip(); hist?.note(); el._wiz?.redo(form); };
+  /* the top view: drag a divider; the compartments either side of it trade size */
+  const svg = $('#dz-appsvg', el);
+  svg.addEventListener('pointerdown', (e) => { const gr = e.target.closest('[data-drag]'); if (!gr || s.view !== 'top' || !el._top) return; e.preventDefault();
+    const [ax, si] = gr.dataset.drag.split(':'), i = +si, cells = (ax === 'x' ? el._top.CW : el._top.CD).slice();
+    el._topDrag = { ax, i, cells, id: e.pointerId, inv: svg.getScreenCTM().inverse(), p0: new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()), T: el._top.p.T };
+    try { svg.setPointerCapture(e.pointerId); } catch {} });
+  svg.addEventListener('pointermove', (e) => { const d = el._topDrag; if (!d || e.pointerId !== d.id) return;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(d.inv), delta = d.ax === 'x' ? p.x - d.p0.x : p.y - d.p0.y, st = e.shiftKey ? 10 : 1;
+    const a = d.cells[d.i], b = d.cells[d.i + 1], min = Math.max(2 * d.T, 8), na = Math.max(min, Math.min(a + b - min, Math.round((a + delta) / st) * st));
+    const c = d.cells.slice(); c[d.i] = na; c[d.i + 1] = a + b - na; s[d.ax === 'x' ? 'cW' : 'cD'] = c.map(v => Math.round(v * 10) / 10); dzBoxDrawTop(el, s, false); });
+  const topEnd = (e) => { const d = el._topDrag; if (!d || e.pointerId !== d.id) return; el._topDrag = null; redo(true, false); };
+  svg.addEventListener('pointerup', topEnd); svg.addEventListener('pointercancel', topEnd);
   host.innerHTML = dzBoxForm(s); dzBoxPreview(el, s); hist = dzAppHist(el, s, () => { clearTimeout(t); redo(true); });
   const onClick = (e) => { const b = e.target.closest('[data-bx]'); if (!b) return; const k = b.dataset.bx, v = b.dataset.v;
     if (['inside', 'tray', 'support', 'liftKey'].includes(k)) s[k] = v === '1'; else s[k] = v;
