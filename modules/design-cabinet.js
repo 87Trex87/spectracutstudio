@@ -51,7 +51,7 @@ const dzCabSave = (s) => localStorage.setItem(DZ_CAB_KEY, JSON.stringify(s));
 const dzCabList = (v) => String(v || '').split(/[,;\s]+/).map(x => matNum(x)).filter(x => x != null && x > 0);
 function dzCabEngineSpec(s) { const e = { ...s, kerf: 0, shape: s.kind || 'cupboard' };
   /* drawers: the same size each, in columns side by side and rows one above another */
-  if (e.shape === 'drawer') { e.dWidths = dzCabDrwWidths(s); e.dHeights = null; }
+  if (e.shape === 'drawer') { e.dWidths = dzCabDrwWidths(s); e.dHeights = dzCabDrwHeights(s); }
   return e; }
 const dzCabFrontOn = (s) => s.kind !== 'drawer' && (s.view || 'front') === 'front';
 function dzCabSetShelfRow(s, r, v) { const rows = Array.isArray(s.shelfRows) ? s.shelfRows.slice() : [];
@@ -61,6 +61,9 @@ function dzCabSetShelfRow(s, r, v) { const rows = Array.isArray(s.shelfRows) ? s
 /* each column's drawer width: set one by one in Widths, or Width for any not set */
 function dzCabDrwWidths(s) { const n = Math.max(1, Math.min(6, Math.round(+s.dCols || 1))), L = Array.isArray(s.dColW) ? s.dColW : [];
   return Array.from({ length: n }, (_, i) => +L[i] > 0 ? +L[i] : +s.w); }
+/* each row's drawer height, top to bottom: set one by one in Heights, or Height for any not set */
+function dzCabDrwHeights(s) { const n = Math.max(1, Math.min(8, Math.round(+s.drawers || 1))), L = Array.isArray(s.dRowH) ? s.dRowH : [];
+  return Array.from({ length: n }, (_, i) => +L[i] > 0 ? +L[i] : +s.h); }
 function dzCabFront(s) { const T = +s.t || 3; let pl = null; try { pl = DZ_BOX.plan(dzCabEngineSpec(s)); } catch {}
   const ok = pl && !pl.error;
   if (s.kind === 'cabinet') return { cab: s.cab, real: ok ? pl : null, T };
@@ -119,6 +122,7 @@ function dzCabForm(el, s) {
   const num = (k, l, v, t, a, b, st = 1, u = 'mm') => dzAf.stp('cbn', k, l, v, t, a, b, st, u, k.startsWith('cab.') ? C0[k.slice(4)] : D0[k]);
   let h = seg('kind', kind, [['drawer', 'Drawer', 'Drawers that slide into a carcass sized from them, one above another'], ['cupboard', 'Cupboard', 'Openings in a grid, each with its own hinged door'], ['cabinet', 'Cabinet', 'Columns of sections, each open, a door or a drawer']]);
   if (kind === 'drawer') h += sec('cab-drw', 'Drawers', num('w', 'Width', s.w, 'Each drawer, outside, left to right', 20, 800) + num('h', 'Height', s.h, 'Each drawer, outside', 10, 400) + num('d', 'Depth', s.d, 'Front to back', 20, 800) + num('drawers', 'Rows', s.drawers || 1, 'Drawers one above another', 1, 8, 1, '') + num('dCols', 'Columns', s.dCols || 1, 'Drawers side by side', 1, 6, 1, '')
+      + ((s.drawers || 1) > 1 ? `<div class="dz-af dz-aftxt" data-tip="Each row of drawers, top to bottom, in mm, separated by commas. Height sets them all the same again"><span>Heights</span><input class="in" data-cbt="dRowH" value="${esc(dzCabDrwHeights(s).join(', '))}"></div>` : '')
       + ((s.dCols || 1) > 1 ? `<div class="dz-af dz-aftxt" data-tip="Each column of drawers, left to right, in mm, separated by commas. Width sets them all the same again"><span>Widths</span><input class="in" data-cbt="dColW" value="${esc(dzCabDrwWidths(s).join(', '))}"></div>` : ''));
   if (kind === 'cupboard') { const txt = (k, l, v, t) => `<div class="dz-af dz-aftxt" data-tip="${esc(t)}"><span>${l}</span><input class="in" data-cbt="${k}" value="${esc(v)}"></div>`;
     h += sec('cab-cup', 'Openings', txt('dWidths', 'Widths', (s.dWidths || [s.w]).join(', '), 'Each column of openings, left to right, in mm, up to 6, separated by commas. Or drag the lines in the front view')
@@ -209,13 +213,13 @@ function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el), svg
     if (d.cbn) { const v = matNum(raw); if (v == null) return; if (d.cbn.startsWith('cab.')) s.cab[d.cbn.slice(4)] = v; else s[d.cbn] = v;
       /* Width puts every drawer column back to the same; Columns redraws the Widths list */
       /* redrawn at once from the arrows; while typing, when the box is left (change), so it keeps the cursor */
-      const typing = document.activeElement === e.target; if (d.cbn === 'w' && s.kind === 'drawer') { s.dColW = null; return later(!typing); } if (d.cbn === 'dCols') return later(!typing); return later(false); }
-    if (d.cbt) { const L = dzCabList(raw); if (!L.length) return; if (d.cbt === 'dColW') { s.dColW = L.slice(0, 6); s.dCols = s.dColW.length; } else s[d.cbt] = L; return later(false); }
+      const typing = document.activeElement === e.target; if (d.cbn === 'w' && s.kind === 'drawer') { s.dColW = null; return later(!typing); } if (d.cbn === 'h' && s.kind === 'drawer') { s.dRowH = null; return later(!typing); } if (d.cbn === 'dCols' || d.cbn === 'drawers') return later(!typing); return later(false); }
+    if (d.cbt) { const L = dzCabList(raw); if (!L.length) return; if (d.cbt === 'dColW') { s.dColW = L.slice(0, 6); s.dCols = s.dColW.length; } else if (d.cbt === 'dRowH') { s.dRowH = L.slice(0, 8); s.drawers = s.dRowH.length; } else s[d.cbt] = L; return later(false); }
     if (d.cbs) { const sel = dzCabSel(el, s), col = s.cab.cols[sel.c], k = col.cells[sel.k], v = raw.trim() === '' ? null : matNum(raw);
       if (d.cbs === 'colw') col.w = v; if (d.cbs === 'cellh') k.h = v;
       if (d.cbs === 'shelves') { const n = Math.max(0, Math.min(6, Math.round(v || 0))); if (n !== k.shelves) k.shelfAt = null; k.shelves = n; }
       return later(false); } };
-  const onChange = (e) => { if ((e.target.dataset.cbs || (s.kind === 'drawer' && ['w', 'dCols'].includes(e.target.dataset.cbn))) && e.target.type !== 'range') redo(true, false); };
+  const onChange = (e) => { if ((e.target.dataset.cbs || (s.kind === 'drawer' && ['w', 'h', 'dCols', 'drawers'].includes(e.target.dataset.cbn))) && e.target.type !== 'range') redo(true, false); };
   host.addEventListener('input', onField); host.addEventListener('change', onChange);
   el._cbWiz = () => { if (el._wiz) return; dzAppWizard(el, { title: 'New cupboard, drawer or cabinet', app: 'Cabinet maker', steps: () => dzCabWizSteps(el, s), form: () => dzCabForm(el, s), presets: DZ_CAB_PRESETS,
     presetOn: () => s.preset || 'default', presetSize: dzCabPresetSize, preset: (id) => { dzCabPreset(el, s, id); redo(true); }, model: () => ({ src: [{ e: dzCabEngineSpec(s) }] }), onClick, onInput: onField, onChange,

@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 98, when: '2026-12-10', added: [
+    'Cabinet maker: drawer rows can have different heights. With more than one row, type each height into Heights, top to bottom, separated by commas. Changing Height puts them all back the same.',
+  ], test: 'Pick Drawer, set Rows to 3, type 60, 120, 180 into Heights and look at it in 3D.' },
   { build: 97, when: '2026-12-10', added: [
     'Cabinet maker: for a Cabinet you can now leave the back off, for a room divider or a shelf against a wall.',
     'Cabinet maker: shelves can sit loose on pegs. Rows of holes every 32 mm either side let you move them, lined up with where each shelf is drawn. Set the peg size under Peg.',
