@@ -605,3 +605,5 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-belth .dz-belt-top { stroke: #4f8fd0; } .dz-belth .dz-belt-top.on { stroke: var(--accent); }
 /* Assemble's toggles that are on: an orange icon on a tinted button, not orange on orange */
 .dz-asmtop .dz-ib.on, .dz-asmstrip .dz-ib.on, .dz-asmiso .dz-ib.on, .dz-asmpop .dz-ib.on { background: color-mix(in srgb, var(--accent) 16%, var(--bg3)); }
+/* while the board or the map slides, nothing in it is hit-tested */
+svg.dz-live * { pointer-events: none; }

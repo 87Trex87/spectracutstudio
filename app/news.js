@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 79, when: '2026-12-10', added: [
+    'Design studio: panning the Assemble map and the board on a tablet no longer stutters. The view is moved by the graphics chip as one layer and is only drawn again once you pause or let go.',
+  ], test: 'On a tablet pan and pinch the Assemble map and the board for a while without letting go.' },
   { build: 78, when: '2026-12-10', added: [
     'Design studio: panning and pinching the board and the Assemble map is much smoother on a tablet. The view slides as a picture while you move and is drawn sharp again when you pause or let go.',
     'Board: the space around the bed is now a light grey, so parts set aside off the bed are easy to see, like a LightBurn workspace.',

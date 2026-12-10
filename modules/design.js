@@ -104,15 +104,17 @@ function dzColours(S) {
 function dzFit(S) { const st = $('#dz-stage', S.el), W = S.rec.sheet_w, H = S.rec.sheet_h, pad = Math.max(W, H) * 0.06;
   const ar = (st.clientWidth || 300) / (st.clientHeight || 300), w = W + pad * 2, h = H + pad * 2;
   S.view = ar > w / h ? { w: h * ar, h, x: -pad - (h * ar - w) / 2, y: -pad } : { w, h: w / ar, x: -pad, y: -pad - (w / ar - h) / 2 }; dzVB(S); }
-/* Smooth pan and pinch: while a gesture runs, the drawn svg is slid and scaled as a picture by a CSS transform (cheap
-   on a tablet) and drawn again for real when the move pauses, every so often, and when it ends. st holds the state. */
+/* Smooth pan and pinch: while a gesture runs, the drawn svg is slid and scaled as a picture by a CSS transform on a
+   layer of its own (cheap on a tablet) and drawn again for real once the move pauses or ends. st holds the state. */
 function dzLive(svg, st, v, commit) { const c = st.vc ||= (() => { const r = svg.getBoundingClientRect(); return { x: st.vx, y: st.vy, w: st.vw, h: st.vh, W: svg.clientWidth || r.width, H: svg.clientHeight || r.height, L: r.left, T: r.top, t: performance.now() }; })();
   const k = Math.min(c.W / c.w, c.H / c.h), ox = (c.W - c.w * k) / 2, oy = (c.H - c.h * k) / 2, s = c.w / v.w;
+  /* its own layer, so the graphics chip moves it without painting it again */
+  if (!svg.classList.contains('dz-live')) { svg.classList.add('dz-live'); svg.style.willChange = 'transform'; }
   svg.style.transformOrigin = '0 0'; svg.style.transform = `translate(${(c.x - v.x) * k * s + ox - s * ox}px,${(c.y - v.y) * k * s + oy - s * oy}px) scale(${s})`;
-  clearTimeout(st.t); if (performance.now() - c.t > 350) return commit(); st.t = setTimeout(commit, 160); }
+  clearTimeout(st.t); st.t = setTimeout(commit, 220); }
 /* a point on the svg while it is slid: worked out from the view, as the picture is not where the svg says it is */
 function dzLivePt(st, v, e) { const c = st.vc, kv = Math.min(c.W / v.w, c.H / v.h), ox = (c.W - v.w * kv) / 2, oy = (c.H - v.h * kv) / 2; return { x: v.x + (e.clientX - c.L - ox) / kv, y: v.y + (e.clientY - c.T - oy) / kv }; }
-function dzLiveEnd(svg, st) { clearTimeout(st.t); st.vc = null; svg.style.transform = ''; }
+function dzLiveEnd(svg, st) { clearTimeout(st.t); st.vc = null; svg.style.transform = ''; svg.style.willChange = ''; svg.classList.remove('dz-live'); }
 function dzVB(S) { const v = S.view, svg = $('#dz-svg', S.el); if (!svg) return; const L = S._lv ||= {};
   if (S._gest) return dzLive(svg, L, v, () => { dzLiveEnd(svg, L); dzVB(S); });
   dzLiveEnd(svg, L); Object.assign(L, { vx: v.x, vy: v.y, vw: v.w, vh: v.h }); svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`); dzHandles(S); dzKerfTagsDraw(S); const pc = $('#dz-pct', S.el); if (pc) pc.textContent = Math.round(100 / dzPx(S) / (96 / 25.4)) + '%'; }
