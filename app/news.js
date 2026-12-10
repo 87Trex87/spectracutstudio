@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 81, when: '2026-12-10', added: [
+    'Box and Cabinet makers: panning and pinching the parts preview on a tablet is now as smooth as the board and the Assemble map.',
+  ], test: 'On a tablet open the Box maker and the Cabinet maker, then pan and pinch the parts preview.' },
   { build: 80, when: '2026-12-10', added: [
     'Board: Duplicate, Bring to front and Send to back have new icons that no longer look like Copy, and the back button at the top left shows its arrow again.',
   ], test: 'Select a part on the board and compare the Copy, Duplicate, Bring to front and Send to back icons.' },

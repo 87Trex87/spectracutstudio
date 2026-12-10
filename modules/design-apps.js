@@ -148,14 +148,19 @@ function dzAppPage(id) { const a = DZ_APPS.find(x => x.id === id); if (!a) retur
       ? `<div id="dz-bxform"></div><div id="dz-bxstat"></div><div class="dz-bxact"><button class="btn primary" id="dz-bxsend" data-tip="Puts the parts into a new design on your machine's bed">Send to a design</button><button class="btn small" id="dz-bxreset" data-tip="Every setting back to its default">Default</button></div>`
       : `<p class="muted tiny">${esc(a.about)}</p><p class="muted tiny">Its settings arrive when this app is built.</p><button class="btn primary dz-off" disabled>Send to a design</button>`}</aside></div>`; }
 function dzAppMount(el, id) { const svg = $('#dz-appsvg', el); if (!svg) return; let v = [-20, -20, 440, 440], drag = null;
-  const set = () => svg.setAttribute('viewBox', v.join(' '));
-  const zoom = (k, cx = v[0] + v[2] / 2, cy = v[1] + v[3] / 2) => { if (!k) { v = el._fit ? [...el._fit] : [-20, -20, 440, 440]; return set(); } v = [cx - (cx - v[0]) * k, cy - (cy - v[1]) * k, v[2] * k, v[3] * k]; set(); };
+  /* while a finger pans or pinches, the drawing slides as a picture and is drawn again once the move pauses or ends */
+  const L = svg._lv = { vx: v[0], vy: v[1], vw: v[2], vh: v[3] };
+  const real = () => { dzLiveEnd(svg, L); Object.assign(L, { vx: v[0], vy: v[1], vw: v[2], vh: v[3] }); svg.setAttribute('viewBox', v.join(' ')); };
+  const set = (live) => live ? dzLive(svg, L, { x: v[0], y: v[1], w: v[2], h: v[3] }, real) : real();
+  const zoom = (k, cx = v[0] + v[2] / 2, cy = v[1] + v[3] / 2, live) => { if (!k) { v = el._fit ? [...el._fit] : [-20, -20, 440, 440]; return set(); } v = [cx - (cx - v[0]) * k, cy - (cy - v[1]) * k, v[2] * k, v[3] * k]; set(live); };
+  /* the stage does not move, so it gives the untransformed place and size of the drawing */
+  const box = () => { const r = svg.parentElement.getBoundingClientRect(); return { left: r.left, top: r.top, width: svg.clientWidth || r.width }; };
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-z]'); if (b) zoom(+b.dataset.z);
     /* a stepper's arrows and its default button set the box, which then acts as if typed in */
     const sv = e.target.closest('[data-afv],[data-afdef]'); if (!sv) return; const k = sv.dataset.afv || sv.dataset.afdef, inp = $(`input.in[data-${sv.dataset.afattr}="${k}"]`, el); if (!inp) return;
     const v = sv.dataset.afv ? Math.max(+sv.dataset.min, Math.min(+sv.dataset.max, r2((matNum(inp.value) || 0) + +sv.dataset.d * (e.shiftKey ? 10 : 1)))) : +sv.dataset.v;
     inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); const row = sv.closest('.dz-apstp'), df = row?.querySelector('.dz-apdef'); df?.classList.toggle('off', +v === +df.dataset.v); });
-  svg.addEventListener('wheel', (e) => { e.preventDefault(); const r = svg.getBoundingClientRect(), s = v[2] / r.width; zoom(e.deltaY < 0 ? 0.85 : 1.18, v[0] + (e.clientX - r.left) * s, v[1] + (e.clientY - r.top) * s); }, { passive: false });
+  svg.addEventListener('wheel', (e) => { e.preventDefault(); const r = box(), s = v[2] / r.width; zoom(e.deltaY < 0 ? 0.85 : 1.18, v[0] + (e.clientX - r.left) * s, v[1] + (e.clientY - r.top) * s); }, { passive: false });
   /* one finger or the mouse pans; two fingers pinch to zoom and pan together */
   const ptrs = new Map(); let pin = null;
   const two = () => { const [a, b] = [...ptrs.values()]; return { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, dd: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
@@ -163,9 +168,9 @@ function dzAppMount(el, id) { const svg = $('#dz-appsvg', el); if (!svg) return;
     if (ptrs.size >= 2) { drag = null; pin = two(); try { svg.setPointerCapture(e.pointerId); } catch {} e.stopImmediatePropagation(); return; }
     if (e.target.closest('[data-drag],[data-cell]')) return; drag = { x: e.clientX, y: e.clientY, v: [...v] }; try { svg.setPointerCapture(e.pointerId); } catch {} }, true);
   svg.addEventListener('pointermove', (e) => { if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pin) { e.stopImmediatePropagation(); if (ptrs.size < 2) return; const n = two(), r = svg.getBoundingClientRect(), s = v[2] / r.width;
-      v = [v[0] - (n.cx - pin.cx) * s, v[1] - (n.cy - pin.cy) * s, v[2], v[3]]; zoom(pin.dd / n.dd, v[0] + (n.cx - r.left) * s, v[1] + (n.cy - r.top) * s); pin = n; return; }
-    if (!drag) return; const s = v[2] / svg.getBoundingClientRect().width; v = [drag.v[0] - (e.clientX - drag.x) * s, drag.v[1] - (e.clientY - drag.y) * s, v[2], v[3]]; set(); }, true);
+    if (pin) { e.stopImmediatePropagation(); if (ptrs.size < 2) return; const n = two(), r = box(), s = v[2] / r.width;
+      v = [v[0] - (n.cx - pin.cx) * s, v[1] - (n.cy - pin.cy) * s, v[2], v[3]]; zoom(pin.dd / n.dd, v[0] + (n.cx - r.left) * s, v[1] + (n.cy - r.top) * s, true); pin = n; return; }
+    if (!drag) return; const s = v[2] / box().width; v = [drag.v[0] - (e.clientX - drag.x) * s, drag.v[1] - (e.clientY - drag.y) * s, v[2], v[3]]; set(true); }, true);
   const lift = (e) => { ptrs.delete(e.pointerId); if (pin) { e.stopImmediatePropagation(); if (!ptrs.size) pin = null; } drag = null; };
   svg.addEventListener('pointerup', lift, true); svg.addEventListener('pointercancel', lift, true);
   /* a slider and its box follow each other; a folded section stays folded next time */
