@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 91, when: '2026-12-10', added: [
+    'Box and Cabinet maker: tidier panels. They are a little wider, every icon button has its name under it, the choices sit in even rows of up to three, and the picked one is outlined.',
+  ], test: 'Open the Box maker and Cabinet maker and look through every section of the panel and the step by step window.' },
   { build: 90, when: '2026-12-10', added: [
     'Box maker: a new Top view shows the box from above with each compartment and its inside size. Drag a divider to make the compartments either side bigger or smaller. Hold Shift for 10 mm steps.',
   ], test: 'In the Box maker set Across to 3, pick the Top view on the rail and drag a divider.' },

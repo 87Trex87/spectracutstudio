@@ -641,3 +641,25 @@ svg.dz-live * { pointer-events: none; }
 .dz-wzcell { min-height: 22px; border: 1px solid var(--line2); border-radius: 4px; background: var(--bg2); color: var(--ink2); font: inherit; font-size: 11px; cursor: pointer; overflow: hidden; }
 .dz-wzcell.on { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 18%, var(--bg2)); }
 .dz-boxtopl { fill: #e8dccb; font-family: var(--cond); pointer-events: none; }
+/* Box and Cabinet maker panel, tidied: a little wider, every icon button named, the choices in an even grid of up to
+   three a row, the sections spaced and their headings quieter, the rows lined up on one grid. */
+.dz-appx { grid-template-columns: auto 1fr 292px; }
+@media (max-width: 900px) { .dz-appx { grid-template-columns: auto 1fr 260px; } }
+#dz-bxform { display: grid; gap: 6px; }
+#dz-bxform .dz-sec { border: 1px solid var(--line); border-radius: 8px; background: var(--bg2); overflow: hidden; }
+#dz-bxform .dz-sec > summary { padding: 8px 10px; font-size: 10.5px; letter-spacing: .08em; color: var(--ink2); }
+#dz-bxform .dz-sec[open] > summary { border-bottom: 1px solid var(--line); }
+#dz-bxform .dz-sb { padding: 8px 10px 10px; display: grid; gap: 4px; }
+#dz-bxform .dz-segic, #dz-wzform .dz-segic { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 2px 0; }
+#dz-bxform .dz-segic:has(> .dz-tb:nth-child(2):last-child), #dz-wzform .dz-segic:has(> .dz-tb:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#dz-bxform .dz-segic:has(> .dz-tb:nth-child(4):last-child), #dz-wzform .dz-segic:has(> .dz-tb:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#dz-bxform .dz-segic .dz-tb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: auto; min-height: 42px; padding: 5px 3px; border-radius: 6px; background: var(--bg3); border: 1px solid transparent; }
+#dz-bxform .dz-segic .dz-tb.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--bg3)); color: var(--ink); }
+#dz-bxform .dz-tbl { display: block; font-size: 10px; line-height: 1.1; letter-spacing: .02em; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#dz-bxform .dz-shg, #dz-bxform .dz-aphd { margin: 6px 0 0; font-size: 10px; letter-spacing: .06em; color: var(--ink3); }
+#dz-bxform .dz-apstp, #dz-bxform .dz-af { grid-template-columns: 58px 24px minmax(0, 1fr) 24px 24px; gap: 3px; margin: 0; }
+#dz-bxform .dz-af.dz-aftxt { grid-template-columns: 58px minmax(0, 1fr); } #dz-bxform .dz-af.dz-afauto { grid-template-columns: 58px minmax(0, 1fr) auto; }
+#dz-bxform .dz-apstp .dz-ib { width: 24px; height: 26px; } #dz-bxform input.in { height: 26px; font-size: 12px; }
+#dz-bxform > .dz-segic:first-child { margin-bottom: 2px; }
+#dz-bxform .dz-segic .dz-tb, #dz-wzform .dz-segic .dz-tb { text-transform: none; letter-spacing: 0; } #dz-bxform .dz-tbl, .dz-wiz .dz-tbl { font-size: 10.5px; }
+#dz-wzform .dz-segic .dz-tb { border-radius: 6px; background: var(--bg3); border: 1px solid transparent; } #dz-wzform .dz-segic .dz-tb.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--bg3)); color: var(--ink); }
