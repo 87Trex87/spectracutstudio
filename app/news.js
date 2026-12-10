@@ -1,6 +1,12 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 78, when: '2026-12-10', added: [
+    'Design studio: panning and pinching the board and the Assemble map is much smoother on a tablet. The view slides as a picture while you move and is drawn sharp again when you pause or let go.',
+    'Board: the space around the bed is now a light grey, so parts set aside off the bed are easy to see, like a LightBurn workspace.',
+    '3D views: zoom now stops at a close up and at a few times the fitted view, and you can no longer drag the model off into the distance.',
+    'Design studio: buttons that shared a picture now have their own, including the mini map, inside belts, take belts off, clear the marks, forward and back, add a slot, Auto in the cabinet maker, and the no lid, no support, no tray and no handle choices.',
+  ], test: 'On a tablet pan and pinch the board and the Assemble map. Zoom right in and out in a 3D view. Look over the Assemble and maker buttons for repeats.' },
   { build: 77, when: '2026-12-10', added: [
     'Design studio: pinch with two fingers to zoom and drag them to pan on the Assemble map, in the 3D view and in the Box and Cabinet maker previews. Whatever the first finger had started is undone when the second lands, so cards no longer jump.',
   ], test: 'On a phone or tablet, pinch and two finger pan on the Assemble map, the 3D view, a maker preview and the board.' },

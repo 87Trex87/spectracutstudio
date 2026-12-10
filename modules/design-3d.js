@@ -136,7 +136,11 @@ function dz3dFrameDraw(V) { if (!V.renderer || V.box.hidden) return;
   /* ease the lid and tray toward where they are going */
   let more = false; for (const k of ['open', 'tray']) { const d = V[k] - V[k + 'T']; if (Math.abs(d) > 0.002) { V[k + 'T'] += d * 0.18; more = true; } else V[k + 'T'] = V[k]; }
   dz3dPose(V);
-  const o = V.orb, t = new THREE.Vector3(o.tx, o.ty, o.tz);
+  /* zoom stays between close up and a few times the fitted view; the view cannot be dragged far off the model */
+  const o = V.orb, sz = V.size || new THREE.Vector3(200, 200, 200), rr = Math.max(sz.x, sz.y, sz.z), fit = rr * 2.6 + 60;
+  o.d = Math.min(fit * 4, Math.max(fit * 0.12, o.d)); const cl = (x, a, b) => Math.min(b, Math.max(a, x));
+  o.tx = cl(o.tx, -rr * 1.5, rr * 1.5); o.tz = cl(o.tz, -rr * 1.5, rr * 1.5); o.ty = cl(o.ty, -rr, sz.y + rr);
+  const t = new THREE.Vector3(o.tx, o.ty, o.tz);
   V.cam.aspect = w / h; V.cam.near = o.d / 100; V.cam.far = o.d * 100; V.cam.updateProjectionMatrix();
   V.cam.position.set(t.x + o.d * Math.sin(o.ph) * Math.sin(o.th), t.y + o.d * Math.cos(o.ph), t.z + o.d * Math.sin(o.ph) * Math.cos(o.th)); V.cam.lookAt(t);
   R.render(V.scene, V.cam); if (more) V.draw(); }

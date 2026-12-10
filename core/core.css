@@ -314,7 +314,7 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-rail { display: flex; flex-direction: column; gap: 3px; padding: 6px 5px; background: var(--bg2); border-right: 1px solid var(--line); overflow-y: auto; scrollbar-width: none; }
 .dz-rail .dz-ib { width: 34px; height: 32px; } .dz-rail .dz-ib svg { width: 19px; height: 19px; }
 .dz-stage { position: relative; min-height: 0; overflow: hidden; touch-action: none;
-  background: #15120e radial-gradient(circle, #2a241c 1px, transparent 1.2px) 0 0 / 22px 22px; }
+  background: #c9c5bd radial-gradient(circle, #aaa59b 1px, transparent 1.2px) 0 0 / 22px 22px; }
 .dz-stage.drawing { cursor: crosshair; }
 #dz-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .dz-hud, .dz-keys, .dz-zoom { position: absolute; left: 8px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 4px; background: rgba(30,26,21,.92); border: 1px solid var(--line2); border-radius: 3px; }

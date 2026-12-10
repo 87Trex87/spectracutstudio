@@ -332,7 +332,7 @@ function dzWire(S) {
   const snapL = () => JSON.parse(JSON.stringify(dzObjs(S)));
   svg.addEventListener('pointerdown', (e) => {
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { svg.setPointerCapture(e.pointerId); } catch {}
-    if (ptrs.size === 2) { if (drag?.moved && drag.snap) { S.doc = JSON.parse(drag.snap); dzDraw(S); } drag = { pinch: true }; return; }
+    if (ptrs.size === 2) { if (drag?.moved && drag.snap) { S.doc = JSON.parse(drag.snap); dzDraw(S); } drag = { pinch: true }; S._gest = true; return; }
     if (ptrs.size > 2) return;
     S._snapPts = null; const raw = dzPt(S, e), h = e.target.closest('[data-h]'), nd = e.target.closest('[data-n]'), g0 = e.target.closest('.dz-o'), g = g0 && pickable(g0.dataset.id) ? g0 : null;
     const p = ['select', 'node', 'corner'].includes(S.tool) ? raw : dzSnapPt(S, raw, null, e);
@@ -366,7 +366,7 @@ function dzWire(S) {
       S.view.x -= (e.clientX - prev.x) / 2 * k; S.view.y -= (e.clientY - prev.y) / 2 * k;
       const c = dzPt(S, { clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 }); if (d1 > 0) dzZoom(S, d0 / d1, c.x, c.y); else dzVB(S); return; }
     if (!drag) return;
-    if (drag.pan) { S.moved = true; const k = dzPx(S); S.view.x = drag.v.x - (e.clientX - drag.sx) * k; S.view.y = drag.v.y - (e.clientY - drag.sy) * k; dzVB(S); return; }
+    if (drag.pan) { S.moved = true; S._gest = true; const k = dzPx(S); S.view.x = drag.v.x - (e.clientX - drag.sx) * k; S.view.y = drag.v.y - (e.clientY - drag.sy) * k; dzVB(S); return; }
     drag.moved = drag.moved || Math.hypot(p.x - drag.p0.x, p.y - drag.p0.y) > 2 * dzPx(S); if (!drag.moved) return;
     if (drag.meas) { S.meas.b = dzSnapPt(S, p, null, e); if (dzMod(S, e, 'shift')) { const dx = S.meas.b.x - S.meas.a.x, dy = S.meas.b.y - S.meas.a.y; Math.abs(dx) > Math.abs(dy) ? S.meas.b.y = S.meas.a.y : S.meas.b.x = S.meas.a.x; }
       dzMeasureDraw(S); const t = $('.dz-measbar b', el); if (t) t.textContent = r2(Math.hypot(S.meas.b.x - S.meas.a.x, S.meas.b.y - S.meas.a.y)) + ' mm'; return; }
@@ -398,7 +398,7 @@ function dzWire(S) {
       o.w = r2(w); o.h = r2(h); o.x = r2(ncx - w / 2); o.y = r2(ncy - h / 2); if (o.t === 'text' && !side) o.size = r2(o0.size * w / o0.w); }
     for (const o of L) dzRedrawObj(S, o); dzHandles(S);
   });
-  const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size) return; const d = drag; drag = null; if (!d || d.pinch || d.pan) return;
+  const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size) return; if (S._gest) { S._gest = false; dzVB(S); } const d = drag; drag = null; if (!d || d.pinch || d.pan) return;
     if (d.pen) return dzPenUp(S, d);
     if (d.corner) return dzCnUp(S, d);
     if (d.contour) return dzCtUp(S, d);
