@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 87, when: '2026-12-10', added: [
+    'Cabinet maker: drawers can now go side by side as well as one above another. Set Columns and Rows in the Drawers section, up to 6 across and 8 high.',
+  ], test: 'Pick Drawer in the Cabinet maker, set Columns to 3 and Rows to 2, and look at it in 3D.' },
   { build: 86, when: '2026-12-10', added: [
     'Finger joints now default to 6 mm wide instead of 10 mm, in the Box maker, Cabinet maker, the Joint tool on the board and the Finger joint part. Settings you already changed stay as they were.',
   ], test: 'Open the Box maker from Apps and check Finger reads 6 on the Material step.' },

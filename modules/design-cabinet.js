@@ -50,7 +50,8 @@ function dzCabSpec() { let s = {}; try { s = JSON.parse(localStorage.getItem(DZ_
 const dzCabSave = (s) => localStorage.setItem(DZ_CAB_KEY, JSON.stringify(s));
 const dzCabList = (v) => String(v || '').split(/[,;\s]+/).map(x => matNum(x)).filter(x => x != null && x > 0);
 function dzCabEngineSpec(s) { const e = { ...s, kerf: 0, shape: s.kind || 'cupboard' };
-  if (e.shape === 'drawer') { e.dWidths = null; e.dHeights = null; }
+  /* drawers: the same size each, in columns side by side and rows one above another */
+  if (e.shape === 'drawer') { const n = Math.max(1, Math.min(6, Math.round(+s.dCols || 1))); e.dWidths = Array(n).fill(+s.w); e.dHeights = null; }
   return e; }
 const dzCabFrontOn = (s) => s.kind !== 'drawer' && (s.view || 'front') === 'front';
 function dzCabSetShelfRow(s, r, v) { const rows = Array.isArray(s.shelfRows) ? s.shelfRows.slice() : [];
@@ -111,10 +112,10 @@ function dzCabSvg(F, L, sel, drag) { const { cab, real } = F, X = L.X, Y = L.Y, 
 function dzCabSel(el, s) { const cols = s.cab.cols, sel = el._sel ||= { c: 0, k: 0 };
   sel.c = Math.max(0, Math.min(sel.c, cols.length - 1)); sel.k = Math.max(0, Math.min(sel.k, cols[sel.c].cells.length - 1)); return sel; }
 function dzCabForm(el, s) {
-  const kind = s.kind || 'cupboard', cab = s.cab, sec = dzAf.sec, seg = (k, v, o) => dzAf.seg('cb', k, v, o), hd = dzAf.hd, D0 = Object.assign(DZ_BOX.defaults(), { w: 300, h: 120, d: 250 }), C0 = DZ_BOX.cabDefault();
+  const kind = s.kind || 'cupboard', cab = s.cab, sec = dzAf.sec, seg = (k, v, o) => dzAf.seg('cb', k, v, o), hd = dzAf.hd, D0 = Object.assign(DZ_BOX.defaults(), { w: 300, h: 120, d: 250, dCols: 1 }), C0 = DZ_BOX.cabDefault();
   const num = (k, l, v, t, a, b, st = 1, u = 'mm') => dzAf.stp('cbn', k, l, v, t, a, b, st, u, k.startsWith('cab.') ? C0[k.slice(4)] : D0[k]);
   let h = seg('kind', kind, [['drawer', 'Drawer', 'Drawers that slide into a carcass sized from them, one above another'], ['cupboard', 'Cupboard', 'Openings in a grid, each with its own hinged door'], ['cabinet', 'Cabinet', 'Columns of sections, each open, a door or a drawer']]);
-  if (kind === 'drawer') h += sec('cab-drw', 'Drawers', num('w', 'Width', s.w, 'Each drawer, outside, left to right', 20, 800) + num('h', 'Height', s.h, 'Each drawer, outside', 10, 400) + num('d', 'Depth', s.d, 'Front to back', 20, 800) + num('drawers', 'Count', s.drawers || 1, 'Drawers one above another', 1, 8, 1, ''));
+  if (kind === 'drawer') h += sec('cab-drw', 'Drawers', num('w', 'Width', s.w, 'Each drawer, outside, left to right', 20, 800) + num('h', 'Height', s.h, 'Each drawer, outside', 10, 400) + num('d', 'Depth', s.d, 'Front to back', 20, 800) + num('drawers', 'Rows', s.drawers || 1, 'Drawers one above another', 1, 8, 1, '') + num('dCols', 'Columns', s.dCols || 1, 'Drawers side by side', 1, 6, 1, ''));
   if (kind === 'cupboard') { const txt = (k, l, v, t) => `<div class="dz-af dz-aftxt" data-tip="${esc(t)}"><span>${l}</span><input class="in" data-cbt="${k}" value="${esc(v)}"></div>`;
     h += sec('cab-cup', 'Openings', txt('dWidths', 'Widths', (s.dWidths || [s.w]).join(', '), 'Each column of openings, left to right, in mm, up to 6, separated by commas. Or drag the lines in the front view')
       + txt('dHeights', 'Heights', (s.dHeights || [s.h]).join(', '), 'Each row of openings, top to bottom, in mm, up to 8. Or drag the lines in the front view')
