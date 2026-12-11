@@ -137,6 +137,10 @@ function dzAsmBendSplit(g, bends) { const E = g.edges.slice(), more = [], inZ = 
     for (let k = 0; k + 1 < ts.length; k++) { const a = P(ts[k]), b = P(ts[k + 1]), L = Math.hypot(b.x - a.x, b.y - a.y), m = P((ts[k] + ts[k + 1]) / 2); if (L >= 1 && !inZ(m)) pcs.push({ ...e, a, b, L, bm: m }); }
     if (!pcs.length) { E[i] = { ...e, bm: P(0.5), bent: true }; return; } E[i] = pcs[0]; more.push(...pcs.slice(1)); });
   return { ...g, edges: E.concat(more) }; }
+/* the flat stretches of a bent part, left to right then top to bottom: the ground between its bends, each by its middle */
+function dzAsmStretches(g, bends) { const run = (ax, span) => { const Z = bends.filter(z => (z.axis === 'h') === (ax === 'h')).map(z => [+z.at || 0, (+z.at || 0) + Math.max(0.1, +z.len || 0)]).sort((a, b) => a[0] - b[0]), out = []; let c = 0;
+    for (const [a, b] of Z) { if (a - c > 0.5) out.push([c, a]); c = Math.max(c, b); } if (span - c > 0.5) out.push([c, span]); return out.length ? out : [[0, span]]; };
+  const xs = run('w', g.w), ys = run('h', g.h), out = []; for (const y of ys) for (const x of xs) out.push({ x: (x[0] + x[1]) / 2, y: (y[0] + y[1]) / 2, w: x[1] - x[0], h: y[1] - y[0] }); return out; }
 /* A Flex bend part's bends, set in a window over the shape as its card shows it. See dz3dBendChain for what a bend is. */
 function dzAsmFlexBoxes(S, p) { const b = dzBoxOf([p.o]), raw = S._asmGeo?.get(p.o), c = dzAsmDoc(S).cards?.[p.id] || {}; if (!b || !raw) return [];
   const X = p.g.X, f = (q) => { if (!X) return q; const x = c.flip ? raw.w - q.x : q.x, dx = x - X.cx, dy = q.y - X.cy; return { x: X.cx + dx * X.cs - dy * X.sn - X.x0, y: X.cy + dx * X.sn + dy * X.cs - X.y0 }; };
@@ -477,9 +481,13 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
     const bc = B.rings[0].reduce((s, q) => s.add(V3(q.x, q.y, B.t / 2).applyMatrix4(B.m)), V3(0, 0, 0)).multiplyScalar(1 / B.rings[0].length);
     /* it keeps the way it faces: a lid's inside down, a tray floor's inside up */
     const up = V3(0, 0, 0).setFromMatrixColumn(it.m, 2).y > 0, c1 = V3(0, 0, 0).setFromMatrixColumn(B.m, 0).setY(0).normalize(), c3 = V3(0, up ? 1 : -1, 0), c2 = c3.clone().cross(c1).normalize();
-    const g = parts.find(p => p.id === it.id).g, lc = it.rings[0].reduce((s, q) => ({ x: s.x + q.x / it.rings[0].length, y: s.y + q.y / it.rings[0].length }), { x: 0, y: 0 });
+    const g = parts.find(p => p.id === it.id).g; let lc = it.rings[0].reduce((s, q) => ({ x: s.x + q.x / it.rings[0].length, y: s.y + q.y / it.rings[0].length }), { x: 0, y: 0 });
+    /* a bent part lies face to face by one of its flat stretches: that stretch goes flat on the face, the bends carry the rest */
+    const bz = bentOf({ id: it.id }), st = bz ? dzAsmStretches(g, bz) : null, sg = st ? st[Math.min(st.length - 1, Math.max(0, +A.cards[it.id]?.sitSeg || 0))] : null; if (sg) lc = { x: sg.x, y: sg.y };
     const o = V3(bc.x + cd.sx, top + (up ? 0 : it.t), bc.z + cd.sz).addScaledVector(c1, -lc.x).addScaledVector(c2, -lc.y);
-    const nm = new THREE.Matrix4().set(c1.x, c2.x, c3.x, o.x, c1.y, c2.y, c3.y, o.y, c1.z, c2.z, c3.z, o.z, 0, 0, 0, 1), D = nm.clone().multiply(it.m.clone().invert());
+    let nm = new THREE.Matrix4().set(c1.x, c2.x, c3.x, o.x, c1.y, c2.y, c3.y, o.y, c1.z, c2.z, c3.z, o.z, 0, 0, 0, 1);
+    if (sg) { nm.multiply(dz3dBendFrame(bz, T, 0, sg.x, sg.y).invert()); it.bendAt = { x: sg.x, y: sg.y }; }
+    const D = nm.clone().multiply(it.m.clone().invert());
     /* with it go its own group and the groups of anything riding on it (Lid attachments, handles) */
     const riders = new Set(parts.filter(p => { const k = dzAsmCard(A, p); return (k.type === 'lidpart' && (k.to === it.id || (!k.to && cd.type === 'lid'))) || (k.type === 'handle' && dzAsmHost(A, parts, k) === it.id); }).map(p => out.find(o => o.id === p.id)?.root).filter(Boolean));
     if (it.root === it.id) riders.add(it.id);
@@ -908,6 +916,7 @@ function dzAsmProps0(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S
     { const others = P.filter(x => x.id !== p.id);
       Z += pick('sit', `<option value="">Nothing: joined by its edges</option>${others.map(x => `<option value="${x.id}" ${x.id === c.sit ? 'selected' : ''}>${esc(dzAsmName(S, x.o, x.i))}</option>`).join('')}`, c.sit, 'The part it sits on');
       if (c.sit) Z += seg('sitauto', c.sitAuto ? '1' : '0', [['1', 'On the walls', 'Rests on the top of everything joined to that part, so it follows the wall height'], ['0', 'On the part', 'Rests right on that part']])
+        + (c.type === 'flex' && A.cards[p.id]?.bends?.length ? hd('Lies on it by', 'Which flat stretch, between the bends, lies face to face on that part. Numbered left to right, then top to bottom') + seg('sitseg', Math.min(+A.cards[p.id]?.sitSeg || 0, dzAsmStretches(p.g, A.cards[p.id].bends).length - 1), dzAsmStretches(p.g, A.cards[p.id].bends).map((q, i) => [i, 'Stretch ' + (i + 1), r2(q.w) + ' × ' + r2(q.h) + ' mm of flat'])) : '')
         + pad('Slide it from the middle', ['sx', 'Across', c.sx, -200, 200], ['sz', 'Back', c.sz, -200, 200]); }
     { const sl = A.cards[p.id]?.slots || [], k = Math.min(S.asmUI.slot || 0, sl.length - 1), raw = S._asmGeo?.get(p.o) || p.g, s = sl[k];
       R += `<div class="dz-asmslots">` + seg('hasslots', sl.length ? '1' : '0', [['0', 'No slots', 'No slots cut in this part'], ['1', 'Slots', 'This part has slots']]);
@@ -997,6 +1006,7 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
       if (k === 'over') return dzAsmMut(S, (A) => { dzAsmCardSet(S, A, sel.card, 'over', v === '1'); if (v !== '1') delete A.cards[sel.card].over; });
       if (k === 'nzstep') { const i = $('input[data-asn="nz"]', ov); if (!i) return; i.value = r2((matNum(i.value) || 0) + +v * (e.shiftKey ? 10 : 1)); return i.dispatchEvent(new Event('input', { bubbles: true })); }
       if (k === 'crot') { const p = dzAsmParts(S).find(x => x.id === sel.card); if (!p) return; return dzAsmMut(S, (A) => dzAsmCardSet(S, A, sel.card, 'rot', (((dzAsmCard(A, p).rot || 0) + +v) % 360 + 360) % 360)); }
+      if (k === 'sitseg') return dzAsmMut(S, (A) => dzAsmCardSet(S, A, sel.card, 'sitSeg', +v));
       if (k === 'sit') return dzAsmMut(S, (A) => { if (v) dzAsmCardSet(S, A, sel.card, 'sit', v); else if (A.cards[sel.card]) delete A.cards[sel.card].sit; });
       if (k === 'sitauto') return dzAsmMut(S, (A) => { dzAsmCardSet(S, A, sel.card, 'sitAuto', v === '1'); if (v === '1') delete A.cards[sel.card].sitAuto; });
       if (k === 'hasslots' || k === 'slotadd' || k === 'slotdel' || k === 'slside') { const p = dzAsmParts(S).find(x => x.id === sel.card); if (!p) return;

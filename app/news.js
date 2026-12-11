@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 107, when: '2026-12-11', added: [
+    'Assemble: a Flex bend part can lie face to face on another part. Set Sits on to that part, then pick under Lies on it by which flat stretch between the bends lies on it. That stretch goes flat on the face and the bends carry the rest round.',
+  ], test: 'Give a Flex bend part two corner bends, set Sits on to the Floor and Lies on it by to Stretch 2, and look at it in 3D.' },
   { build: 106, when: '2026-12-11', added: [
     'Assemble: the bends in the Set bends window are now thin lines exactly where each bend starts and ends, with a light band between. Drag a line to move that end, or the band to move the bend.',
     'Assemble: a bend splits the edges of a Flex bend part, so each flat stretch between bends has edges of its own. Belt a stretch to another part, like the Bottom, and that stretch sits on it while the bends curve the rest round.',
