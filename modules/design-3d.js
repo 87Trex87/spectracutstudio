@@ -276,7 +276,7 @@ const DZ_GZ_COL = [0xe0443a, 0x3fb950, 0x3a7be0];
 function dz3dGzClear(V) { if (!V.gz) return; V.gz.parent?.remove(V.gz); V.gz.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); V.gz = null; }
 /* the parts the gimbal works on: the picked group, or the one picked part */
 const dz3dGzIds = (V) => V.multi?.length > 1 ? V.multi : V.hiId ? [V.hiId] : [];
-function dz3dGzBuild(V) { dz3dGzClear(V); const ids = dz3dGzIds(V); if (!V.onGizmo || !ids.length || !V.group || !window.THREE) return; const ps = V.parts?.filter(p => ids.includes(p.id) && p.mesh?.visible !== false); if (!ps?.length) return;
+function dz3dGzBuild(V) { dz3dGzClear(V); const ids = dz3dGzIds(V); if (!V.onGizmo || !ids.length || !V.group || !window.THREE) return; const ps = V.parts?.filter(p => ids.includes(p.id) && p.mesh?.visible !== false); if (!ps?.length) return; if (V.isLocked && ids.some(V.isLocked)) return; /* a locked stack: no gimbal */
   const G = V.gz = new THREE.Group(); G.renderOrder = 999; V.group.add(G); dz3dGzPlace(V);
   const L = G.userData.L, mk = (geo, i, kind) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: DZ_GZ_COL[i], depthTest: false, depthWrite: false, transparent: true, opacity: 0.6 })); m.renderOrder = 999; m.userData = { kind, ax: i }; return m; };
   const rot = [new THREE.Euler(0, 0, -Math.PI / 2), new THREE.Euler(0, 0, 0), new THREE.Euler(Math.PI / 2, 0, 0)];
