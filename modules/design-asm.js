@@ -62,7 +62,33 @@ function dzAsmGeo(o) { const subs = dzToSubs(o); if (!subs) return null;
   const big = Math.max(...E.map(e => e.L)); E = E.filter(e => e.L >= big * 0.12);
   if (E.length > 16) { const cut = E.map(e => e.L).sort((a, b) => b - a)[15]; E = E.filter(e => e.L >= cut).slice(0, 16); }
   const c = H.reduce((s, p) => ({ x: s.x + p.x / H.length, y: s.y + p.y / H.length }), { x: 0, y: 0 });
-  return { rings: R, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0, edges: E, c }; }
+  return { rings: R, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0, edges: E, c, ox: x0, oy: y0 }; }
+/* A shape split in two on the board (the Split tool): its halves joined by a split belt, which holds the second flat
+   beside the first as they lay on the board (d: how far its corner is from the first's). The belt runs between the
+   edges along the cut, so it shows on the map; deleting it separates them. Belts the shape had move to whichever half
+   now holds that edge, and the second half gets a copy of its card. Done now if Assemble is set up, or the first time
+   it opens. */
+function dzAsmSplitFix(S, old, a, b, plan, pre) { const ga = dzAsmGeo(a), gb = dzAsmGeo(b), go = dzAsmGeo(old); if (!ga || !gb) return;
+  const mid = (g, E) => ({ x: g.ox + (E.a.x + E.b.x) / 2, y: g.oy + (E.a.y + E.b.y) / 2 }), dir = (E) => { const L = Math.hypot(E.b.x - E.a.x, E.b.y - E.a.y) || 1; return { x: (E.b.x - E.a.x) / L, y: (E.b.y - E.a.y) / L }; };
+  const P0 = plan.line[0], cutE = (g) => { let best = 0, bd = Infinity; g.edges.forEach((E, i) => { const u = dir(E); if (Math.abs(u.x * plan.d.x + u.y * plan.d.y) < 0.9) return; const M = mid(g, E), k = Math.abs((M.x - P0.x) * plan.n.x + (M.y - P0.y) * plan.n.y); if (k < bd) { bd = k; best = i; } }); return best; };
+  const link = { a: [a.id, cutE(ga)], b: [b.id, cutE(gb)], ang: 180, split: 1, d: [r2(gb.ox - ga.ox), r2(gb.oy - ga.oy)] };
+  const A = S.doc.asm; if (!A) { b.splitOf = { link }; return; }
+  /* old belts onto the half that holds the edge now */
+  const moved = []; if (go) for (const l of A.links || []) for (const end of [l.a, l.b]) { if (end[0] !== old.id || end[1] >= go.edges.length) continue; const E = go.edges[end[1]], M = mid(go, E), u = dir(E); let best = null;
+    for (const [g, id] of [[ga, a.id], [gb, b.id]]) g.edges.forEach((F, i) => { const v = dir(F); if (Math.abs(u.x * v.x + u.y * v.y) < 0.95) return; const N = mid(g, F), k = Math.abs((N.x - M.x) * -u.y + (N.y - M.y) * u.x) + 0.05 * Math.hypot(N.x - M.x, N.y - M.y); if (!best || k < best.k) best = { k, id, i }; });
+    if (best) { end[0] = best.id; end[1] = best.i; moved.push({ l, h: best.id, g: best.id === a.id ? ga : gb }); } }
+  const c = A.cards?.[old.id]; if (c) { const nb = JSON.parse(JSON.stringify(c)); for (const k of ['m', 'slots', 'bends', 'ecut', 'hide']) delete nb[k]; nb.x = (+c.x || 0) + 200; A.cards[b.id] = nb;
+    if (go && (Math.abs(ga.ox - go.ox) > 0.01 || Math.abs(ga.oy - go.oy) > 0.01)) { delete c.m; delete c.slots; } }
+  (A.links ||= []).push(link);
+  /* each half where that stretch of the whole part stood: its moved belt slid along its edge until it lands there */
+  const Mo = pre?.placed?.get(old.id)?.m; if (!Mo || !window.THREE) return;
+  for (const { l, h, g } of moved) { const at = (ox) => { l.ox = ox; try { const pl = dzAsmModel(S).placed?.get(h); return pl ? new THREE.Vector3().applyMatrix4(pl.m) : null; } catch { return null; } };
+    const want = new THREE.Vector3().applyMatrix4(Mo.clone().multiply(new THREE.Matrix4().makeTranslation(g.ox - go.ox, g.oy - go.oy, 0))), o0 = +l.ox || 0, p1 = at(o0), p2 = at(o0 + 1);
+    if (!p1 || !p2) { l.ox = o0; continue; } const v = p2.clone().sub(p1), k = v.lengthSq(); if (k < 1e-6) { l.ox = o0; continue; }
+    l.ox = r2(o0 + want.clone().sub(p1).dot(v) / k); if (!l.ox) delete l.ox; } }
+/* the first time Assemble opens after a split made before it was set up */
+function dzAsmSplitPending(S) { const A = S.doc.asm; if (!A) return; for (const o of S.doc.objs) { if (!o.splitOf?.link) continue; const l = o.splitOf.link; delete o.splitOf;
+  if (S.doc.objs.some(q => q.id === l.a[0]) && !(A.links ||= []).some(x => x.split && x.b[0] === o.id)) A.links.push(l); } }
 const dzAsmBlank = () => ({ T: 3, cards: {}, links: [], v: 2 });
 const dzAsmDoc = (S) => S.doc.asm || (S._asmTmp ||= dzAsmBlank());
 const dzAsmName = (S, o, i) => o.name || `Part ${i + 1}`;
@@ -753,7 +779,10 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
     const m0 = virt(placed.get(par.id), par, l.b[1]).m.clone().multiply(dzAsmChildM2(Ha, l, par.g, l.b[1]).m.invert()), mv = anim(dzAsmCard(A, ch));
     const [m, n, bm] = real(m0, V3(0, 0, 0).setFromMatrixColumn(m0, 2).normalize(), ch, l.a[1]);
     put(ch, m, n, { ...(mv || {}), ...(bm ? { bendAt: bm } : {}) }); return mv || {}; };
-  const fold = (par, pe, ch, ce, l) => { if (v2 && l.b[0] === par.id) return back2(par, ch, l);
+  const fold = (par, pe, ch, ce, l) => {
+    /* a split belt: the other half flat beside it, as they lay on the board */
+    if (l.split && Array.isArray(l.d)) { const s = l.a[0] === par.id ? 1 : -1, m = placed.get(par.id).m.clone().multiply(new THREE.Matrix4().makeTranslation(s * l.d[0], s * l.d[1], 0)); put(ch, m, V3(0, 0, 0).setFromMatrixColumn(m, 2).normalize(), {}); return {}; }
+    if (v2 && l.b[0] === par.id) return back2(par, ch, l);
     if (!v2 && l.b[0] === par.id && ('ox' in l || l.fit) && ch.g.edges[l.a[1]]?.slot == null) return back(par, ch, l); const H = dzAsmHinge(virt(placed.get(par.id), par, pe), par.g, pe, dzAsmCard(A, par).j[pe] || 'fingers', T), F = (v2 ? dzAsmChildM2 : dzAsmChildM)(H, l, ch.g, ce);
     /* how it opens, for a lid or a door: about the edge it hangs on */
     const cd = dzAsmCard(A, ch), ax = H.w.clone().negate().cross(H.n).normalize(), span = Math.max(ch.g.w, ch.g.h);
@@ -793,12 +822,16 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
     const own = anim(cd) || (ty === 'lid' ? { role: 'lid', move: V3(0, Math.max(40, Math.max(r.g.w, r.g.h) * 0.5), 0) } : null);
     const first = out.length; put(r, m, v2 || fm ? V3(0, 0, 0).setFromMatrixColumn(m, 2).normalize() : stand ? V3(0, 0, 1) : V3(0, 1, 0), own || {});
     const q = [r.id], mv = new Map(); if (own && ty === 'lid') mv.set(r.id, own);
+    /* a split part's other half goes with it at once, before any other belt can reach it, so the halves stay as one */
+    const twin = (id) => { for (const l of links) { if (!l.split) continue; const o = l.a[0] === id ? l.b[0] : l.b[0] === id ? l.a[0] : null; if (!o || placed.has(o) || !by.get(o)) continue;
+      fold(by.get(id), (l.a[0] === id ? l.a : l.b)[1], by.get(o), (l.a[0] === id ? l.b : l.a)[1], l); const inh = mv.get(id); if (inh) { mv.set(o, inh); Object.assign(out[out.length - 1], { role: inh.role, turn: inh.turn, move: inh.move }); } q.push(o); twin(o); } };
+    twin(r.id);
     while (q.length) { const id = q.shift();
       for (const l of links) { const mine = l.a[0] === id ? [l.a, l.b] : l.b[0] === id ? [l.b, l.a] : null; if (!mine || placed.has(mine[1][0])) continue;
         const got = fold(by.get(id), mine[0][1], by.get(mine[1][0]), mine[1][1], l);
         /* a part hung on a lid or door goes with it */
         const inh = got.role ? got : mv.get(id); if (inh) { mv.set(mine[1][0], inh); Object.assign(out[out.length - 1], { role: inh.role, turn: inh.turn, move: inh.move }); }
-        q.push(mine[1][0]); } }
+        q.push(mine[1][0]); twin(mine[1][0]); } }
     for (const it of out.slice(first)) it.root = r.id;
     /* the next group starts past this one */
     if (!fm) { let mx = -Infinity; for (const pt of out.slice(first)) for (const q2 of pt.rings[0]) mx = Math.max(mx, tf(pt.m, q2).x, tf(pt.m, q2).x + pt.m.elements[8] * T); x0 = mx + 40; } }
@@ -1111,7 +1144,7 @@ async function dzAsmKindAsk(S) { const d = dialog(`<h2>What are you assembling?<
   dzAsmMut(S, (A) => { A.kind = k; if (k === 'poly') A.sides = Math.max(3, Math.min(12, Math.round(matNum(sides.value) || 6))); }); }
 
 /* ---------- The screen ---------- */
-function dzAsmOpen(S) { if ($('#dz-asm', S.el)) return;
+function dzAsmOpen(S) { if ($('#dz-asm', S.el)) return; try { dzAsmSplitPending(S); } catch (e) { console.warn(e); }
   S.asmUI = { sel: null, full: localStorage.getItem('scs_asm_full') || 'split', view: null };
   const ov = document.createElement('div'); ov.className = 'dz-asm'; ov.id = 'dz-asm'; ov.dataset.full = S.asmUI.full; ov.dataset.insp = localStorage.getItem('scs_asm_insp') || '1'; ov.dataset.iso = localStorage.getItem('scs_asm_iso') || '1'; ov.dataset.mounts = localStorage.getItem('scs_asm_mounts') || '1';
   const vb = (f, tip, ic) => `<button type="button" class="dz-ib" data-asv="${f}" data-tip="${tip}" aria-label="${tip}"><svg viewBox="0 0 24 24">${ic}</svg></button>`;
