@@ -758,3 +758,6 @@ svg.dz-live * { pointer-events: none; }
 .dz-aptool { display:flex; align-items:center; justify-content:center; gap:5px; height:30px; font-size:11px; }
 .dz-aptool svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none; }
 .dz .dz-tb.dz-aptool.on { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, transparent); } .dz-aptyn { color:var(--accent); text-transform:none; letter-spacing:0; }
+
+.dz-aplrin { flex:1; min-width:0; height:24px; font-size:12px; padding:0 6px; }
+.dz-aplr .dz-ib.on { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, transparent); }
