@@ -1297,13 +1297,24 @@ function dzAsmFitView(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(
   svg.setAttribute('viewBox', `${S.asmUI.view.x} ${S.asmUI.view.y} ${S.asmUI.view.w} ${S.asmUI.view.h}`); }
 /* STACKS: named groups of parts, kept with the design. Each is a small tag down the left of the map: click it to pick
    the stack's parts again, double-click to rename it, x to take the tag away (the parts stay as they are). */
+/* Pile a stack's cards, or spread them out again. Piled like a hand of cards where the top-left one was, each one
+   down a title bar so every name shows, in the order the map draws them so each lies over the one before. Where they
+   were is kept, so spreading puts each back; a stack piled with nothing kept is laid out in rows instead. */
+function dzAsmPile(S, A, t, on) { const P = dzAsmParts(S), at = (id) => P.findIndex(p => p.id === id), ids = t.ids.filter(id => at(id) >= 0).sort((a, b) => at(a) - at(b)); if (!ids.length) return;
+  const cs = ids.map(id => ({ id, c: dzAsmCard(A, P[at(id)]) })), x0 = Math.min(...cs.map(q => q.c.x)), y0 = Math.min(...cs.map(q => q.c.y));
+  if (on) { t.was = Object.fromEntries(cs.map(q => [q.id, [q.c.x, q.c.y]])); cs.forEach((q, i) => { const c = A.cards[q.id] ||= {}; c.x = x0 + i * 10; c.y = y0 + i * 30; }); t.piled = 1; return; }
+  const per = Math.max(1, Math.ceil(Math.sqrt(cs.length))); let row = 0, y = y0;
+  cs.forEach((q, i) => { const c = A.cards[q.id] ||= {}, w = t.was?.[q.id]; if (w) { c.x = w[0]; c.y = w[1]; return; }
+    if (i && i % per === 0) { y += Math.max(...cs.slice(i - per, i).map(r => r.c.h)) + 20; row++; } c.x = x0 + (i % per) * (DZ_ASM_CW + 20); c.y = y; });
+  delete t.piled; delete t.was; }
 const dzAsmLocked = (S, id) => (dzAsmDoc(S).stacks || []).some(t => t.lock && t.ids.includes(id));
 function dzAsmStackDraw(S) { const el = S._asmEl && $('#dz-asmstk', S._asmEl); if (!el) return; const ok = new Set(dzAsmParts(S).map(p => p.id)), cur = [...dzAsmMulti(S)].sort().join();
   const L = (dzAsmDoc(S).stacks || []).map(t => ({ ...t, ids: t.ids.filter(id => ok.has(id)) })).filter(t => t.ids.length);
   el.hidden = !L.length; el.innerHTML = L.map(t => `<div class="dz-asmstki ${[...t.ids].sort().join() === cur ? 'on' : ''}" data-stk="${t.id}" data-tip="${esc(t.name)}: ${t.ids.length} parts. Click to pick them, double-click to rename"><span>${esc(t.name)}</span>${(() => { const P = dzAsmParts(S), A = dzAsmDoc(S), hid = t.ids.every(id => A.cards?.[id]?.hide);
-    return `<button type="button" data-stkh="${t.id}" data-tip="${hid ? 'Show' : 'Hide'} this stack" aria-label="${hid ? 'Show' : 'Hide'}" class="${hid ? 'on' : ''}">${dzAsmI(hid ? 'eyeoff' : 'eye')}</button><button type="button" data-stkl="${t.id}" data-tip="${t.lock ? 'Unlock: let the 3D gimbal and Position move it again' : 'Lock: it can not be moved in 3D, only on the map'}" aria-label="${t.lock ? 'Unlock' : 'Lock'}" class="${t.lock ? 'on' : ''}">${dzAsmI(t.lock ? 'lock' : 'unlock')}</button>`; })()}<button type="button" data-stkx="${t.id}" aria-label="Remove the ${esc(t.name)} tag">×</button></div>`).join(''); }
+    return `<button type="button" data-stkp="${t.id}" data-tip="${t.piled ? 'Spread the cards out again' : 'Pile the cards on top of each other'}" aria-label="${t.piled ? 'Spread' : 'Pile'}" class="${t.piled ? 'on' : ''}">${dzAsmI('pile')}</button><button type="button" data-stkh="${t.id}" data-tip="${hid ? 'Show' : 'Hide'} this stack" aria-label="${hid ? 'Show' : 'Hide'}" class="${hid ? 'on' : ''}">${dzAsmI(hid ? 'eyeoff' : 'eye')}</button><button type="button" data-stkl="${t.id}" data-tip="${t.lock ? 'Unlock: let the 3D gimbal and Position move it again' : 'Lock: it can not be moved in 3D, only on the map'}" aria-label="${t.lock ? 'Unlock' : 'Lock'}" class="${t.lock ? 'on' : ''}">${dzAsmI(t.lock ? 'lock' : 'unlock')}</button>`; })()}<button type="button" data-stkx="${t.id}" aria-label="Remove the ${esc(t.name)} tag">×</button></div>`).join(''); }
 function dzAsmStackWire(S) { const el = S._asmEl && $('#dz-asmstk', S._asmEl); if (!el || el._w) return; el._w = 1; const get = (id) => (dzAsmDoc(S).stacks || []).find(t => t.id === id);
-  el.addEventListener('click', async (e) => { const x = e.target.closest('[data-stkx]'), b = e.target.closest('[data-stk]'), hb = e.target.closest('[data-stkh]'), lb = e.target.closest('[data-stkl]');
+  el.addEventListener('click', async (e) => { const x = e.target.closest('[data-stkx]'), b = e.target.closest('[data-stk]'), hb = e.target.closest('[data-stkh]'), lb = e.target.closest('[data-stkl]'), pb = e.target.closest('[data-stkp]');
+    if (pb) { const t = get(pb.dataset.stkp); if (!t) return; return dzAsmMut(S, (A) => { const q = (A.stacks || []).find(q => q.id === t.id); if (q) dzAsmPile(S, A, q, !q.piled); }); }
     if (hb) { const t = get(hb.dataset.stkh); if (!t) return; const A0 = dzAsmDoc(S), hid = t.ids.every(id => A0.cards?.[id]?.hide);
       return dzAsmMut(S, (A) => { for (const id of t.ids) { if (hid) { if (A.cards[id]) delete A.cards[id].hide; } else dzAsmCardSet(S, A, id, 'hide', 1); } }); }
     if (lb) { const t = get(lb.dataset.stkl); if (!t) return; dzAsmMut(S, (A) => { const q = (A.stacks || []).find(q => q.id === t.id); if (q) { if (q.lock) delete q.lock; else q.lock = 1; } });
@@ -1432,6 +1443,7 @@ const DZ_ASM_SIC = {
   au: '<path d="M6 15l6-6 6 6"/>', ad: '<path d="M6 9l6 6 6-6"/>', al: '<path d="M15 6l-6 6 6 6"/>', ar: '<path d="M9 6l6 6-6 6"/>' };
 Object.assign(DZ_ASM_IC, { stack: '<rect x="4" y="11" width="16" height="9" rx="1.5"/><path d="M6 8h12M8 5h8"/>', joined: '<rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="13" width="7" height="7" rx="1"/><path d="M10 7.5h3.5a1.5 1.5 0 0 1 1.5 1.5v4"/>',
   selall: '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2.5"/><path d="M8 12l3 3 5-6"/>', selnone: '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2.5"/><path d="M9 9l6 6M15 9l-6 6"/>',
+  pile: '<rect x="3" y="9" width="12" height="11" rx="1.5"/><path d="M6 6h11a1.5 1.5 0 0 1 1.5 1.5V17M9 3h10a2 2 0 0 1 2 2v10"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', unlock: '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>' });
 const dzAsmI = (k) => `<svg viewBox="0 0 24 24">${DZ_ASM_SIC[k] || DZ_ASM_IC[k] || ''}</svg>`;
 /* the panel's little parts: icon choice rows, a heading with its help behind a tooltip, steppers and move pads */
@@ -1477,7 +1489,7 @@ function dzAsmStrip(S) { const ov = S._asmEl, el = ov && $('#dz-asmstrip', ov); 
 function dzAsmProps0(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S), by = new Map(P.map(p => [p.id, p])), sel = S.asmUI.sel || {}, box = $('#dz-asmprops', ov), { seg, hd, stp, pad, card } = dzAp;
   { const ms = dzAsmMulti(S); if (ms.length > 1 && box) { const tb = (k, ic, tip) => dzAp.btn(k, '1', ic, tip);
     box.innerHTML = card('msel', `${ms.length} parts picked`, 'Shift-click or hold a card or a part to add it or take it out. Drag a picked card to move them all on the map; in 3D the gimbal moves or turns them all together. Esc clears', `<div class="dz-apmsl">${ms.map(id => { const p = by.get(id); return p ? `<span class="dz-apmsi">${esc(dzAsmName(S, p.o, p.i))}${dzAp.btn('msdrop', id, 'minus', 'Take this one out')}</span>` : ''; }).join('')}</div>`
-      + `<div class="dz-apmsb">${tb('msstack', 'stack', 'Make stack: pile these cards on top of each other on the map and save them as a named stack as a named stack: a tag on the left of the map picks them all again with one click')}${tb('msjoin', 'joined', 'Add joined: every part belted to these, however far along: a whole section of the build')}${tb('msall', 'selall', 'Select all (Ctrl+A)')}${tb('msclear', 'selnone', 'Clear the pick (Esc, or click empty map)')}</div>`); return; } }
+      + `<div class="dz-apmsb">${tb('msstack', 'stack', 'Make stack: save these cards as a named stack, left where they are. A tag on the left of the map picks them all again with one click')}${dzAp.btn('msstack', 'pile', 'pile', 'Make stack and pile: save them as a named stack and pile the cards on top of each other. The tag spreads them out again')}${tb('msjoin', 'joined', 'Add joined: every part belted to these, however far along: a whole section of the build')}${tb('msall', 'selall', 'Select all (Ctrl+A)')}${tb('msclear', 'selnone', 'Clear the pick (Esc, or click empty map)')}</div>`); return; } }
   dzAsmStrip(S);
   const T = stp('T', 'Thick', +A.T || 3, 'The sheet thickness every part is made from', 1, 12, 0.5, 3);
   if (sel.link != null && A.links?.[sel.link]) { const l = A.links[sel.link], pa = by.get(l.a[0]), pb = by.get(l.b[0]);
@@ -1603,11 +1615,7 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
     if (b.dataset.as) { const k = b.dataset.as, v = b.dataset.v, sel = U().sel || {};
       if (k === 'msall') return dzAsmMultiSet(S, dzAsmParts(S).map(p => p.id));
       if (k === 'msstack') { const ids = dzAsmMulti(S); if (ids.length < 2) return; return (async () => { const n = await ask('Name this stack', 'Stack ' + ((dzAsmDoc(S).stacks || []).length + 1));
-        if (n == null) return; dzAsmMut(S, (A) => { (A.stacks ||= []).push({ id: dzId(), name: String(n).trim().slice(0, 24) || 'Stack', ids });
-          /* piled like a hand of cards where the top-left one was, each one down a title bar so every name shows: in the
-             order the map draws them, so each card lies over the one before and leaves its title showing */
-          const P = dzAsmParts(S), at = (id) => P.findIndex(p => p.id === id), cs = ids.map(id => ({ id, c: dzAsmCard(A, P.find(p => p.id === id)) })).sort((a, b) => at(a.id) - at(b.id)), x0 = Math.min(...cs.map(q => q.c.x)), y0 = Math.min(...cs.map(q => q.c.y));
-          cs.forEach((q, i) => { const c = A.cards[q.id] ||= {}; c.x = x0 + i * 10; c.y = y0 + i * 30; }); }); dzAsmMultiSet(S, ids); })(); }
+        if (n == null) return; dzAsmMut(S, (A) => { const t = { id: dzId(), name: String(n).trim().slice(0, 24) || 'Stack', ids }; (A.stacks ||= []).push(t); if (v === 'pile') dzAsmPile(S, A, t, true); }); dzAsmMultiSet(S, ids); })(); }
       if (k === 'msjoin') { const L = dzAsmMulti(S); return dzAsmMultiSet(S, dzAsmJoined(S, L.length ? L : sel.card ? [sel.card] : [])); }
       if (k === 'msclear') return dzAsmMultiSet(S, sel.card ? [] : []);
       if (k === 'msdrop') return dzAsmMultiSet(S, dzAsmMulti(S).filter(x => x !== v));
