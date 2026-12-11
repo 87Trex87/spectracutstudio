@@ -1,6 +1,7 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 114, when: '2026-12-11', added: ['Book box: the 3D view in New box and its step by step window now draws it, the cover bent round its walls'], test: 'Open New box, pick the Book box template and check the 3D view shows the book. Change its width and check the 3D follows.' },
   { build: 113, when: '2026-12-11', added: ['Assemble: a belt taken off a template and drawn again between the same edges goes back where it was', 'Assemble: belts use edge joints and a new Line up setting (Middles, Start, End) instead of hidden shifts', 'Assemble: any shift a belt still needs shows in its Nudge pad'], test: 'Send a box or cabinet to the map, take a belt off and draw it again between the same two edges. The part should land exactly where it was.' },
   { build: 112, when: '2026-12-11', added: [
     'Assemble: a Rounded box wall now arrives belted to the Bottom by a full side the same length as the Bottom edge, so taking the belt off and drawing it again between the same edges gives the same build. Before, it used a half side with a hidden shift that a belt drawn by hand did not get.',

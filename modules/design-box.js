@@ -2435,8 +2435,19 @@ function dzBoxParts(s) { const kind = s.kind || 'box', lid = dzBoxEngineSpec(s).
    higher, on a support top), with the outlines this module changed (the holed top, the slotted lid and rim) put in
    place of the engine's, each back in its own panel's coordinates; and the key handle, which the engine knows
    nothing of. */
-function dzBox3dModel(s, P) { if (P.error) return { error: P.error }; const e = P.e;
-  if (e.shape === 'book') return { error: 'The 3D view does not draw the book box yet.' };
+/* The book box in 3D: put together as Assemble puts it together when the box is sent, cover bent round its walls.
+   That takes a moment, so it is worked out once for each size and kept; redo() draws it when it is ready. */
+const DZ_BX_BOOK = { key: '', model: null, busy: '' };
+function dzBoxBook3d(P, redo) { const key = JSON.stringify(P.e);
+  if (DZ_BX_BOOK.key === key && DZ_BX_BOOK.model) return DZ_BX_BOOK.model;
+  if (DZ_BX_BOOK.busy !== key) { DZ_BX_BOOK.busy = key; (async () => { let M = null;
+    try { const objs = P.items.map(it => { const o = { id: dzId(), t: 'path', c: '#000000', name: it.name }; dzSetSubs(o, it.rings.map(r => ({ z: true, p: r.map(q => N(r2(q.x + it.dx), r2(q.y + it.dy))) }))); return o; });
+      const asm = await dzAsmFromModel(objs, { src: [{ e: P.e }] }, {}), AM = asm && dzAsmModel({ doc: { objs, asm } });
+      if (AM?.parts?.length) M = { parts: AM.parts.map(p => ({ name: p.name, rings: p.rings, t: p.t, m: p.m, bends: p.bends })) }; } catch (err) { console.warn(err); }
+    if (DZ_BX_BOOK.busy !== key) return; DZ_BX_BOOK.busy = ''; DZ_BX_BOOK.key = key; DZ_BX_BOOK.model = M || { error: 'The book box could not be drawn in 3D.' }; redo?.(); })(); }
+  return { error: 'Drawing the book box…' }; }
+function dzBox3dModel(s, P, redo) { if (P.error) return { error: P.error }; const e = P.e;
+  if (e.shape === 'book') return dzBoxBook3d(P, redo);
   const over = {}, sh = (r, d) => d ? r.map(x => x.map(q => ({ x: q.x + d.x, y: q.y + d.y }))) : r;
   for (const it of P.items) if (it.ov3) over[it.src3 || it.name] = sh(it.rings, it.shift);
   const src = [{ e }]; if (P.liftE) src.push({ e: P.liftE, only: ['Lid', 'Lid rim'], dy: P.pl.T });
@@ -2577,7 +2588,7 @@ function dzBoxDrawTop(el, s, fit, svgEl) { const svg = svgEl || $('#dz-appsvg', 
   svg.innerHTML = h; el._top = { p, CW, CD };
   const pad = Math.max(X, Z) * 0.08, fr = [-pad, -pad * 1.4, X + 2 * pad, Z + 2.6 * pad]; if (svgEl) return svgEl.setAttribute('viewBox', fr.map(r2).join(' ')); el._fit = fr; if (fit) el._zoomFit?.(); }
 function dzBoxPreview(el, s, fit = true) { const svg = $('#dz-appsvg', el), st = $('#dz-bxstat', el), P = dzBoxParts(s); el._box = P;
-  dzApp3d(el, s.view === '3d', () => dzBox3dModel(s, P));
+  dzApp3d(el, s.view === '3d', () => dzBox3dModel(s, P, () => { if (el._box === P && s.view === '3d') dzBoxPreview(el, s, false); el._wiz?.redo(false); }));
   if (P.error) { svg.innerHTML = ''; st.innerHTML = `<p class="dz-bxerr">${esc(P.error)}</p>`; $('#dz-bxsend', el).disabled = true; return; }
   if (s.view === 'top' && dzBoxTopOk(s)) { dzBoxDrawTop(el, s, fit); st.innerHTML = `<p class="muted tiny">${P.items.length} parts · ${r2(P.pl.T)} mm stock · drag a divider to move it, Shift for 10 mm steps</p>`; $('#dz-bxsend', el).disabled = false; return; }
   const big = Math.max(P.W, P.H), pad = big * 0.05, fs = big / 55;
@@ -2636,7 +2647,7 @@ function dzBoxWizSteps(s) { const kind = s.kind || 'box', lids = DZ_BOX_LIDS[kin
     .concat([{ k: 'mat', t: 'Material', secs: ['bx-mat'] }]); }
 function dzBoxWizard(el, s, onClick, onInput, apply, bindTop) {
   dzAppWizard(el, { title: 'New box', app: 'Box maker', steps: () => dzBoxWizSteps(s), form: () => dzBoxForm(s), presets: DZ_BOX_PRESETS, presetOn: () => s.preset || 'default', presetSize: dzBoxPresetSize,
-    preset: (id) => { dzBoxPreset(s, id); apply(); }, model: () => dzBox3dModel(s, el._box), onClick, onInput,
+    preset: (id) => { dzBoxPreset(s, id); apply(); }, model: () => dzBox3dModel(s, el._box, () => el._wiz?.redo(false)), onClick, onInput,
     flat: (svg) => { if (!dzBoxTopOk(s)) return ''; dzBoxDrawTop(el, s, false, svg); return (+s.cols || 1) > 1 || (+s.rows || 1) > 1 ? 'From above: drag a divider to size the compartments' : 'From above: set Across or Deep for compartments, then drag the dividers'; },
     bindFlat: (svg) => bindTop(svg, true), flatName: 'Top view',
     grid: { can: () => { const c = Math.round(+s.cols || 1), r = Math.round(+s.rows || 1); return { 'col+': c < 12, 'col-': c > 1, 'row+': r < 12, 'row-': r > 1,
@@ -2650,7 +2661,6 @@ async function dzBoxSend(el, s) { const P = el._box; if (!P || P.error) return;
     dzSetSubs(o, it.rings.map(r => ({ z: true, p: r.map(q => N(r2(q.x + it.dx + ox), r2(q.y + it.dy + oy))) }))); return o; });
   const name = `${kind} ${r2(s.w)}×${r2(s.h)}${s.kind === 'poly' ? '' : '×' + r2(s.d)}`;
   /* the parts arrive joined up on Assemble's map, as the app's 3D view has them */
-  /* a book box has no 3D view yet, but its parts know where they stand: Assemble is given those */
   let asm = null; try { asm = await dzAsmFromModel(objs, (s.kind || 'box') === 'box' && s.lid === 'book' && !P.error ? { src: [{ e: P.e }] } : dzBox3dModel(s, P), (s.kind || 'box') === 'poly' ? { kind: 'poly', sides: Math.max(3, Math.min(12, +s.sides || 6)) } : (s.kind || 'box') === 'box' && s.lid !== 'book' ? { kind: 'cube' } : {}); } catch (err) { console.warn(err); }
   const id = await Rec.insert('designs', { name, sheet_w: W, sheet_h: H, machine_id: m?.id || null, doc: JSON.stringify(asm ? { objs, asm } : { objs }) });
   toast(`${name}: ${objs.length} parts sent to a new design.${W > (+m?.bed_w || 400) || H > (+m?.bed_h || 400) ? ' The sheet was made bigger than your bed to fit them all.' : ''}`, 3200);
