@@ -82,7 +82,7 @@ async function dzSpApply(S) { if (!S.splitLine) return toast('Drag a line across
     try { dzAsmSplitFix(S, o, a, b, plan, pre); } catch (e) { console.warn(e); } }
   if (!n) { S.undo.pop(); return toast('That split would leave nothing on one side.'); }
   S.splitLine = null; S.sel = []; dzChanged(S); dzSpDraw(S);
-  toast(`${n} shape${n === 1 ? '' : 's'} split in two. In Assemble the halves come in joined; delete their split belt to separate them.`, 4000); }
+  toast(`${n} shape${n === 1 ? "" : "s"} split in two. In Assemble each stays one part, shown split on its card.`, 4000); }
 /* Pointer: drag a line; drag its ends to move them. Shift keeps it to 15 degree steps. */
 function dzSpDown(S, e, p) { const L = S.splitLine, t = 9 * dzPx(S);
   if (L) for (const [k, x, y] of [['0', L.x0, L.y0], ['1', L.x1, L.y1]]) if (Math.hypot(p.x - x, p.y - y) <= t) return { split: true, p0: p, end: k };
