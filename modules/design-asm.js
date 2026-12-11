@@ -98,6 +98,13 @@ function dzAsmSlotted(g, sl) { if (!sl?.length) return g;
   return { ...g, edges: [...g.edges, ...sl.map((s, k) => { const a = (+s.a || 0) * Math.PI / 180, L = Math.max(2, +s.L || 20), dx = Math.cos(a) * L / 2, dy = Math.sin(a) * L / 2;
     let A = { x: s.x - dx, y: s.y - dy }, B = { x: s.x + dx, y: s.y + dy }; if (s.kind === 'notch') { const k = Math.min(2, L / 4) / L, pa = { x: A.x + (A.x - B.x) * k, y: A.y + (A.y - B.y) * k }, pb = { x: B.x + (B.x - A.x) * k, y: B.y + (B.y - A.y) * k }; if (!solid(pb) && solid(pa)) [A, B] = [B, A]; }
     return { a: A, b: B, L, slot: k, side: s.side === 'in' ? 'in' : 'out', ...(s.kind === 'notch' ? { notch: 1 } : {}) }; })] }; }
+/* An outline edge used only in part (a and b: mm left off its start and end) or split in two or more (split: mm from
+   its start). The first piece keeps the edge's number; the others come after every other edge, slots included. */
+function dzAsmEdgeCut(g, ec) { if (!ec || !Object.keys(ec).length) return g; const edges = g.edges.slice(), more = [];
+  for (const [k, c] of Object.entries(ec)) { const i = +k, E = edges[i]; if (!E || E.slot != null || !c) continue; const L = E.L || 1, ux = (E.b.x - E.a.x) / L, uy = (E.b.y - E.a.y) / L, at = (t) => ({ x: E.a.x + ux * t, y: E.a.y + uy * t });
+    const t0 = Math.max(0, Math.min(L - 1, +c.a || 0)), t1 = Math.max(t0 + 1, L - Math.max(0, +c.b || 0)), cuts = (c.split || []).map(Number).filter(t => t > t0 + 0.5 && t < t1 - 0.5).sort((u, v) => u - v), ts = [t0, ...cuts, t1];
+    ts.slice(0, -1).forEach((u, n) => { const v = ts[n + 1], piece = { ...E, a: at(u), b: at(v), L: v - u, cut: i }; if (n) more.push({ ...piece, part: n }); else edges[i] = piece; }); }
+  return { ...g, edges: [...edges, ...more] }; }
 const dzAsmNewSlot = (g) => ({ x: r2(g.w / 2), y: r2(g.h / 2), a: 0, L: r2(Math.max(5, Math.min(g.w, g.h) * 0.3)), side: 'out' });
 /* The parts the map shows: every object with a closed outline, in board order, turned the way its card is. */
 /* Edges as they were. Each card keeps its part's edge list (middle as a fraction of the size, the angle and length),
@@ -145,7 +152,7 @@ function dzAsmSwap(S, A, id1, id2) { const P = dzAsmParts(S), g1 = S._asmGeo.get
   for (const c of Object.values(A.cards)) { if (c.to === id1) c.to = id2; else if (c.to === id2) c.to = id1; if (c.sit === id1) c.sit = id2; else if (c.sit === id2) c.sit = id1; } }
 function dzAsmParts(S) { const W = S._asmGeo ||= new WeakMap(), A = dzAsmDoc(S), out = [];
   S.doc.objs.forEach((o) => { if (o.t === 'text' || o.t === 'image') return; let g = W.get(o); if (g === undefined) { g = dzAsmGeo(o); W.set(o, g); } if (!g) return;
-    const c = A.cards?.[o.id]; let gx = dzAsmXf(dzAsmSlotted(g, c?.slots), c?.rot, c?.flip), bends = null;
+    const c = A.cards?.[o.id]; let gx = dzAsmXf(dzAsmEdgeCut(dzAsmSlotted(g, c?.slots), c?.type === 'flex' ? null : c?.ecut), c?.rot, c?.flip), bends = null;
     if (c?.type === 'flex' && c.bends?.length) { bends = dzAsmBendsXf(c.bends, g.w, g.h, c.rot, c.flip); gx = dzAsmBendSplit(gx, bends); }
     out.push({ o, g: gx, id: o.id, i: out.length, bends }); });
   return out; }
@@ -334,6 +341,94 @@ function dzAsmSlotWin(S, id) { const p = dzAsmParts(S).find(x => x.id === id); i
         z.x = r2(P.x + s * dir * Math.cos(ua) * L2 / 2); z.y = r2(P.y + s * dir * Math.sin(ua) * L2 / 2); }
       draw(L); guides(G); };
     const up = () => { svg.removeEventListener('pointermove', mv); svg.removeEventListener('pointerup', up); svg.removeEventListener('pointercancel', up); if (JSON.stringify(z) !== JSON.stringify(z0)) put(L); else draw(); };
+    svg.addEventListener('pointermove', mv); svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up); });
+  draw(); }
+/* ---------- Edges window: one part's outline edges, each its own colour, to set how each is used ----------
+   Which stretch of an edge counts (drag its ends in) and where it splits in two, the joint it gets (with fingers cut
+   into it and the edge it is belted to, from the joint tool), and for each belt on it the fold angle and the nudges. */
+function dzAsmEdgeWin(S, id, pick) { const p0 = dzAsmParts(S).find(x => x.id === id); if (!p0) return; const g = S._asmGeo?.get(p0.o) || p0.g, n0 = g.edges.length, pad = Math.max(g.w, g.h) * 0.1;
+  const flex = dzAsmCard(dzAsmDoc(S), p0).type === 'flex'; let sel = pick != null && pick < n0 ? pick : 0;
+  const card = () => dzAsmDoc(S).cards?.[id] || {}, cut = (i) => ({ a: 0, b: 0, split: [], ...(card().ecut?.[i] || {}) });
+  const putCut = (i, c, drop) => { dzAsmMut(S, (A) => { const cd = A.cards[id] || (dzAsmCardSet(S, A, id, 'x', dzAsmCard(A, p0).x), A.cards[id]);
+    /* splits change the extra edges after the slots: belts on them come off, as their edges are no longer the same */
+    if (drop) { const base = n0 + (cd.slots?.length || 0); A.links = A.links.filter(l => !(l.a[0] === id && l.a[1] >= base) && !(l.b[0] === id && l.b[1] >= base)); }
+    const e = cd.ecut ||= {}, clean = { ...(c.a > 0 ? { a: r2(c.a) } : {}), ...(c.b > 0 ? { b: r2(c.b) } : {}), ...(c.split?.length ? { split: c.split.map(r2).sort((u, v) => u - v) } : {}) };
+    if (Object.keys(clean).length) e[i] = clean; else delete e[i]; if (!Object.keys(e).length) delete cd.ecut; }); draw(); };
+  const d = dialog(`<div class="dz-bzwin"><div class="dz-wzhd"><b>Edges: ${esc(dzAsmName(S, p0.o, p0.i))}</b><span class="muted tiny">${r2(g.w)} × ${r2(g.h)} mm · tap an edge to set it. Drag its round ends in to use only part of it; drag a square split mark along it. Shift: 5 mm steps</span></div>
+    <svg class="dz-bzsvg" id="dz-edsvg" viewBox="${r2(-pad)} ${r2(-pad)} ${r2(g.w + 2 * pad)} ${r2(g.h + 2 * pad)}" preserveAspectRatio="xMidYMid meet"></svg>
+    <div id="dz-edset" class="dz-bzlist"></div><div class="row" style="justify-content:flex-end"><button type="button" class="btn primary" data-ed="done">Done</button></div></div>`, { wide: true });
+  const w = d.el, svg = $('#dz-edsvg', w), A0 = () => dzAsmDoc(S), part = () => dzAsmParts(S).find(x => x.id === id);
+  const lab = (i) => { const q = dzAsmPlugs(A0(), part())[i]; return q ? q : { lab: 'E' + (i + 1), col: '#888', cn: '' }; };
+  const draw = (live) => { const ring = (r) => 'M' + r.map(q => r2(q.x) + ' ' + r2(q.y)).join('L') + 'Z', fs = Math.max(g.w, g.h) / 18, hr = Math.max(g.w, g.h) / 45, sw = Math.max(g.w, g.h) / 90;
+    let out = `<path d="${g.rings.map(ring).join('')}" fill="#d9b98c" stroke="#5c4128" stroke-width="${r2(sw * 0.4)}" fill-rule="evenodd"/>`;
+    g.edges.forEach((E, i) => { const q = lab(i), c = i === sel && live ? live : cut(i), L = E.L || 1, ux = (E.b.x - E.a.x) / L, uy = (E.b.y - E.a.y) / L, at = (t) => ({ x: E.a.x + ux * t, y: E.a.y + uy * t }), on = i === sel;
+      const t0 = Math.max(0, +c.a || 0), t1 = L - Math.max(0, +c.b || 0), A = at(t0), B = at(t1), mx = (E.a.x + E.b.x) / 2, my = (E.a.y + E.b.y) / 2, nx = uy, ny = -ux, cx = g.c.x - mx, cy = g.c.y - my, sg = nx * cx + ny * cy > 0 ? -1 : 1;
+      out += `<line x1="${r2(E.a.x)}" y1="${r2(E.a.y)}" x2="${r2(E.b.x)}" y2="${r2(E.b.y)}" stroke="${q.col}" stroke-opacity=".3" stroke-width="${r2(sw * (on ? 2.2 : 1.6))}" data-edi="${i}" style="cursor:pointer"/>`
+        + `<line x1="${r2(A.x)}" y1="${r2(A.y)}" x2="${r2(B.x)}" y2="${r2(B.y)}" stroke="${q.col}" stroke-width="${r2(sw * (on ? 2.2 : 1.6))}" data-edi="${i}" style="cursor:pointer"/>`
+        + `<text pointer-events="none" x="${r2(mx + nx * sg * fs * 0.9)}" y="${r2(my + ny * sg * fs * 0.9 + fs * 0.35)}" font-size="${r2(fs)}" font-weight="700" text-anchor="middle" style="fill:${q.col};stroke:#fff;stroke-width:${r2(sw * 0.35)};paint-order:stroke">${esc(q.lab)}</text>`;
+      if (!on || flex) return;
+      out += [[A, 'a'], [B, 'b']].map(([P, k]) => `<circle cx="${r2(P.x)}" cy="${r2(P.y)}" r="${r2(hr)}" fill="#fff" stroke="${q.col}" stroke-width="2" vector-effect="non-scaling-stroke" data-edd="${k}" style="cursor:ew-resize"/>`).join('')
+        + (c.split || []).map((t, k) => { const P = at(+t); return `<rect x="${r2(P.x - hr)}" y="${r2(P.y - hr)}" width="${r2(hr * 2)}" height="${r2(hr * 2)}" fill="#111" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke" data-edd="s${k}" style="cursor:ew-resize"/>`; }).join(''); });
+    svg.innerHTML = out; if (live) return; panel(); };
+  const num = (k, l, v, tip, u = 'mm', attr = 'data-edn') => `<label class="dz-bznum" data-tip="${esc(tip)}"><span>${l}</span><input class="in" inputmode="decimal" ${attr}="${k}" value="${r2(+v || 0)}"><em>${u}</em></label>`;
+  const panel = () => { const A = A0(), E = g.edges[sel], q = lab(sel), c = cut(sel), cd = card(), j = cd.j?.[sel] || 'fingers', J = S.doc.board?.joint || {};
+    const belts = A.links.map((l, k) => [l, k]).filter(([l]) => (l.a[0] === id && l.a[1] === sel) || (l.b[0] === id && l.b[1] === sel)), P = dzAsmParts(S), nm = (e) => { const o = P.find(x => x.id === e[0]); return o ? dzAsmName(S, o.o, o.i) + ' ' + (dzAsmPlugs(A, o)[e[1]]?.lab || 'E' + (e[1] + 1)) : '?'; };
+    let h = `<div class="dz-bzrow"><b class="dz-bzno" style="background:${q.col}">${esc(q.lab)}</b><span>${r2(E.L)} mm${q.cn ? ' · ' + esc(q.cn) : ''}</span>`
+      + `<span class="dz-seg">${g.edges.map((_, i) => `<button type="button" class="dz-tb ${i === sel ? 'on' : ''}" data-edsel="${i}" style="border-color:${lab(i).col}">${esc(lab(i).lab)}</button>`).join('')}</span></div>`;
+    h += `<div class="dz-bzrow"><b>Use</b>` + (flex ? '<span class="muted tiny">A flex part splits its edges at its bends: set them in Set bends.</span>'
+      : num('a', 'From start', c.a, 'Leave this much off the start of the edge: belts join only the rest') + num('b', 'From end', c.b, 'Leave this much off the end of the edge')
+        + (c.split || []).map((t, k) => num('s' + k, 'Split ' + (k + 1), t, 'Where the edge splits, from its start: each piece gets its own plug and belt'))
+        + `<button type="button" class="dz-tb" data-ed="split" data-tip="Split this edge where it is longest, into two pieces each with its own plug">+ Split</button>`
+        + ((c.split || []).length ? `<button type="button" class="dz-tb" data-ed="unsplit" data-tip="Join the pieces back into one edge. Belts on the extra pieces come off">No splits</button>` : '')
+        + ((c.a || c.b) ? `<button type="button" class="dz-tb" data-ed="whole" data-tip="Use the whole edge again">Whole edge</button>` : '')) + `</div>`;
+    h += `<div class="dz-bzrow"><b>Joint</b><span class="dz-seg">${DZ_ASM_JOINTS.map(([k, l, t]) => `<button type="button" class="dz-tb ${j === k ? 'on' : ''}" data-edj="${k}" data-tip="${esc(t)}">${l}</button>`).join('')}</span></div>`
+      + `<div class="dz-bzrow"><b>Fingers</b>${num('fw', 'Width', J.w ?? 6, 'How wide each finger is, near enough: the edge is shared out evenly', 'mm', 'data-edf')}${num('ft', 'Depth', J.t ?? (+A.T || 3), 'How deep the fingers go: the sheet thickness', 'mm', 'data-edf')}${num('ff', 'Fit', J.fit ?? 0.1, 'Extra room so they push together: kerf and play', 'mm', 'data-edf')}`
+      + `<button type="button" class="dz-tb" data-ed="fingers" data-tip="Cut fingers into this edge of the shape and, if it is belted, the matching gaps into the edge it is belted to. Undo takes them out">Cut fingers</button></div>`;
+    h += belts.length ? belts.map(([l, k]) => `<div class="dz-bzrow"><b>Belt</b><span>${esc(nm(l.a))} → ${esc(nm(l.b))}${l.auto ? ' (joined by itself)' : ''}</span>`
+        + num('ang', 'Fold', l.ang ?? 90, 'How far the second part folds up off the first: 90 stands it square, 0 lays it flat', '°', 'data-edl="' + k + '" data-edk')
+        + num('ox', 'Along', l.ox, 'Slide it along the edge', 'mm', 'data-edl="' + k + '" data-edk') + num('oy', 'Out', l.oy, 'Move it out from the edge (+) or in (-)', 'mm', 'data-edl="' + k + '" data-edk') + num('oz', 'Up', l.oz, 'Lift it off the face (+) or sink it (-)', 'mm', 'data-edl="' + k + '" data-edk')
+        + `<button type="button" class="dz-tb" data-ed="unlink" data-k="${k}" data-tip="Take this belt off">Remove</button></div>`).join('')
+      : `<div class="dz-bzrow"><span class="muted tiny">No belt on this edge yet: drag from its plug on the card to another part's.</span></div>`;
+    $('#dz-edset', w).innerHTML = h; };
+  /* the design shape's own straight segment under an assemble edge (in board coordinates), for the joint tool */
+  const segOf = (o, E, x0, y0) => { const subs = dzToSubs(o); if (!subs) return null; const ax = E.a.x + x0, ay = E.a.y + y0, bx = E.b.x + x0, by = E.b.y + y0, L = E.L || 1, ux = (bx - ax) / L, uy = (by - ay) / L; let best = null;
+    subs.forEach((sb, si) => { if (!sb.z) return; const n = sb.p.length; for (let i = 0; i < n; i++) { const a = sb.p[i], b = sb.p[(i + 1) % n]; if (!dzJtStraight(a, b)) continue; const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < L * 0.85) continue;
+      if (Math.abs((dx * ux + dy * uy) / l) < 0.999) continue; const off = Math.abs((a[0] - ax) * uy - (a[1] - ay) * ux); if (off > 0.5) continue; if (!best || off < best.off) best = { si, i, off, a, b, l }; } });
+    if (!best) return null; const h = { o, subs, si: best.si, i: best.i, t: best.l / 2, L: best.l, A: best.a, B: best.b, u: [(best.b[0] - best.a[0]) / best.l, (best.b[1] - best.a[1]) / best.l], used: [!!best.a[7], !!best.b[7]] };
+    const polys = dzFlatten(subs).filter(r => r.z), m = [h.A[0] + h.u[0] * h.L / 2, h.A[1] + h.u[1] * h.L / 2], st = Math.min(0.5, h.L / 4); h.n = [-h.u[1], h.u[0]]; if (dzEvenOdd([m[0] + h.n[0] * st, m[1] + h.n[1] * st], polys)) h.n = [-h.n[0], -h.n[1]]; h.polys = polys; return h; };
+  const origin = (o) => { const r = dzFlatten(dzToSubs(o) || [], 0.2).filter(q => q.z && q.pts.length > 2).sort((u, v) => v.pts.length - u.pts.length), xs = [], ys = []; let big = null, ba = 0;
+    for (const q of r) { const a = Math.abs(q.pts.reduce((s2, p, k) => { const n = q.pts[(k + 1) % q.pts.length]; return s2 + p[0] * n[1] - n[0] * p[1]; }, 0)); if (a > ba) { ba = a; big = q; } }
+    for (const p of big?.pts || []) { xs.push(p[0]); ys.push(p[1]); } return [Math.min(...xs), Math.min(...ys)]; };
+  const cutFingers = () => { const A = A0(), mine = p0.o, E = g.edges[sel], [x0, y0] = origin(mine), h = segOf(mine, E, x0, y0);
+    if (!h) return toast('That edge is not one straight line in the drawing, or it already has a joint cut in it.', 3500);
+    const l = A.links.find(l => (l.a[0] === id && l.a[1] === sel) || (l.b[0] === id && l.b[1] === sel)), oe = l && (l.a[0] === id ? l.b : l.a), op = oe && dzAsmParts(S).find(x => x.id === oe[0]);
+    let h2 = null; if (op) { const g2 = S._asmGeo?.get(op.o); const E2 = g2?.edges[oe[1]]; if (E2) { const [a2, b2] = origin(op.o); h2 = segOf(op.o, E2, a2, b2); } }
+    const J = dzJoint(S), keep = { ...J }; Object.assign(J, { tool: 'row', mode: 'tabs', pair: false });
+    const plan = dzJtPlan(S, h); if (plan.err) { Object.assign(J, keep); return toast(plan.err, 3200); }
+    const plan2 = h2 ? dzJtPlan(S, h2, { count: plan.count, mode: 'tabs', phase: !J.phase }) : null; if (plan2?.err) { Object.assign(J, keep); return toast('Its partner: ' + plan2.err, 3200); }
+    dzPush(S); dzJtCut(S, h, plan); if (plan2) dzJtCut(S, h2, plan2); Object.assign(J, keep); dzChanged(S); if (S._asmEl) dzAsmDraw(S);
+    toast(`${plan.count} fingers of ${r2(plan.fw)} mm cut${h2 ? ', with the matching ones on ' + dzAsmName(S, op.o, op.i) : '. Belt this edge to its partner first to cut both together'}.`, 3500); draw(); };
+  w.addEventListener('click', (e) => { const b = e.target.closest('[data-ed],[data-edsel],[data-edj],[data-edi]'); if (!b) return; const c = cut(sel), E = g.edges[sel];
+    if (b.dataset.edi != null && b.tagName !== 'BUTTON') { sel = +b.dataset.edi; return draw(); }
+    if (b.dataset.edsel != null) { sel = +b.dataset.edsel; return draw(); }
+    if (b.dataset.edj) { return dzAsmMut(S, (A) => { const cd = A.cards[id] || (dzAsmCardSet(S, A, id, 'x', dzAsmCard(A, p0).x), A.cards[id]), m = cd.j ||= {}; if (b.dataset.edj === 'fingers') delete m[sel]; else m[sel] = b.dataset.edj; if (!Object.keys(m).length) delete cd.j; }), draw(); }
+    const a = b.dataset.ed; if (a === 'done') return d.close(true);
+    if (a === 'whole') return putCut(sel, { ...c, a: 0, b: 0 });
+    if (a === 'unsplit') return putCut(sel, { ...c, split: [] }, true);
+    if (a === 'split') { const ts = [+c.a || 0, ...(c.split || []), E.L - (+c.b || 0)].sort((u, v) => u - v); let k = 0; for (let i = 1; i < ts.length - 1; i++) if (ts[i + 1] - ts[i] > ts[k + 1] - ts[k]) k = i; return putCut(sel, { ...c, split: [...(c.split || []), r2((ts[k] + ts[k + 1]) / 2)] }, true); }
+    if (a === 'fingers') return cutFingers();
+    if (a === 'unlink') { const k = +b.dataset.k; dzAsmMut(S, (A) => { A.links.splice(k, 1); }); return draw(); } });
+  w.addEventListener('change', (e) => { const t = e.target, v = matNum(t.value); if (v == null) return; const E = g.edges[sel];
+    if (t.dataset.edn) { const c = cut(sel), k = t.dataset.edn; if (k === 'a' || k === 'b') c[k] = Math.max(0, Math.min(E.L - 2, v)); else { const i = +k.slice(1); c.split[i] = Math.max(0.5, Math.min(E.L - 0.5, v)); } return putCut(sel, c, k[0] === 's'); }
+    if (t.dataset.edf) { const J = dzJoint(S), k = { fw: 'w', ft: 't', ff: 'fit' }[t.dataset.edf]; J[k] = Math.max(k === 'fit' ? 0 : 0.2, v); dzSave(S); return; }
+    if (t.dataset.edk) { const k = +t.dataset.edl, f = t.dataset.edk; dzAsmMut(S, (A) => { const l = A.links[k]; if (!l) return; if (f === 'ang') l.ang = Math.max(-180, Math.min(180, v)); else if (v) l[f] = v; else delete l[f]; }); return draw(); } });
+  svg.addEventListener('pointerdown', (e) => { const h = e.target.closest('[data-edd]'); if (!h) return; e.preventDefault(); try { svg.setPointerCapture(e.pointerId); } catch {}
+    const k = h.dataset.edd, E = g.edges[sel], L = E.L || 1, ux = (E.b.x - E.a.x) / L, uy = (E.b.y - E.a.y) / L, M = svg.getScreenCTM().inverse(), tAt = (ev) => { const q = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(M); return (q.x - E.a.x) * ux + (q.y - E.a.y) * uy; };
+    const c = cut(sel); c.split = [...(c.split || [])]; const c0 = JSON.stringify(c);
+    const mv = (ev) => { let t = tAt(ev); if (ev.shiftKey) t = Math.round(t / 5) * 5; else t = Math.round(t * 2) / 2;
+      if (k === 'a') c.a = Math.max(0, Math.min(L - (+c.b || 0) - 2, t)); else if (k === 'b') c.b = Math.max(0, Math.min(L - (+c.a || 0) - 2, L - t)); else c.split[+k.slice(1)] = Math.max((+c.a || 0) + 0.5, Math.min(L - (+c.b || 0) - 0.5, t));
+      draw(c); };
+    const up = () => { svg.removeEventListener('pointermove', mv); svg.removeEventListener('pointerup', up); svg.removeEventListener('pointercancel', up); if (JSON.stringify(c) !== c0) putCut(sel, c, k[0] === 's'); else draw(); };
     svg.addEventListener('pointermove', mv); svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up); });
   draw(); }
 /* the Flex cut paths lying over a shape on the board: each one is a bend */
@@ -1238,6 +1333,7 @@ function dzAsmProps0(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S
     if (sel.edge != null && p.g.edges[sel.edge]?.slot != null) { et = `Slot ${p.g.edges[sel.edge].slot + 1}`; etip = 'Drag from it to the edge of the part that goes in it'; }
     else if (sel.edge != null && p.g.edges[sel.edge]) { et = `Edge ${sel.edge + 1} · ${r2(p.g.edges[sel.edge].L)} mm`; etip = 'How this edge is cut where it joins'; E = seg('joint', c.j[sel.edge] || 'fingers', DZ_ASM_JOINTS); }
     else E = `<p class="muted tiny">Click an edge on the card</p>`;
+    E += `<button type="button" class="btn small" data-as="edgewin" data-v="1" data-tip="Open a window with the shape, to set each edge: which part of it is used, where it splits, its joint and fingers, and how the parts belted to it fold">Set edges</button>`;
     { const lost = A.cards[p.id]?.lost || []; if (lost.length) E += `<div class="dz-aplost" data-tip="What was joined to these edges was deleted, so they are free again"><span>Left loose: ${lost.map(e => 'edge ' + (e + 1)).join(', ')}</span>${dzAp.btn('lostclear', '1', 'eraser', 'Clear the marks')}</div>`; }
     const pos = pad('Move this part on its own', ['nx', 'Across', c.nx, -500, 500], ['lift', 'Up', c.lift, -500, 500]).replace('data-asmr="nx,lift"', 'data-asmr="nx,lift,nz"') + `<div class="dz-apstp dz-apz" data-tip="Move it back (+) or forward (-) on its own. Shift moves 10 mm"><span>Back</span>${dzAp.btn('nzstep', '-1', 'fwd', 'Forward')}<span class="dz-apv"><input class="in" inputmode="decimal" data-asn="nz" value="${c.nz}" aria-label="Back"></span>${dzAp.btn('nzstep', '1', 'bwd', 'Back')}<i></i></div>`
       + seg('over', c.over ? '1' : '0', [['0', 'As placed', 'The part faces the way its joins put it'], ['1', 'Turned over', 'Turned over end for end about its own middle, on its own']]);
@@ -1339,6 +1435,7 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
       if (k === 'lidto') return dzAsmMut(S, (A) => dzAsmCardSet(S, A, sel.card, 'to', v));
       if (k === 'bendwin') return dzAsmBendWin(S, sel.card);
       if (k === 'slotwin') return dzAsmSlotWin(S, sel.card);
+      if (k === 'edgewin') { const n0 = S._asmGeo?.get(dzAsmParts(S).find(x => x.id === sel.card)?.o)?.edges.length || 0; return dzAsmEdgeWin(S, sel.card, sel.edge != null && sel.edge < n0 ? sel.edge : null); }
       if (k === 'type' || k === 'opens') return dzAsmMut(S, (A) => { dzAsmCardSet(S, A, sel.card, k, v); if (k === 'opens' && A.cards[sel.card]?.pos === 'top') dzAsmPlaceLinks(S, A); });
       if (k === 'akind') return dzAsmMut(S, (A) => { if (A.kind === v) return; A.kind = v; if (v === 'poly') A.sides ||= 6; for (const c of Object.values(A.cards)) delete c.pos; });
       if (k === 'posnext') return dzAsmMut(S, (A) => { const L = dzAsmPlaces(A), i = L.findIndex(x => x[0] === A.cards[sel.card]?.pos); dzAsmPlace(S, A, sel.card, L[(i + 1) % L.length][0]); });
