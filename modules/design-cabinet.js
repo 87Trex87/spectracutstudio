@@ -155,6 +155,9 @@ function dzCabForm(el, s) {
         + (gl === 'window' ? num('glassW', 'Frame', s.glassW || 40, 'How wide the frame round each window is', 15, 150) : '') : ''), false); }
   h += sec('cab-hw', 'Handles and catches', `${hd('Handle', 'The pull on every door and drawer front')}${seg('handle', s.handle || 'cutout', DZ_BOX.handles)}`
     + (kind !== 'drawer' ? `${hd('Door catch', 'What keeps a door shut')}${seg('doorCatch', s.doorCatch || 'none', DZ_BOX.doorCatches)}` : '')
+    /* how closely each drawer fills its opening: the box engine's drawerFit, 0 the usual clearance to 1 no gap. The engine runs
+       without kerf here (it is added at Export), so there is no press-fit range past 1 */
+    + (kind !== 'cupboard' ? (() => { const t = Math.max(0, Math.min(1, +s.drawerFit || 0)), g = Math.max(0.5, (+s.fit || 0) + 0.3) * (1 - t); return num('drawerFit', 'Drawer fit', t, `How tight each drawer fits its opening: 0 leaves the usual gap, 1 no gap at all (kerf is added at Export). Now ${r2(g)} mm each side`, 0, 1, 0.05, ''); })() : '')
     + (kind !== 'cupboard' ? `${hd('Drawer catch', 'What keeps a drawer shut')}${seg('drawerCatch', s.drawerCatch === 'grip' ? 'grip' : 'none', [['none', 'None', 'The drawers just slide'], ['grip', 'Catch', 'Two tabs off each drawer press into notches a hair narrower than them, so it stays shut']])}` : ''), false);
   h += sec('cab-mat', 'Material', num('t', 'Thick', s.t, 'The sheet thickness', 1, 12, 0.5) + num('finger', 'Finger', s.finger, 'About how wide each finger is', 3, 40) + num('fit', 'Fit', s.fit, 'Extra gap in every joint. Kerf is added at Export, not here', 0, 1, 0.05), false, `${r2(s.t)} mm`);
   if (kind !== 'drawer') h += hd(kind === 'cabinet' ? 'Click a section in the front view' : 'Drag the lines in the front view', 'Drag a line between two sections to trade size between them, the right or bottom edge to change the whole, or a shelf to move it. Shift moves 10 mm at a time');
