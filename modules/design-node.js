@@ -72,12 +72,62 @@ function dzNodeDown(S, e, p, ctx) {
     return S.nsel.has(key) ? { nn: h, p0: p, o0, snap } : null; }
   return { nseg: h, p0: p, o0, snap, ctrl: dzMod(S, e, 'ctrl') };
 }
+/* ---------- Node snapping: a dragged node catches on nodes, on any point of a path, and lines up level or plumb
+   with other nodes. With Shift it keeps its 45° line and catches where that line crosses a path or passes a node.
+   Its settings are the user's own, kept on this device. ---------- */
+function dzNSnap() { let v = {}; try { v = JSON.parse(localStorage.getItem('dzNodeSnap') || '{}'); } catch {} return { on: 1, nodes: 1, paths: 1, line: 1, own: 1, ...v }; }
+function dzNSnapSet(v) { localStorage.setItem('dzNodeSnap', JSON.stringify({ ...dzNSnap(), ...v })); }
+async function dzNSnapDlg(S) { const N = dzNSnap();
+  const d = dialog(`<h2>Node snapping</h2>
+    ${toggle('ns-on', 'Snap while dragging nodes', !!N.on, 'Hold Alt to drag freely.')}
+    ${toggle('ns-nodes', 'To nodes', !!N.nodes, 'Drop exactly on another node.')}
+    ${toggle('ns-paths', 'To paths', !!N.paths, 'Drop anywhere along an outline. With Shift, where the 45° line crosses one.')}
+    ${toggle('ns-line', 'Line up with nodes', !!N.line, 'Level or plumb with another node, shown by a guide.')}
+    ${toggle('ns-own', 'Include this path', !!N.own, 'Its own other nodes and outline count too.')}
+    <div class="row end"><button class="btn" data-x="0">Cancel</button><button class="btn primary" data-x="1">Done</button></div>`);
+  d.el.addEventListener('click', (e) => { const b = e.target.closest('[data-x]'); if (b) d.close(b.dataset.x === '1'); });
+  if (!await d.done) return; const c = (id) => $('#' + id, d.el).checked ? 1 : 0;
+  dzNSnapSet({ on: c('ns-on'), nodes: c('ns-nodes'), paths: c('ns-paths'), line: c('ns-line'), own: c('ns-own') }); dzPanel(S); }
+/* what the drag of path o (as o0 was) can catch: points, and segments of outlines; the picked nodes and the
+   segments touching them are left out, as they move */
+function dzNSnapTargets(S, o0, picks) { const N = dzNSnap(), pts = [], segs = [], moving = new Set(picks.map(([si, ni]) => dzNK(si, ni)));
+  for (const ob of S.doc.objs) { const own = ob.id === o0.id; if (own && !N.own) continue; let subs; try { subs = own ? o0.subs : dzToSubs(ob); } catch { continue; } if (!subs) continue;
+    const xf = own || ob.t === 'path' ? null : ob; /* shapes other than paths: dzToSubs gives sheet points already */
+    subs.forEach((s, si) => { if (s.p.length > 600) return;
+      s.p.forEach((n, ni) => { if (!(own && moving.has(dzNK(si, ni)))) pts.push([n[0], n[1]]); });
+      if (!N.paths) return;
+      for (const [i, j] of dzSegs(s)) { if (own && (moving.has(dzNK(si, i)) || moving.has(dzNK(si, j)))) continue; const a = s.p[i], b = s.p[j], k = 12;
+        let q0 = { x: a[0], y: a[1] }; for (let t = 1; t <= k; t++) { const q1 = dzBezAt(a, b, t / k); segs.push([q0.x, q0.y, q1.x, q1.y]); q0 = q1; } } }); }
+  return { pts, segs }; }
+/* the snapped spot for a node dragged to q; ray: {x, y, ux, uy} when Shift holds it on a line. Returns {x, y, g} */
+function dzNSnapAt(S, T, q, ray) { const N = dzNSnap(), tol = 9 * dzPx(S); let best = null, bd = tol;
+  const take = (x, y, dd, g) => { if (dd < bd) { bd = dd; best = { x, y, g }; } };
+  if (ray) { const { ux, uy } = ray, along = (x, y) => (x - ray.x) * ux + (y - ray.y) * uy;
+    if (N.nodes) for (const [x, y] of T.pts) { const t = along(x, y); if (t <= 0) continue; const px = ray.x + ux * t, py = ray.y + uy * t; if (Math.hypot(px - x, py - y) < tol) take(px, py, Math.abs(t - along(q.x, q.y)), ['p', x, y]); }
+    if (N.paths) for (const [ax, ay, bx, by] of T.segs) { const ex = bx - ax, ey = by - ay, den = ux * ey - uy * ex; if (Math.abs(den) < 1e-9) continue;
+      const t = ((ax - ray.x) * ey - (ay - ray.y) * ex) / den, s = ((ax - ray.x) * uy - (ay - ray.y) * ux) / den; if (t > 0 && s >= 0 && s <= 1) take(ray.x + ux * t, ray.y + uy * t, Math.abs(t - along(q.x, q.y)), ['x']); }
+    return best; }
+  if (N.nodes) for (const [x, y] of T.pts) take(x, y, Math.hypot(x - q.x, y - q.y) * 0.7, ['p', x, y]);
+  if (best) return best;
+  if (N.paths) for (const [ax, ay, bx, by] of T.segs) { const ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey || 1, t = Math.max(0, Math.min(1, ((q.x - ax) * ex + (q.y - ay) * ey) / L2)), x = ax + t * ex, y = ay + t * ey; take(x, y, Math.hypot(x - q.x, y - q.y), ['x']); }
+  if (best) return best;
+  if (N.line) { let lx = null, ly = null, dx = tol, dy = tol; for (const [x, y] of T.pts) { if (Math.abs(x - q.x) < dx) { dx = Math.abs(x - q.x); lx = [x, y]; } if (Math.abs(y - q.y) < dy) { dy = Math.abs(y - q.y); ly = [x, y]; } }
+    if (lx || ly) return { x: lx ? lx[0] : q.x, y: ly ? ly[1] : q.y, g: ['l', lx, ly] }; }
+  return null; }
+function dzNSnapGuide(S, sn, q) { const h = $('#dz-h', S.el); if (!h || !sn) return; const k = dzPx(S); let out = `<circle class="dz-nsg" cx="${sn.x}" cy="${sn.y}" r="${5 * k}"/>`;
+  if (sn.g[0] === 'p') out += `<rect class="dz-nsg" x="${sn.g[1] - 4 * k}" y="${sn.g[2] - 4 * k}" width="${8 * k}" height="${8 * k}"/>`;
+  if (sn.g[0] === 'l') { if (sn.g[1]) out += `<line class="dz-nsg" x1="${sn.g[1][0]}" y1="${sn.g[1][1]}" x2="${sn.x}" y2="${sn.y}"/>`; if (sn.g[2]) out += `<line class="dz-nsg" x1="${sn.g[2][0]}" y1="${sn.g[2][1]}" x2="${sn.x}" y2="${sn.y}"/>`; }
+  h.insertAdjacentHTML('beforeend', out); }
 function dzNodeMove(S, e, p, d) {
   if (d.nbox) { S.nbox = { a: d.p0, b: p }; return dzHandles(S); }
   const o = dzOne(S); if (!o) return; o.subs = JSON.parse(JSON.stringify(d.o0.subs));
-  if (d.nn) { let q = p;
-    if (!dzMod(S, e, 'alt') && !dzMod(S, e, 'shift')) { const n0 = d.o0.subs[d.nn.si].p[d.nn.ni]; S._snapPts ||= dzSnapPts(S, new Set([o.id])); const s = dzSnapPt(S, { x: n0[0] + p.x - d.p0.x, y: n0[1] + p.y - d.p0.y }, new Set([o.id]), e); q = { x: d.p0.x + s.x - n0[0], y: d.p0.y + s.y - n0[1] }; }
-    let dx = q.x - d.p0.x, dy = q.y - d.p0.y; if (dzMod(S, e, 'shift')) [dx, dy] = dz45(dx, dy);
+  let sn = null;
+  if (d.nn) { let q = p; const n0 = d.o0.subs[d.nn.si].p[d.nn.ni], alt = dzMod(S, e, 'alt'), sh = dzMod(S, e, 'shift');
+    if (!alt && dzNSnap().on) { d.T ||= dzNSnapTargets(S, d.o0, dzNPicks(S)); let w = { x: n0[0] + p.x - d.p0.x, y: n0[1] + p.y - d.p0.y }, ray = null;
+      if (sh) { const [ex, ey] = dz45(w.x - n0[0], w.y - n0[1]), L = Math.hypot(ex, ey); if (L > 1e-6) { ray = { x: n0[0], y: n0[1], ux: ex / L, uy: ey / L }; w = { x: n0[0] + ex, y: n0[1] + ey }; } }
+      sn = dzNSnapAt(S, d.T, w, ray); if (sn) q = { x: d.p0.x + sn.x - n0[0], y: d.p0.y + sn.y - n0[1] }; }
+    else if (!alt && !sh) { S._snapPts ||= dzSnapPts(S, new Set([o.id])); const s = dzSnapPt(S, { x: n0[0] + p.x - d.p0.x, y: n0[1] + p.y - d.p0.y }, new Set([o.id]), e); q = { x: d.p0.x + s.x - n0[0], y: d.p0.y + s.y - n0[1] }; }
+    let dx = q.x - d.p0.x, dy = q.y - d.p0.y; if (sh && !sn) [dx, dy] = dz45(dx, dy);
     for (const [si, ni] of dzNPicks(S)) { const n = o.subs[si]?.p[ni]; if (n) for (const j of [0, 2, 4]) { n[j] = r2(n[j] + dx); n[j + 1] = r2(n[j + 1] + dy); } } }
   else if (d.nh) { const { si, ni, side } = d.nh, n = o.subs[si].p[ni], j = side === 'i' ? 2 : 4, n0 = d.o0.subs[si].p[ni];
     let hx = n0[j] - n0[0] + p.x - d.p0.x, hy = n0[j + 1] - n0[1] + p.y - d.p0.y; if (dzMod(S, e, 'shift')) [hx, hy] = dz45(hx, hy);
@@ -87,7 +137,7 @@ function dzNodeMove(S, e, p, d) {
     if (d.ctrl) { for (const n of [a, b]) for (const q of [0, 2, 4]) { n[q] = r2(n[q] + dx); n[q + 1] = r2(n[q + 1] + dy); } }
     else { const t = Math.max(0.08, Math.min(0.92, d.nseg.t)), u = 1 - t, Nn = 3 * u * u * u * t + 3 * u * t * t * t;   /* the point under the pointer follows it */
       a[4] = r2(a[4] + dx * u / Nn); a[5] = r2(a[5] + dy * u / Nn); b[2] = r2(b[2] + dx * t / Nn); b[3] = r2(b[3] + dy * t / Nn); dzHandleFollow(a, 'o'); dzHandleFollow(b, 'i'); } }
-  dzSetSubs(o, o.subs); dzRedrawObj(S, o); dzHandles(S); dzHud(S);
+  dzSetSubs(o, o.subs); dzRedrawObj(S, o); dzHandles(S); dzHud(S); dzNSnapGuide(S, sn);
 }
 function dzNodeUp(S, d) {
   const o = dzOne(S);
@@ -113,6 +163,8 @@ function dzNodeKey(S, e, k) {
 
 /* The node bar's actions, on every picked node (or the whole path where it says so). */
 function dzNodeAct(S, a) {
+  if (a === 'n-snap') { dzNSnapSet({ on: dzNSnap().on ? 0 : 1 }); return dzPanel(S); }
+  if (a === 'n-snapo') return dzNSnapDlg(S);
   const o = dzOne(S); if (!o || o.t !== 'path') return; S.nsel ||= new Set(); const P = dzNPicks(S);
   const done = () => { dzSetSubs(o, o.subs); dzChanged(S); };
   if (a === 'n-all') { S.nsel = new Set(o.subs.flatMap((s, si) => s.p.map((_, ni) => dzNK(si, ni)))); dzHandles(S); return dzPanel(S); }
