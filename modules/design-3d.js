@@ -159,7 +159,8 @@ function dz3dPose(V) {
   for (const p of V.parts) { const k = p.role === 'tray' ? V.trayT : p.role ? V.openT : 0; let m = p.base.clone(); if (p.bends?.length) dz3dBendPose(p, k);
     if (k && p.turn) { const { o, ax, a } = p.turn, R = new THREE.Matrix4().makeRotationAxis(ax, a * k * Math.PI / 180);
       m = new THREE.Matrix4().makeTranslation(o.x, o.y, o.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-o.x, -o.y, -o.z)).multiply(m); }
-    else if (k && p.move) m = new THREE.Matrix4().makeTranslation(p.move.x * k, p.move.y * k, p.move.z * k).multiply(m);
+    /* a lid that lifts and tilts has both: it turns, then the whole lifts */
+    if (k && p.move) m = new THREE.Matrix4().makeTranslation(p.move.x * k, p.move.y * k, p.move.z * k).multiply(m);
     /* a bent part joined by one flat stretch keeps that stretch where it was joined while its hinges open */
     if (k && p.bends?.length && p.bendAt) m.multiply(dz3dBendFrame(p.bends, p.t, 0, p.bendAt.x, p.bendAt.y)).multiply(dz3dBendFrame(p.bends, p.t, k, p.bendAt.x, p.bendAt.y).invert());
     p.mesh.matrix.copy(m); p.mesh.matrixWorldNeedsUpdate = true; } }
@@ -185,7 +186,7 @@ function dz3dFrameDraw(V) { if (!V.renderer || V.box.hidden) return;
   const w = V.box.clientWidth, h = V.box.clientHeight; if (!w || !h) return;
   const R = V.renderer; if (R.domElement.width !== Math.round(w * R.getPixelRatio()) || R.domElement.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false);
   /* ease the lid and tray toward where they are going */
-  let more = false; for (const k of ['open', 'tray']) { const d = V[k] - V[k + 'T']; if (Math.abs(d) > 0.002) { V[k + 'T'] += d * 0.18; more = true; } else V[k + 'T'] = V[k]; }
+  let more = false; for (const k of ['open', 'tray']) { const d = V[k] - V[k + 'T']; if (Math.abs(d) > 0.002) { V[k + 'T'] += d * Math.min(0.9, 0.18 * (k === 'open' ? V.speed || 1 : 1)); more = true; } else V[k + 'T'] = V[k]; }
   dz3dPose(V);
   /* zoom stays between close up and a few times the fitted view; the view cannot be dragged far off the model */
   const o = V.orb, sz = V.size || new THREE.Vector3(200, 200, 200), rr = Math.max(sz.x, sz.y, sz.z), fit = rr * 2.6 + 60;

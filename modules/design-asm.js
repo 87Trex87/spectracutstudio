@@ -716,7 +716,7 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z), slotEnd = (e) => by.get(e[0]).g.edges[e[1]].slot != null;
   /* v2: a belt on a slot line is read from the slot, whichever end it was dragged from */
   const links = (A.links || []).filter(l => by.get(l.a[0])?.g.edges[l.a[1]] && by.get(l.b[0])?.g.edges[l.b[1]] && l.a[0] !== l.b[0]).map(l => v2 && slotEnd(l.b) && !slotEnd(l.a) ? { ...l, a: l.b, b: l.a } : l);
-  const placed = new Map(), out = [];
+  const placed = new Map(), out = []; let speed = 0;
   const tf = (m, q) => V3(q.x, q.y, 0).applyMatrix4(m);
   /* a bent part: where one of its flat stretches went, so a belt on that stretch's edge reads it there (virt), and a part
      placed by one of its stretches is moved back so that stretch lands on the belt (real) */
@@ -753,7 +753,11 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
       /* a lid's own settings: how far it swings and which way, how high it lifts, how far and which way it slides */
       const la = (+dc.lswing || 105) * (dc.lsdir === -1 ? -1 : 1), up = +dc.lup > 0 ? +dc.lup : Math.max(40, span * 0.5), sl = +dc.lslide > 0 ? +dc.lslide : span * 0.8;
       const way = { out: F.d.clone(), in: F.d.clone().negate(), left: (F.E || ax).clone().negate(), right: (F.E || ax).clone() }[dc.lsway || 'out'] || F.d.clone();
-      mv = op === 'hinged' ? { role: cd.type, turn: { o: cd.type === 'door' ? Array.isArray(dc.piv) ? V3(...dc.piv).applyMatrix4(F.m) : F.O.clone().addScaledVector(F.d, T / 2).addScaledVector(F.nc, T / 2) : F.O.clone(), ax, a: cd.type === 'door' ? -sw : -la } } : op === 'lift' ? { role: 'lid', move: V3(0, up, 0) } : { role: 'lid', move: way.normalize().multiplyScalar(sl) }; }
+      /* the lid's hinge line: on its edge, or set back behind it (+) and up (+) */
+      const un = F.nc.clone(); if (un.y < 0) un.negate(); const lo = F.O.clone().addScaledVector(F.d, -(+dc.lhb || 0)).addScaledVector(un, +dc.lhu || 0), tilt = +dc.ltilt || 0;
+      mv = op === 'hinged' ? { role: cd.type, turn: { o: cd.type === 'door' ? Array.isArray(dc.piv) ? V3(...dc.piv).applyMatrix4(F.m) : F.O.clone().addScaledVector(F.d, T / 2).addScaledVector(F.nc, T / 2) : lo, ax, a: cd.type === 'door' ? -sw : -la } }
+        : op === 'lift' ? { role: 'lid', move: V3(0, up, 0), ...(tilt ? { turn: { o: lo, ax, a: -tilt } } : {}) } : { role: 'lid', move: way.normalize().multiplyScalar(sl) };
+      if (cd.type === 'lid' && +dc.lspeed > 0) speed = Math.max(speed || 0, +dc.lspeed); }
     mv ||= anim(cd); const [Mr, Nr, bm] = real(F.m, F.nc, ch, ce); put(ch, Mr, Nr, { ...(mv || {}), ...(bm ? { bendAt: bm } : {}) }); return mv || {}; };
   /* roots: floors first, then the parts with the most links; each group of linked parts set beside the last */
   /* the part an app's places were taken from stays the one the build starts from, so taking a belt off moves nothing else */
@@ -828,7 +832,7 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
   for (const it of out) { const cd = A.cards[it.id]; if (cd?.type !== 'flex' || !cd.bends?.length) continue; it.bends = by.get(it.id)?.bends || cd.bends; if (!it.role && cd.bends.some(z => z.kind === 'hinge')) it.role = 'bend'; }
   /* a card's eye hides its part from the 3D view only: everything joined to it stays where it is */
   const hid = (id) => !!A.cards[id]?.hide, knobOf = (id) => { const c = dzAsmCard(A, by.get(id)); return c.type === 'handle' ? dzAsmHost(A, parts, c) : null; };
-  return { parts: out.filter(o => !hid(o.id) && !hid(knobOf(o.id))), all: out, pl: { T }, placed }; }
+  return { parts: out.filter(o => !hid(o.id) && !hid(knobOf(o.id))), all: out, pl: { T }, placed, speed: speed || 1 }; }
 
 /* ---------- Box maker and cabinet maker: sent already joined up ----------
    The app's own 3D model says where every part goes. Two parts' edges that lie along each other (parallel, within
@@ -1146,7 +1150,7 @@ function dzAsmDraw(S, only) { const ov = S._asmEl; if (!ov) return; if (!only &&
   $('[data-a="asm-undo"]', ov).disabled = !S.undo.length; $('[data-a="asm-redo"]', ov).disabled = !S.redo.length;
   if (only === 'map') return; if (S.asmUI.full === 'map') return dz3dHide(ov);
   const go = () => { const model = window.THREE ? dzAsmModel(S) : null; if (!model) return dz3dLoad().then(go).catch(() => dz3dShow(ov, { error: 'The 3D view needs the internet the first time, to fetch its drawing library.' }));
-    dz3dShow(ov, model); const V = ov._3d; V.onPick = (p) => { S.asmUI.sel = p ? { card: p.id } : null; dzAsmDraw(S, 'map'); dzAsmProps(S); dz3dHi(V, p?.id); }; dz3dHi(V, S.asmUI.sel?.card); };
+    dz3dShow(ov, model); const V = ov._3d; V.speed = model.speed || 1; V.onPick = (p) => { S.asmUI.sel = p ? { card: p.id } : null; dzAsmDraw(S, 'map'); dzAsmProps(S); dz3dHi(V, p?.id); }; dz3dHi(V, S.asmUI.sel?.card); };
   go(); }
 function dzAsmFitView(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S), svg = $('#dz-asmsvg', ov), r = svg.getBoundingClientRect();
   let x0 = 0, y0 = 0, x1 = 400, y1 = 300; if (P.length) { const C = P.map(p => dzAsmCard(A, p)); x0 = Math.min(...C.map(c => c.x)); y0 = Math.min(...C.map(c => c.y)); x1 = Math.max(...C.map(c => c.x + DZ_ASM_CW)); y1 = Math.max(...C.map(c => c.y + c.h)); }
@@ -1316,9 +1320,12 @@ function dzAsmProps0(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S
       L += hd('Opens') + seg('opens', c.opens, DZ_ASM_OPENS);
       if (c.opens === 'hinged') L += stp('lswing', 'Swing', +lc.lswing || 105, 'How far it swings open, in degrees: 90 stands it straight up, 180 lays it flat back', 0, 180, 5, 105, '°')
         + seg('lsdir', lc.lsdir === -1 ? '-1' : '1', [['1', 'Up and over', 'It swings up, away from the box'], ['-1', 'Other way', 'It swings the other way, down into the box']], (id) => DZ_ASM_SIC[id === '1' ? 'turnr' : 'turnl']);
-      else if (c.opens === 'lift') L += stp('lup', 'Lift', +lc.lup > 0 ? +lc.lup : r2(Math.max(40, sp * 0.5)), 'How high it lifts off, in mm', 1, 1000, 5, r2(Math.max(40, sp * 0.5)));
+      else if (c.opens === 'lift') L += stp('lup', 'Lift', +lc.lup > 0 ? +lc.lup : r2(Math.max(40, sp * 0.5)), 'How high it lifts off, in mm', 1, 1000, 5, r2(Math.max(40, sp * 0.5)))
+        + stp('ltilt', 'Tilt', +lc.ltilt || 0, 'Tip it up about the edge it is belted to as it lifts, in degrees: 0 lifts it flat', -90, 90, 5, 0, '°');
       else L += stp('lslide', 'Slide', +lc.lslide > 0 ? +lc.lslide : r2(sp * 0.8), 'How far it slides out, in mm', 1, 2000, 5, r2(sp * 0.8))
         + seg('lsway', lc.lsway || 'out', [['out', 'Out', 'Away from the edge it is belted to'], ['in', 'In', 'Toward the edge it is belted to'], ['left', 'Left', 'Along that edge one way'], ['right', 'Right', 'Along that edge the other way']]);
+      if (c.opens === 'hinged' || (c.opens === 'lift' && +lc.ltilt)) L += hd('Hinge line', 'Where it turns: on the edge it is belted to, or set back behind it and up, like a hinge mounted on the back') + stp('lhb', 'Back', +lc.lhb || 0, 'Move the hinge line back behind the edge (+) or in over the lid (-), in mm', -200, 200, 1, 0) + stp('lhu', 'Up', +lc.lhu || 0, 'Move the hinge line up (+) or down (-), in mm', -200, 200, 1, 0);
+      L += stp('lspeed', 'Speed', +lc.lspeed || 1, 'How quickly it opens in the 3D view: 1 is normal, 0.25 slow, 3 quick', 0.1, 5, 0.25, 1, '×');
       L += `<p class="muted tiny dz-aphint">Open in the 3D view shows it.</p>`; }
     if (c.type === 'flex') { const n = dzAsmFlexCuts(S, p.o), bz = A.cards[p.id]?.bends || [], nh = bz.filter(z => z.kind === 'hinge').length;
       L += `<p class="muted tiny dz-aphint">${n ? `There ${n === 1 ? 'is 1 bend cut' : 'are ' + n + ' bend cuts'} added to this shape.` : 'There is no bend cut on this shape yet. Draw a rectangle where it bends, select it and use Flex cut.'}</p>`
@@ -1462,6 +1469,8 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
     if (k === 'swing') { if (sel.card) dzAsmCardSet(S, A, sel.card, 'swing', Math.max(0, Math.min(180, v))); }
     else if (k === 'lswing') { if (sel.card) dzAsmCardSet(S, A, sel.card, 'lswing', Math.max(0, Math.min(180, v))); }
     else if (k === 'lup' || k === 'lslide') { if (sel.card) dzAsmCardSet(S, A, sel.card, k, Math.max(1, v)); }
+    else if (k === 'ltilt' || k === 'lhb' || k === 'lhu') { if (sel.card) { if (v) dzAsmCardSet(S, A, sel.card, k, Math.max(-200, Math.min(200, v))); else delete A.cards[sel.card]?.[k]; } }
+    else if (k === 'lspeed') { if (sel.card) dzAsmCardSet(S, A, sel.card, k, Math.max(0.1, Math.min(5, v))); }
     else if (/^h[xyz]$/.test(k)) { const l = sel.card && dzAsmHingeLink(S, A, sel.card); if (l) { const f = { hx: 'ox', hy: 'oy', hz: 'oz' }[k]; if (v) l[f] = v; else delete l[f]; } }
     else if (k === 'sx' || k === 'sz' || k === 'sy' || k === 'nx' || k === 'nz') { if (sel.card) dzAsmCardSet(S, A, sel.card, k, v); } else if (k === 'T') A.T = v; else if (k === 'lift') { if (sel.card) dzAsmCardSet(S, A, sel.card, 'lift', v); } else if (A.links[sel.link]) A.links[sel.link][k] = v;
     dzSave(S); dzAsmDraw(S, '3d'); });
