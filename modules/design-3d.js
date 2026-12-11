@@ -136,7 +136,19 @@ function dz3dBuild(V, model) { $('.dz-3dmsg', V.box).hidden = true;
 /* One part shown picked, in the accent colour (Assemble). */
 function dz3dHi(V, id) { if (!V) return; V.hiId = id; if (!V.parts || !window.THREE) return;
   const hi = V.matHi ||= new THREE.MeshStandardMaterial({ color: '#e89a45', emissive: 0x3a2000, roughness: 0.7, metalness: 0, side: THREE.DoubleSide });
-  for (const p of V.parts) if (p.mesh && V.mat) p.mesh.material = id && p.id === id ? hi : V.mat; V.draw?.(); }
+  for (const p of V.parts) if (p.mesh && V.mat) p.mesh.material = id && p.id === id ? hi : V.mat;
+  /* the picked part's edges, each a solid bar in its edge colour on both faces, so it shows which way the part faces */
+  if (V.hiG) { V.hiG.parent?.remove(V.hiG); V.hiG.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); V.hiG = null; }
+  const P = id && V.parts.find(p => p.id === id), E = P?.mesh && V.hiEdges?.(id);
+  if (E?.length) { const G = V.hiG = new THREE.Group(), t = P.t || 3, c = E.reduce((s, e) => s.add(new THREE.Vector2(e.a.x + e.b.x, e.a.y + e.b.y)), new THREE.Vector2()).multiplyScalar(0.5 / E.length);
+    const span = Math.max(...E.map(e => Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y))), w = Math.max(2, Math.min(8, span * 0.035)), h = 0.4;
+    /* a strip on each face, its outer side on the edge (past the finger tips), the inside of the part being toward its middle */
+    for (const e of E) { const a = new THREE.Vector2(e.a.x, e.a.y), b = new THREE.Vector2(e.b.x, e.b.y), L = a.distanceTo(b); if (L < 0.5) continue; const mat = new THREE.MeshBasicMaterial({ color: e.col });
+      const d = b.clone().sub(a).normalize(), n = new THREE.Vector2(-d.y, d.x), mid = a.clone().add(b).multiplyScalar(0.5); if (c.clone().sub(mid).dot(n) < 0) n.negate();
+      const at = mid.clone().addScaledVector(n, w / 2 + t);
+      for (const z of [-h / 2, t + h / 2]) { const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(1, L - 2 * t - 2), w, h), mat); m.position.set(at.x, at.y, z); m.rotation.z = Math.atan2(d.y, d.x); G.add(m); } }
+    P.mesh.add(G); }
+  V.draw?.(); }
 /* What moves when it opens, and how: a part's role and, for turning ones, its axis. */
 function dz3dRoles(V, pl, model) { if (model.parts) return; const P = V.parts, wb = (p) => new THREE.Box3().setFromObject(p.mesh), Z = pl.Z || V.size.z, Y = pl.Y || V.size.y;
   const lid = P.filter(p => /^Lid( |$)/.test(p.name) || p.name === 'Key handle'), lidKind = model.lid || pl.lid;

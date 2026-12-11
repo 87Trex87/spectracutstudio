@@ -1175,7 +1175,8 @@ function dzAsmDraw(S, only) { const ov = S._asmEl; if (!ov) return; if (!only &&
   $('[data-a="asm-undo"]', ov).disabled = !S.undo.length; $('[data-a="asm-redo"]', ov).disabled = !S.redo.length;
   if (only === 'map') return; if (S.asmUI.full === 'map') return dz3dHide(ov);
   const go = () => { const model = window.THREE ? dzAsmModel(S) : null; if (!model) return dz3dLoad().then(go).catch(() => dz3dShow(ov, { error: 'The 3D view needs the internet the first time, to fetch its drawing library.' }));
-    dz3dShow(ov, model); const V = ov._3d; V.speed = model.speed || 1; V.onPick = (p) => { S.asmUI.sel = p ? { card: p.id } : null; dzAsmDraw(S, 'map'); dzAsmProps(S); dz3dHi(V, p?.id); }; dz3dHi(V, S.asmUI.sel?.card); };
+    dz3dShow(ov, model); const V = ov._3d; V.speed = model.speed || 1;
+    V.hiEdges = (id) => { const A = dzAsmDoc(S), p = dzAsmParts(S).find(x => x.id === id); if (!p) return null; const pl = dzAsmPlugs(A, p); return p.g.edges.map((E, i) => ({ a: E.a, b: E.b, col: pl[i]?.col || '#888' })); }; V.onPick = (p) => { S.asmUI.sel = p ? { card: p.id } : null; dzAsmDraw(S, 'map'); dzAsmProps(S); dz3dHi(V, p?.id); }; dz3dHi(V, S.asmUI.sel?.card); };
   go(); }
 function dzAsmFitView(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S), svg = $('#dz-asmsvg', ov), r = svg.getBoundingClientRect();
   let x0 = 0, y0 = 0, x1 = 400, y1 = 300; if (P.length) { const C = P.map(p => dzAsmCard(A, p)); x0 = Math.min(...C.map(c => c.x)); y0 = Math.min(...C.map(c => c.y)); x1 = Math.max(...C.map(c => c.x + DZ_ASM_CW)); y1 = Math.max(...C.map(c => c.y + c.h)); }
