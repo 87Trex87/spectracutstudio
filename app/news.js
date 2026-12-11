@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 103, when: '2026-12-11', added: [
+    'Assemble: a new Flex bend type for the parts in the mind map. Pick it and the card tells you how many bend cuts are on that shape, or how to add one.',
+  ], test: 'Draw a rectangle with a Flex cut over it, open Assemble, set its card to Flex bend and read the count.' },
   { build: 102, when: '2026-12-10', added: [
     'Box and cabinet maker: a Split button in the tool strip puts the front, top or parts view and the 3D side by side. Drag the bar between them to share the room. It is remembered for next time.',
     'The 3D view now stands further back when it is narrow, so the sides are not cut off.',

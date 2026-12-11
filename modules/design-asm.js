@@ -11,11 +11,11 @@
    j: { edge: joint } } }, links: [{ a: [id, edge], b: [id, edge], ang, ox, oy, oz, flip }] }. */
 const DZ_ASM_TYPES = [['floor', 'Floor', 'Lies flat: the walls stand up off its edges'], ['wall', 'Wall', 'Stands up off the edge it is linked to'],
   ['lid', 'Lid', 'Closes the top, and opens in the 3D view'], ['support', 'Top support', 'A fixed top across the walls, under the lid, often with a hole'], ['handle', 'Handle', 'A handle or knob on a lid, door, wall or floor: it can move with a lid or door'], ['lidpart', 'Lid attachment', 'Rides on a lid: it lifts, slides or swings with the lid you choose'], ['door', 'Door', 'Swings open on the edge it is linked to'],
-  ['divider', 'Divider', 'An inside wall, often pushed into slots'], ['other', 'Other', 'Any other part']];
+  ['divider', 'Divider', 'An inside wall, often pushed into slots'], ['flex', 'Flex bend', 'A part that bends round a curve on a flex cut (living hinge)'], ['other', 'Other', 'Any other part']];
 const DZ_ASM_JOINTS = [['fingers', 'Fingers', 'Finger joint: the parts meet at their outside faces'], ['slots', 'Slots', 'The other part goes into the slots beside this edge'],
   ['tabs', 'Tabs', 'Tabs that push into slots in the other part'], ['plain', 'Plain', 'A flat edge: the other part stands on top of it']];
 const DZ_ASM_OPENS = [['hinged', 'Hinged', 'Swings up on the edge it is linked to'], ['lift', 'Lift-off', 'Lifts straight off'], ['slide', 'Slide', 'Slides out, away from the edge it is linked to']];
-const DZ_ASM_COL = { floor: '#3f7cac', wall: '#e89a45', lid: '#1fb5a8', support: '#6f9a3c', lidpart: '#5fc9bf', handle: '#d4b44a', door: '#b8473a', divider: '#8e6bbf', other: '#8a8f94' };
+const DZ_ASM_COL = { floor: '#3f7cac', wall: '#e89a45', lid: '#1fb5a8', support: '#6f9a3c', lidpart: '#5fc9bf', handle: '#d4b44a', door: '#b8473a', divider: '#8e6bbf', flex: '#c46a9b', other: '#8a8f94' };
 const DZ_ASM_JCOL = { fingers: '#e89a45', slots: '#3f7cac', tabs: '#8e6bbf', plain: '#c9ccd0' };
 const DZ_ASM_LIDUP = -1;
 const DZ_ASM_HON = [['lid', 'Lid', 'On a lid'], ['door', 'Door', 'On a door'], ['wall', 'Wall', 'On a wall'], ['floor', 'Floor', 'On a floor']];
@@ -125,6 +125,9 @@ function dzAsmParts(S) { const W = S._asmGeo ||= new WeakMap(), A = dzAsmDoc(S),
   S.doc.objs.forEach((o) => { if (o.t === 'text' || o.t === 'image') return; let g = W.get(o); if (g === undefined) { g = dzAsmGeo(o); W.set(o, g); } if (!g) return;
     const c = A.cards?.[o.id]; out.push({ o, g: dzAsmXf(dzAsmSlotted(g, c?.slots), c?.rot, c?.flip), id: o.id, i: out.length }); });
   return out; }
+/* the Flex cut paths lying over a shape on the board: each one is a bend */
+function dzAsmFlexCuts(S, o) { const b = dzBoxOf([o]); if (!b) return 0;
+  return (S.doc.objs || []).filter(q => q !== o && q.t === 'path' && /^Flex cut/.test(q.name || '')).filter(q => { const c = dzBoxOf([q]); if (!c) return false; const x = c.x + c.w / 2, y = c.y + c.h / 2; return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }).length; }
 function dzAsmCard(A, p) { const c = A.cards?.[p.id] || {}; return { x: c.x ?? (p.i % 4) * 180 + 10, y: c.y ?? Math.floor(p.i / 4) * 160 + 10, type: c.type || 'other', opens: c.opens || 'hinged', j: c.j || {}, rot: c.rot || 0, flip: !!c.flip, m: c.m, anim: c.anim, to: c.to, on: c.on, ride: c.ride, sit: c.sit, sitAuto: c.sitAuto !== false, sx: +c.sx || 0, sz: +c.sz || 0, nx: +c.nx || 0, nz: +c.nz || 0, lift: +c.lift || 0, over: !!c.over }; }
 /* Where a card draws its outline: the scale and the corner of the drawing inside the card. */
 function dzAsmFit(g) { const k = Math.min((DZ_ASM_CW - 16) / (g.w || 1), (DZ_ASM_CH - 36) / (g.h || 1)); return { k, ox: 8 + (DZ_ASM_CW - 16 - g.w * k) / 2, oy: 28 + (DZ_ASM_CH - 36 - g.h * k) / 2 }; }
@@ -811,6 +814,8 @@ function dzAsmProps0(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S
 ; const ty = seg('type', c.type, DZ_ASM_TYPES);
     let L = '', R = '', Z = '', E = '', et = 'Edge joints', etip = 'Click an edge on the card to set its joint. Drag from it to another part\'s edge to join them';
     if (c.type === 'lid') L += hd('Opens') + seg('opens', c.opens, DZ_ASM_OPENS);
+    if (c.type === 'flex') { const n = dzAsmFlexCuts(S, p.o);
+      L += `<p class="muted tiny dz-aphint">${n ? `There ${n === 1 ? 'is 1 bend cut' : 'are ' + n + ' bend cuts'} added to this shape.` : 'There is no bend cut on this shape yet. Draw a rectangle where it bends, select it and use Flex cut.'}</p>`; }
     const pick = (k, list, cur, tip) => `<select class="in dz-segsel dz-asmlidto" data-segattr="as" data-segk="${k}" data-tip="${esc(tip)}">${list}</select>`;
     if (c.type === 'lidpart') { const lids = P.filter(x => dzAsmCard(A, x).type === 'lid'), to = lids.some(x => x.id === c.to) ? c.to : lids[0]?.id;
       L += hd('Moves with', lids.length ? '' : 'There is no Lid yet: make a part a Lid and this one moves with it') + (lids.length ? pick('lidto', lids.map(x => `<option value="${x.id}" ${x.id === to ? 'selected' : ''}>${esc(dzAsmName(S, x.o, x.i))}</option>`).join(''), to, 'The lid this part rides on: it lifts, slides or swings with it') : `<p class="muted tiny">No lid yet</p>`); }
