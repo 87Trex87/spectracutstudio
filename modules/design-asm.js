@@ -747,7 +747,7 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
     if (!v2 && l.b[0] === par.id && ('ox' in l || l.fit) && ch.g.edges[l.a[1]]?.slot == null) return back(par, ch, l); const H = dzAsmHinge(virt(placed.get(par.id), par, pe), par.g, pe, dzAsmCard(A, par).j[pe] || 'fingers', T), F = (v2 ? dzAsmChildM2 : dzAsmChildM)(H, l, ch.g, ce);
     /* how it opens, for a lid or a door: about the edge it hangs on */
     const cd = dzAsmCard(A, ch), ax = H.w.clone().negate().cross(H.n).normalize(), span = Math.max(ch.g.w, ch.g.h);
-    let mv = null; if (cd.type === 'lid' || cd.type === 'door') { const op = cd.type === 'door' ? 'hinged' : cd.opens;
+    let mv = null; if (cd.type === 'lid' || cd.type === 'door') { const op = cd.opens || 'hinged';
       const dc = A.cards[ch.id] || {}, sw = (+dc.swing || 100) * (dc.sdir === -1 ? -1 : 1);
       /* a door turns about a line half a sheet in from its hinge edge, in the middle of its thickness */
       /* a lid's own settings: how far it swings and which way, how high it lifts, how far and which way it slides */
@@ -755,9 +755,12 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
       const way = { out: F.d.clone(), in: F.d.clone().negate(), left: (F.E || ax).clone().negate(), right: (F.E || ax).clone() }[dc.lsway || 'out'] || F.d.clone();
       /* the lid's hinge line: on its edge, or set back behind it (+) and up (+) */
       const un = F.nc.clone(); if (un.y < 0) un.negate(); const lo = F.O.clone().addScaledVector(F.d, -(+dc.lhb || 0)).addScaledVector(un, +dc.lhu || 0), tilt = +dc.ltilt || 0;
-      mv = op === 'hinged' ? { role: cd.type, turn: { o: cd.type === 'door' ? Array.isArray(dc.piv) ? V3(...dc.piv).applyMatrix4(F.m) : F.O.clone().addScaledVector(F.d, T / 2).addScaledVector(F.nc, T / 2) : lo, ax, a: cd.type === 'door' ? -sw : -la } }
-        : op === 'lift' ? { role: 'lid', move: V3(0, up, 0), ...(tilt ? { turn: { o: lo, ax, a: -tilt } } : {}) } : { role: 'lid', move: way.normalize().multiplyScalar(sl) };
-      if (cd.type === 'lid' && +dc.lspeed > 0) speed = Math.max(speed || 0, +dc.lspeed); }
+      /* a door turns about a line half a sheet in from its hinge edge, in the middle of its thickness, moved by its own hinge line too */
+      const dp = cd.type === 'door' ? (Array.isArray(dc.piv) ? V3(...dc.piv).applyMatrix4(F.m) : F.O.clone().addScaledVector(F.d, T / 2).addScaledVector(F.nc, T / 2)).addScaledVector(F.d, -(+dc.lhb || 0)).addScaledVector(un, +dc.lhu || 0) : null;
+      const role = cd.type === 'door' ? 'door' : 'lid';
+      mv = op === 'hinged' ? { role, turn: { o: dp || lo, ax, a: cd.type === 'door' ? -sw : -la } }
+        : op === 'lift' ? { role, move: V3(0, up, 0), ...(tilt ? { turn: { o: dp || lo, ax, a: -tilt } } : {}) } : { role, move: way.normalize().multiplyScalar(sl) };
+      if (+dc.lspeed > 0) speed = Math.max(speed || 0, +dc.lspeed); }
     mv ||= anim(cd); const [Mr, Nr, bm] = real(F.m, F.nc, ch, ce); put(ch, Mr, Nr, { ...(mv || {}), ...(bm ? { bendAt: bm } : {}) }); return mv || {}; };
   /* roots: floors first, then the parts with the most links; each group of linked parts set beside the last */
   /* the part an app's places were taken from stays the one the build starts from, so taking a belt off moves nothing else */
@@ -1360,8 +1363,16 @@ function dzAsmProps0(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S
       MT += `<div class="dz-apmount"><span>${esc(dzAsmName(S, hp.o, hp.i))}, slot ${E.slot + 1}</span>${dzAp.btn('gomount', hp.id + ':' + E.slot, 'next', 'Open that slot, to move this part along the face or turn it')}</div>`; }
     /* a door: how far and which way it swings, and where it sits on its hinge belt */
     let DR = ''; if (c.type === 'door') { const hl = dzAsmHingeLink(S, A, p.id), cc = A.cards[p.id] || {};
-      DR = stp('swing', 'Swing', +cc.swing || 100, 'How far it opens, in degrees', 0, 180, 5, 100, '°')
+      const op = c.opens || 'hinged', sp = Math.max(p.g.w, p.g.h);
+      DR = hd('Opens') + seg('opens', op, DZ_ASM_OPENS.map(([k, l, t]) => [k, l, k === 'hinged' ? 'Swings open on the edge it is belted to' : k === 'lift' ? 'Lifts up off its hinges' : 'Slides along, like a sliding door']));
+      if (op === 'hinged') DR += stp('swing', 'Swing', +cc.swing || 100, 'How far it opens, in degrees', 0, 180, 5, 100, '°')
         + seg('sdir', cc.sdir === -1 ? '-1' : '1', [['1', 'This way', 'It swings open this way'], ['-1', 'Other way', 'It swings open the other way, if it opens into the cabinet']], (id) => DZ_ASM_SIC[id === '1' ? 'turnr' : 'turnl']);
+      else if (op === 'lift') DR += stp('lup', 'Lift', +cc.lup > 0 ? +cc.lup : r2(Math.max(40, sp * 0.5)), 'How high it lifts, in mm', 1, 1000, 5, r2(Math.max(40, sp * 0.5)))
+        + stp('ltilt', 'Tilt', +cc.ltilt || 0, 'Tip it about its hinge edge as it lifts, in degrees: 0 lifts it straight', -90, 90, 5, 0, '°');
+      else DR += stp('lslide', 'Slide', +cc.lslide > 0 ? +cc.lslide : r2(sp * 0.8), 'How far it slides, in mm', 1, 2000, 5, r2(sp * 0.8))
+        + seg('lsway', cc.lsway || 'out', [['out', 'Across', 'Across the opening, away from the edge it is belted to, like a sliding door'], ['in', 'Back', 'Across, toward and past the edge it is belted to'], ['left', 'Along', 'Along the edge it is belted to, one way (up or down on an upright edge)'], ['right', 'Along back', 'Along that edge the other way']]);
+      if (op === 'hinged' || (op === 'lift' && +cc.ltilt)) DR += hd('Hinge line', 'Where it turns: half a sheet in from its hinge edge, or moved back behind it and out') + stp('lhb', 'Back', +cc.lhb || 0, 'Move the hinge line back behind the edge (+) or in over the door (-), in mm', -200, 200, 1, 0) + stp('lhu', 'Out', +cc.lhu || 0, 'Move the hinge line out from the face (+) or in (-), in mm', -200, 200, 1, 0);
+      DR += stp('lspeed', 'Speed', +cc.lspeed || 1, 'How quickly it opens in the 3D view: 1 is normal, 0.25 slow, 3 quick', 0.1, 5, 0.25, 1, '×');
       if (hl) { const sgn = hl.a[0] === p.id ? -1 : 1; DR += pad('Where it hangs on its hinge belt: Up slides it along the hinge, Out moves it from the hinge across the front', ['hy', 'Out', +hl.oy || 0, -200, 200], ['hx', 'Up', +hl.ox || 0, -200, 200]).replace('data-asmr="hy,hx"', 'data-asmr="hy,hx,hz"')
         + stp('hz', 'In', +hl.oz || 0, 'Sets it in (+) or out (-) from the front, for an inset or an overlay door', -100, 100, 1, 0); }
       else DR += `<p class="muted tiny">Drag a belt from its hinge edge to the edge of the side it hangs on</p>`; }
