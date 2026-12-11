@@ -1203,7 +1203,7 @@ function dzAsmOpen(S) { if ($('#dz-asm', S.el)) return; try { dzAsmSplitPending(
       <button type="button" class="dz-ib" data-fs aria-label="Full screen" data-tip="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button type="button" class="btn small" data-a="asm-close" data-tip="Back to the board (Esc)">Done</button></div>
     <div class="dz-asmouter"><aside class="dz-asmside"><div class="dz-asmstrip" id="dz-asmstrip"></div><div class="dz-apppanel dz-asmprops" id="dz-asmprops"></div><div class="dz-asmiso" id="dz-asmiso" hidden></div></aside>
-    <div class="dz-asmbody"><div class="dz-asmleft"><div class="dz-asmmap"><svg id="dz-asmsvg" xmlns="http://www.w3.org/2000/svg"></svg><div class="dz-asmpop" id="dz-asmpop" hidden></div>
+    <div class="dz-asmbody"><div class="dz-asmleft"><div class="dz-asmmap"><svg id="dz-asmsvg" xmlns="http://www.w3.org/2000/svg"></svg><div class="dz-asmpop" id="dz-asmpop" hidden></div><div class="dz-asmstk" id="dz-asmstk"></div>
       <div class="dz-asmsel" id="dz-asmsel"><button type="button" class="dz-ib" data-mt="box" data-tip="Box select: drag a box round cards to pick them. Shift-drag on empty map does the same without this" aria-label="Box select"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1" stroke-dasharray="3 2.5"/></svg></button><button type="button" class="dz-ib" data-mt="lasso" data-tip="Lasso: draw a loop round cards to pick them" aria-label="Lasso select"><svg viewBox="0 0 24 24"><path d="M12 5c5 0 8 2 8 5s-3 5-8 5-8-2-8-5 3-5 8-5z" stroke-dasharray="3 2.5"/><path d="M7 14c-1 2 0 4 2 4s2 2 1 3"/></svg></button></div></div></div>
       <div class="dz-asmsplit" id="dz-asmsplit" data-tip="Drag to share the room between the map and the 3D view. Double-click for half and half"></div>
       <div class="dz-asmright"><div class="dz-asm3d" id="dz-appstage"></div></div></div></div>`;
@@ -1294,7 +1294,19 @@ function dzAsmFitView(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(
   S.asmUI.view = ar > w / h ? { x: x0 - pad - (h * ar - w) / 2, y: y0 - pad, w: h * ar, h } : { x: x0 - pad, y: y0 - pad - (w / ar - h) / 2, w, h: w / ar };
   const L = svg._lv ||= {}; dzLiveEnd(svg, L); Object.assign(L, { vx: S.asmUI.view.x, vy: S.asmUI.view.y, vw: S.asmUI.view.w, vh: S.asmUI.view.h });
   svg.setAttribute('viewBox', `${S.asmUI.view.x} ${S.asmUI.view.y} ${S.asmUI.view.w} ${S.asmUI.view.h}`); }
-function dzAsmMapDraw(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S), by = new Map(P.map(p => [p.id, p])), sel = S.asmUI.sel || {}, svg = $('#dz-asmsvg', ov);
+/* STACKS: named groups of parts, kept with the design. Each is a small tag down the left of the map: click it to pick
+   the stack's parts again, double-click to rename it, x to take the tag away (the parts stay as they are). */
+function dzAsmStackDraw(S) { const el = S._asmEl && $('#dz-asmstk', S._asmEl); if (!el) return; const ok = new Set(dzAsmParts(S).map(p => p.id)), cur = [...dzAsmMulti(S)].sort().join();
+  const L = (dzAsmDoc(S).stacks || []).map(t => ({ ...t, ids: t.ids.filter(id => ok.has(id)) })).filter(t => t.ids.length);
+  el.hidden = !L.length; el.innerHTML = L.map(t => `<div class="dz-asmstki ${[...t.ids].sort().join() === cur ? 'on' : ''}" data-stk="${t.id}" data-tip="${esc(t.name)}: ${t.ids.length} parts. Click to pick them, double-click to rename"><span>${esc(t.name)}</span><button type="button" data-stkx="${t.id}" aria-label="Remove the ${esc(t.name)} tag">×</button></div>`).join(''); }
+function dzAsmStackWire(S) { const el = S._asmEl && $('#dz-asmstk', S._asmEl); if (!el || el._w) return; el._w = 1; const get = (id) => (dzAsmDoc(S).stacks || []).find(t => t.id === id);
+  el.addEventListener('click', async (e) => { const x = e.target.closest('[data-stkx]'), b = e.target.closest('[data-stk]'); if (x) { const t = get(x.dataset.stkx); if (!t) return;
+      if (!await ask(`Remove the stack ${t.name}?\n\nOnly the tag goes: the parts stay where they are. Undo brings it back.`)) return;
+      return dzAsmMut(S, (A) => { A.stacks = (A.stacks || []).filter(q => q.id !== t.id); }); }
+    if (b) { const t = get(b.dataset.stk), ok = new Set(dzAsmParts(S).map(p => p.id)); if (t) dzAsmMultiSet(S, t.ids.filter(id => ok.has(id))); } });
+  el.addEventListener('dblclick', async (e) => { const b = e.target.closest('[data-stk]'), t = b && get(b.dataset.stk); if (!t) return; const n = await ask('Rename the stack', t.name);
+    if (n == null || !String(n).trim()) return; dzAsmMut(S, (A) => { const q = (A.stacks || []).find(q => q.id === t.id); if (q) q.name = String(n).trim().slice(0, 24); }); }); }
+function dzAsmMapDraw(S) { dzAsmStackWire(S); dzAsmStackDraw(S); const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S), by = new Map(P.map(p => [p.id, p])), sel = S.asmUI.sel || {}, svg = $('#dz-asmsvg', ov);
   const linked = new Set(); (A.links || []).forEach(l => { linked.add(l.a.join(':')); linked.add(l.b.join(':')); });
   /* The picked link's two ends: their edges light up and get a label, the other links fade. */
   const SL = sel.link != null && A.links?.[sel.link], ends = new Set(SL ? [SL.a.join(':'), SL.b.join(':')] : []);
@@ -1454,7 +1466,7 @@ function dzAsmStrip(S) { const ov = S._asmEl, el = ov && $('#dz-asmstrip', ov); 
 function dzAsmProps0(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S), by = new Map(P.map(p => [p.id, p])), sel = S.asmUI.sel || {}, box = $('#dz-asmprops', ov), { seg, hd, stp, pad, card } = dzAp;
   { const ms = dzAsmMulti(S); if (ms.length > 1 && box) { const tb = (k, l, tip) => `<button type="button" class="btn small" data-as="${k}" data-v="1" data-tip="${esc(tip)}">${l}</button>`;
     box.innerHTML = card('msel', `${ms.length} parts picked`, 'Shift-click or hold a card or a part to add it or take it out. Drag a picked card to move them all on the map; in 3D the gimbal moves or turns them all together. Esc clears', `<div class="dz-apmsl">${ms.map(id => { const p = by.get(id); return p ? `<span class="dz-apmsi">${esc(dzAsmName(S, p.o, p.i))}${dzAp.btn('msdrop', id, 'minus', 'Take this one out')}</span>` : ''; }).join('')}</div>`
-      + `<div class="dz-apmsb">${tb('msjoin', 'Add joined', 'Add every part belted to these, however far along: a whole section of the build')}${tb('msall', 'Select all', 'Pick every part')}${tb('msclear', 'Clear', 'Pick nothing (Esc)')}</div>`); return; } }
+      + `<div class="dz-apmsb">${tb('msstack', 'Make stack', 'Save these parts as a named stack: a tag on the left of the map picks them all again with one click')}${tb('msjoin', 'Add joined', 'Add every part belted to these, however far along: a whole section of the build')}${tb('msall', 'Select all', 'Pick every part')}${tb('msclear', 'Clear', 'Pick nothing (Esc)')}</div>`); return; } }
   dzAsmStrip(S);
   const T = stp('T', 'Thick', +A.T || 3, 'The sheet thickness every part is made from', 1, 12, 0.5, 3);
   if (sel.link != null && A.links?.[sel.link]) { const l = A.links[sel.link], pa = by.get(l.a[0]), pb = by.get(l.b[0]);
@@ -1579,6 +1591,8 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
       to.push(JSON.stringify(S.doc)); S.doc = JSON.parse(from.pop()); S.sel = S.sel.filter(id => S.doc.objs.some(x => x.id === id)); S._asmTmp = null; dzChanged(S); return dzAsmDraw(S); }
     if (b.dataset.as) { const k = b.dataset.as, v = b.dataset.v, sel = U().sel || {};
       if (k === 'msall') return dzAsmMultiSet(S, dzAsmParts(S).map(p => p.id));
+      if (k === 'msstack') { const ids = dzAsmMulti(S); if (ids.length < 2) return; return (async () => { const n = await ask('Name this stack', 'Stack ' + ((dzAsmDoc(S).stacks || []).length + 1));
+        if (n == null) return; dzAsmMut(S, (A) => { (A.stacks ||= []).push({ id: dzId(), name: String(n).trim().slice(0, 24) || 'Stack', ids }); }); dzAsmMultiSet(S, ids); })(); }
       if (k === 'msjoin') { const L = dzAsmMulti(S); return dzAsmMultiSet(S, dzAsmJoined(S, L.length ? L : sel.card ? [sel.card] : [])); }
       if (k === 'msclear') return dzAsmMultiSet(S, sel.card ? [] : []);
       if (k === 'msdrop') return dzAsmMultiSet(S, dzAsmMulti(S).filter(x => x !== v));

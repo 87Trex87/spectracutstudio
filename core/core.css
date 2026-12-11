@@ -724,3 +724,12 @@ svg.dz-live * { pointer-events: none; }
 .dz-asmsel { position:absolute; left:8px; bottom:8px; display:flex; gap:2px; padding:3px; background:var(--bg2); border:1px solid var(--line2); border-radius:6px; z-index:2; }
 .dz-asmsel .dz-ib { width:28px; height:28px; } .dz-asmsel .dz-ib.on { border-color:var(--accent); color:var(--accent); } .dz-asmsel svg { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
 .dz-asmmq { fill:color-mix(in srgb, var(--accent) 12%, transparent); stroke:var(--accent); stroke-width:1.5; stroke-dasharray:6 4; vector-effect:non-scaling-stroke; pointer-events:none; }
+
+/* Assemble stacks: small tags down the left of the map, like a layers list */
+.dz-asmstk { position:absolute; left:8px; top:8px; display:flex; flex-direction:column; gap:3px; max-height:calc(100% - 64px); max-width:130px; overflow:auto; z-index:2; }
+.dz-asmstk[hidden] { display:none; }
+.dz-asmstki { display:flex; align-items:center; gap:2px; padding:2px 2px 2px 8px; background:var(--bg2); border:1px solid var(--line2); border-left:3px solid var(--accent); border-radius:4px; font-size:11px; cursor:pointer; user-select:none; }
+.dz-asmstki span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dz-asmstki.on { background:color-mix(in srgb, var(--accent) 22%, var(--bg2)); }
+.dz-asmstki button { width:18px; height:18px; padding:0; border:0; background:none; color:var(--muted, #999); cursor:pointer; font-size:13px; line-height:1; }
+.dz-asmstki button:hover { color:var(--text, #fff); }
