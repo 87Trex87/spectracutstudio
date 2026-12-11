@@ -194,7 +194,7 @@ function dzAsmBendWin(S, id) { const p = dzAsmParts(S).find(x => x.id === id); i
     let best = [0, span], c = 0; if (iv.length) { best = [0, 0]; c = 0; for (const [a, b] of iv.concat([[span, span]])) { if (a - c > best[1] - best[0]) best = [c, a]; c = Math.max(c, b); } }
     const room = best[1] - best[0], len = Math.max(1, Math.min(span * 0.2, room * 0.5));
     return { kind, axis, at: r2(best[0] + (room - len) / 2), len: r2(len), ang: kind === 'hinge' ? 180 : 90, open: 0, dir: 1 }; };
-  const d = dialog(`<div class="dz-bzwin"><div class="dz-wzhd"><b>Bends: ${esc(dzAsmName(S, p.o, p.i))}</b><span class="muted tiny">${r2(g.w)} × ${r2(g.h)} mm · drag a band to move it, or its ends to change it. Shift for 5 mm steps</span></div>
+  const d = dialog(`<div class="dz-bzwin"><div class="dz-wzhd"><b>Bends: ${esc(dzAsmName(S, p.o, p.i))}</b><span class="muted tiny">${r2(g.w)} × ${r2(g.h)} mm · drag a band to move it, or its ends to change it. It snaps to the flex cuts, other bends and the middle; Alt drags free, Shift in 5 mm steps</span></div>
     <svg class="dz-bzsvg" id="dz-bzsvg" viewBox="${-pad} ${-pad} ${g.w + 2 * pad} ${g.h + 2 * pad}" preserveAspectRatio="xMidYMid meet"></svg>
     <div class="row dz-bzadd"><button type="button" class="btn small" data-bz="add-hinge" data-tip="A bend that opens and closes, like a book's spine or a lid. Open in the 3D view moves it">+ Hinge bend</button><button type="button" class="btn small" data-bz="add-corner" data-tip="A bend that stays put, like the corner of the rounded box">+ Corner bend</button><button type="button" class="btn small" data-bz="cuts" data-tip="Finds the bends for you: each run of living hinge slits cut in this shape, and each Flex cut drawn over it, becomes a bend that covers it exactly. Bends already there that it lands on are replaced">Find the bends</button></div>
     <div id="dz-bzlist" class="dz-bzlist"></div><div class="row" style="justify-content:flex-end"><button type="button" class="btn primary" data-bz="done">Done</button></div></div>`, { wide: true });
@@ -233,11 +233,17 @@ function dzAsmBendWin(S, id) { const p = dzAsmParts(S).find(x => x.id === id); i
   svg.addEventListener('pointerdown', (e) => { const h = e.target.closest('[data-bzd]'); if (!h) return; e.preventDefault(); try { svg.setPointerCapture(e.pointerId); } catch {}
     const [i, part] = h.dataset.bzd.split(':'), L = get(), z = L[+i], ax = z.axis !== 'h', span = ax ? g.w : g.h, M = svg.getScreenCTM().inverse();
     const at = (ev) => { const q = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(M); return ax ? q.x : q.y; }, u0 = at(e), a0 = +z.at || 0, l0 = +z.len || 0;
-    const mv = (ev) => { let d = at(ev) - u0; if (ev.shiftKey) d = Math.round(d / 5) * 5;
-      if (part === 'm') z.at = r2(Math.max(0, Math.min(span - l0, a0 + d)));
-      else if (part === 'a') { const na = Math.max(0, Math.min(a0 + l0 - 1, a0 + d)); z.at = r2(na); z.len = r2(a0 + l0 - na); }
-      else z.len = r2(Math.max(1, Math.min(span - a0, l0 + d)));
-      draw(L); };
+    /* what an end snaps to: the shape's sides and middle, the flex cuts and slit runs on it, and the other bends' ends */
+    const tg = [0, span, span / 2]; try { for (const q of dzAsmSlitBends(g).concat(dzAsmFlexBoxes(S, p))) if ((q.axis === 'h') === !ax) tg.push(q.at, q.at + q.len); } catch {}
+    L.forEach((o, k) => { if (k !== +i && (o.axis === 'h') === !ax) tg.push(+o.at || 0, (+o.at || 0) + (+o.len || 0)); });
+    const thr = 9 * (svg.viewBox.baseVal.width / (svg.clientWidth || 1)), snap = (v) => { let b = null, bd = thr; for (const t of tg) { const dd = Math.abs(t - v); if (dd < bd) { bd = dd; b = t; } } return b; };
+    const guide = (v) => { if (v == null) return; svg.insertAdjacentHTML('beforeend', ax ? `<line x1="${r2(v)}" y1="${r2(-pad)}" x2="${r2(v)}" y2="${r2(g.h + pad)}" class="dz-snapg"/>` : `<line x1="${r2(-pad)}" y1="${r2(v)}" x2="${r2(g.w + pad)}" y2="${r2(v)}" class="dz-snapg"/>`); };
+    const mv = (ev) => { let d = at(ev) - u0, gv = null; const free = ev.altKey || ev.shiftKey; if (ev.shiftKey) d = Math.round(d / 5) * 5;
+      if (part === 'm') { let na = a0 + d; if (!free) { const s1 = snap(na), s2 = snap(na + l0); if (s1 != null && (s2 == null || Math.abs(s1 - na) <= Math.abs(s2 - na - l0))) { na = s1; gv = s1; } else if (s2 != null) { na = s2 - l0; gv = s2; } }
+        z.at = r2(Math.max(0, Math.min(span - l0, na))); }
+      else if (part === 'a') { let na = a0 + d; if (!free) { const sv = snap(na); if (sv != null) { na = sv; gv = sv; } } na = Math.max(0, Math.min(a0 + l0 - 1, na)); z.at = r2(na); z.len = r2(a0 + l0 - na); }
+      else { let ne = a0 + l0 + d; if (!free) { const sv = snap(ne); if (sv != null) { ne = sv; gv = sv; } } z.len = r2(Math.max(1, Math.min(span - a0, ne - a0))); }
+      draw(L); guide(gv); };
     const up = () => { svg.removeEventListener('pointermove', mv); svg.removeEventListener('pointerup', up); svg.removeEventListener('pointercancel', up); if (z.at !== a0 || z.len !== l0) put(L); else draw(); };
     svg.addEventListener('pointermove', mv); svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up); });
   w.addEventListener('change', (e) => { const t = e.target, k = t.dataset.bzn; if (!k) return; const v = matNum(t.value); if (v == null) return; const L = get(), z = L[+t.dataset.bzi]; if (!z) return;
@@ -273,7 +279,7 @@ function dzAsmSlotWin(S, id) { const p = dzAsmParts(S).find(x => x.id === id); i
     for (const i of gone.slice().sort((a, b) => b - a)) { A.links = A.links.filter(l => !(l.a[0] === id && l.a[1] === n0 + i) && !(l.b[0] === id && l.b[1] === n0 + i));
       for (const l of A.links) for (const e of [l.a, l.b]) if (e[0] === id && e[1] > n0 + i) e[1]--; }
     if (list.length) c.slots = list; else delete c.slots; if (S.asmUI.sel?.edge >= n0) S.asmUI.sel = { card: id }; }); draw(); };
-  const d = dialog(`<div class="dz-bzwin"><div class="dz-wzhd"><b>Slots: ${esc(dzAsmName(S, p.o, p.i))}</b><span class="muted tiny">${r2(g.w)} × ${r2(g.h)} mm · drag a slot to move it, or an end to change its length and angle. Shift for 5 mm and 15° steps</span></div>
+  const d = dialog(`<div class="dz-bzwin"><div class="dz-wzhd"><b>Slots: ${esc(dzAsmName(S, p.o, p.i))}</b><span class="muted tiny">${r2(g.w)} × ${r2(g.h)} mm · drag a slot to move it, or an end to change its length and angle. It snaps onto notches and slots cut in the shape, the middle and the edge; Alt drags free, Shift in 5 mm and 15° steps</span></div>
     <svg class="dz-bzsvg" id="dz-slsvg" viewBox="${r2(-pad)} ${r2(-pad)} ${r2(g.w + 2 * pad)} ${r2(g.h + 2 * pad)}" preserveAspectRatio="xMidYMid meet"></svg>
     <div class="row dz-bzadd"><button type="button" class="btn small" data-sw="find" data-tip="Finds the notches cut in from the edge, where another part slots halfway in, and the long thin slots cut right through. Ones already set stay, moved onto what was found">Find the slots</button><button type="button" class="btn small" data-sw="add-notch" data-tip="A notch cut in from the edge: another part with its own notch slides into it, halfway each">+ Notch</button><button type="button" class="btn small" data-sw="add-slot" data-tip="A slot through the middle of the face: a tab or the edge of another part pushes into it">+ Slot</button></div>
     <div id="dz-sllist" class="dz-bzlist"></div><div class="row" style="justify-content:flex-end"><button type="button" class="btn primary" data-sw="done">Done</button></div></div>`, { wide: true });
@@ -307,13 +313,26 @@ function dzAsmSlotWin(S, id) { const p = dzAsmParts(S).find(x => x.id === id); i
     z[k] = k === 'L' ? Math.max(2, v) : k === 'a' ? ((v % 180) + 180) % 180 : v; put(L); });
   svg.addEventListener('pointerdown', (e) => { const h = e.target.closest('[data-swd]'); if (!h) return; e.preventDefault(); try { svg.setPointerCapture(e.pointerId); } catch {}
     const [i, part] = h.dataset.swd.split(':'), L = get(), z = L[+i], M = svg.getScreenCTM().inverse(), at = (ev) => new DOMPoint(ev.clientX, ev.clientY).matrixTransform(M), q0 = at(e), z0 = { ...z }, [A0, B0] = ends(z0);
-    const mv = (ev) => { const q = at(ev);
-      if (part === 'm') { let dx = q.x - q0.x, dy = q.y - q0.y; if (ev.shiftKey) { dx = Math.round(dx / 5) * 5; dy = Math.round(dy / 5) * 5; } z.x = r2(z0.x + dx); z.y = r2(z0.y + dy); }
+    /* what it snaps to: a notch or slot cut in the shape (the whole slot goes onto it), the part's middle and the
+       other slots' middles (each way on its own), and for an end, the outline and 15° steps */
+    const thr = 9 * (svg.viewBox.baseVal.width / (svg.clientWidth || 1)), F = dzAsmFindSlots(g, T), others = L.filter((o, k) => k !== +i);
+    const xs = [g.w / 2, ...others.map(o => o.x)], ys = [g.h / 2, ...others.map(o => o.y)], near = (v, list) => { let b = null, bd = thr; for (const t of list) { const dd = Math.abs(t - v); if (dd < bd) { bd = dd; b = t; } } return b; };
+    const onOutline = (q) => { let b = null, bd = thr; for (const r of g.rings) for (let k = 0; k < r.length; k++) { const a = r[k], c = r[(k + 1) % r.length], dx = c.x - a.x, dy = c.y - a.y, L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / L2)), px = a.x + t * dx, py = a.y + t * dy, dd = Math.hypot(q.x - px, q.y - py); if (dd < bd) { bd = dd; b = { x: px, y: py }; } } return b; };
+    const guides = (G) => { for (const [k, v] of G) svg.insertAdjacentHTML('beforeend', k === 'x' ? `<line x1="${r2(v)}" y1="${r2(-pad)}" x2="${r2(v)}" y2="${r2(g.h + pad)}" class="dz-snapg"/>` : k === 'y' ? `<line x1="${r2(-pad)}" y1="${r2(v)}" x2="${r2(g.w + pad)}" y2="${r2(v)}" class="dz-snapg"/>` : `<circle cx="${r2(v.x)}" cy="${r2(v.y)}" r="${r2(thr * 0.6)}" class="dz-snapg"/>`); };
+    const mv = (ev) => { const q = at(ev), free = ev.altKey || ev.shiftKey, G = [];
+      if (part === 'm') { let dx = q.x - q0.x, dy = q.y - q0.y; if (ev.shiftKey) { dx = Math.round(dx / 5) * 5; dy = Math.round(dy / 5) * 5; } z.x = r2(z0.x + dx); z.y = r2(z0.y + dy);
+        if (!free) { const f = F.find(c => Math.hypot(c.x - z.x, c.y - z.y) < thr * 1.5);
+          if (f) { Object.assign(z, { x: f.x, y: f.y, a: f.a, L: f.L }); G.push(['p', f]); }
+          else { const sx = near(z.x, xs), sy = near(z.y, ys); if (sx != null) { z.x = r2(sx); G.push(['x', sx]); } if (sy != null) { z.y = r2(sy); G.push(['y', sy]); } } } }
       else { const P = part === 'a' ? B0 : A0; let a = Math.atan2(q.y - P.y, q.x - P.x), L2 = Math.max(2, Math.hypot(q.x - P.x, q.y - P.y)); if (part === 'a') a += Math.PI;
+        if (!free) { const o = onOutline(q); if (o) { const a2 = Math.atan2(o.y - P.y, o.x - P.x) + (part === 'a' ? Math.PI : 0), d15 = Math.round(a2 / (Math.PI / 12)) * (Math.PI / 12);
+            /* on the outline: square to 15° if that stays on it, else just onto it */
+            if (Math.abs(d15 - a2) < 0.06) { a = d15; L2 = Math.hypot(o.x - P.x, o.y - P.y); } else { a = a2; L2 = Math.hypot(o.x - P.x, o.y - P.y); } G.push(['p', o]); }
+          else { const d15 = Math.round(a / (Math.PI / 12)) * (Math.PI / 12); if (Math.abs(d15 - a) < 0.07) a = d15; } }
         if (ev.shiftKey) { a = Math.round(a / (Math.PI / 12)) * (Math.PI / 12); L2 = Math.max(5, Math.round(L2 / 5) * 5); }
         const s = part === 'a' ? -1 : 1; z.L = r2(L2); z.a = r2(((a * 180 / Math.PI % 180) + 180) % 180); const ua = (+z.a) * Math.PI / 180, dir = Math.cos(ua) * Math.cos(a) + Math.sin(ua) * Math.sin(a) >= 0 ? 1 : -1;
         z.x = r2(P.x + s * dir * Math.cos(ua) * L2 / 2); z.y = r2(P.y + s * dir * Math.sin(ua) * L2 / 2); }
-      draw(L); };
+      draw(L); guides(G); };
     const up = () => { svg.removeEventListener('pointermove', mv); svg.removeEventListener('pointerup', up); svg.removeEventListener('pointercancel', up); if (JSON.stringify(z) !== JSON.stringify(z0)) put(L); else draw(); };
     svg.addEventListener('pointermove', mv); svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up); });
   draw(); }
