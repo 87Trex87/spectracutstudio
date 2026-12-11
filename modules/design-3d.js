@@ -157,7 +157,7 @@ function dz3dInit(V) {
 function dz3dBuild(V, model) { $('.dz-3dmsg', V.box).hidden = true;
   const parts = dz3dParts(model); if (parts.error) { $('.dz-3dmsg', V.box).textContent = parts.error; $('.dz-3dmsg', V.box).hidden = false; return; }
   if (V.group) { V.scene.remove(V.group); V.group.traverse(o => { o.geometry?.dispose(); }); }
-  const g = V.group = new THREE.Group(), mat = V.mat ||= new THREE.MeshStandardMaterial({ color: dz3dCol(), roughness: 0.85, metalness: 0, side: THREE.DoubleSide }), line = V.line ||= new THREE.LineBasicMaterial({ color: 0x2a1d10, transparent: true, opacity: 0.45 });
+  const g = V.group = new THREE.Group(), mat = V.mat ||= new THREE.MeshStandardMaterial({ color: dz3dCol(), roughness: 0.85, metalness: 0, side: THREE.DoubleSide }), line = V.line ||= new THREE.LineBasicMaterial({ color: 0x2a1d10, transparent: true, opacity: 0.6 });
   V.parts = [];
   for (const p of parts) { const rr = p.bends?.length ? dz3dBendRings(p.rings, p.bends) : p.rings, shapes = dz3dShapes(rr); if (!shapes.length) continue;
     let geo = new THREE.ExtrudeGeometry(shapes, { depth: p.t, bevelEnabled: false, curveSegments: 8 }); if (p.bends?.length) { const cg = dz3dBendCut(geo, p.bends); geo.dispose(); geo = cg; } const mesh = new THREE.Mesh(geo, mat);
@@ -261,11 +261,11 @@ const DZ_GZ_COL = [0xe0443a, 0x3fb950, 0x3a7be0];
 function dz3dGzClear(V) { if (!V.gz) return; V.gz.parent?.remove(V.gz); V.gz.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); V.gz = null; }
 function dz3dGzBuild(V) { dz3dGzClear(V); if (!V.onGizmo || !V.hiId || !V.group || !window.THREE) return; const ps = V.parts?.filter(p => p.id === V.hiId && p.mesh?.visible !== false); if (!ps?.length) return;
   const G = V.gz = new THREE.Group(); G.renderOrder = 999; V.group.add(G); dz3dGzPlace(V);
-  const L = G.userData.L, mk = (geo, i, kind) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: DZ_GZ_COL[i], depthTest: false, transparent: true, opacity: 0.9 })); m.renderOrder = 999; m.userData = { kind, ax: i }; return m; };
+  const L = G.userData.L, mk = (geo, i, kind) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: DZ_GZ_COL[i], depthTest: false, depthWrite: false, transparent: true, opacity: 0.6 })); m.renderOrder = 999; m.userData = { kind, ax: i }; return m; };
   const rot = [new THREE.Euler(0, 0, -Math.PI / 2), new THREE.Euler(0, 0, 0), new THREE.Euler(Math.PI / 2, 0, 0)];
   for (let i = 0; i < 3; i++) { const a = new THREE.Group(); a.rotation.copy(rot[i]);
-    const shaft = mk(new THREE.CylinderGeometry(L * 0.025, L * 0.025, L, 8), i, 'move'); shaft.position.y = L / 2;
-    const head = mk(new THREE.ConeGeometry(L * 0.08, L * 0.22, 12), i, 'move'); head.position.y = L + L * 0.11;
+    const shaft = mk(new THREE.CylinderGeometry(L * 0.022, L * 0.022, L, 8), i, 'move'); shaft.position.y = L / 2;
+    const head = mk(new THREE.ConeGeometry(L * 0.06, L * 0.18, 12), i, 'move'); head.position.y = L + L * 0.11;
     const grab = mk(new THREE.CylinderGeometry(L * 0.1, L * 0.1, L * 1.2, 6), i, 'move'); grab.position.y = L * 0.6; grab.material.opacity = 0; grab.material.depthWrite = false;
     a.add(shaft, head, grab); G.add(a);
     const ring = mk(new THREE.TorusGeometry(L * 0.8, L * 0.02, 6, 64), i, 'turn'), rg = mk(new THREE.TorusGeometry(L * 0.8, L * 0.08, 4, 48), i, 'turn'); rg.material.opacity = 0; rg.material.depthWrite = false;
@@ -274,7 +274,7 @@ function dz3dGzBuild(V) { dz3dGzClear(V); if (!V.onGizmo || !V.hiId || !V.group 
 /* the gimbal sits on the middle of the picked part as it stands now, sized to it */
 function dz3dGzPlace(V) { const G = V.gz; if (!G) return; const b = new THREE.Box3();
   for (const p of V.parts.filter(p => p.id === V.hiId)) { const g = p.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox(); b.union(g.boundingBox.clone().applyMatrix4(p.mesh.matrix)); }
-  if (b.isEmpty()) return; const c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3()), L = Math.max(25, Math.min(400, Math.max(sz.x, sz.y, sz.z) * 0.6));
+  if (b.isEmpty()) return; const c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3()), L = Math.max(15, Math.min(90, Math.max(sz.x, sz.y, sz.z) * 0.3, (V.orb?.d || 1000) * 0.07));
   if (G.userData.L && Math.abs(G.userData.L - L) > L * 0.3) { G.userData.L = L; return dz3dGzBuild(V); } G.userData.L ||= L; G.position.copy(c); }
 function dz3dGzRay(V, e) { const r = V.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), V.cam); return ray; }
 /* where the pointer is along the drag: a distance along the axis, or an angle round it */
