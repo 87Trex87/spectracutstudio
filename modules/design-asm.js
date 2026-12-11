@@ -150,21 +150,35 @@ function dzAsmFlexBoxes(S, p) { const b = dzBoxOf([p.o]), raw = S._asmGeo?.get(p
     const P = [[k.x, k.y], [k.x + k.w, k.y], [k.x, k.y + k.h], [k.x + k.w, k.y + k.h]].map(([x, y]) => f({ x: x - b.x, y: y - b.y })), d0 = f({ x: 0, y: 0 }), d1 = f(vert ? { x: 0, y: 1 } : { x: 1, y: 0 });
     const runsDown = Math.abs(d1.y - d0.y) > Math.abs(d1.x - d0.x), xs = P.map(q => q.x), ys = P.map(q => q.y);
     return runsDown ? { axis: 'w', at: Math.min(...xs), len: Math.max(...xs) - Math.min(...xs) } : { axis: 'h', at: Math.min(...ys), len: Math.max(...ys) - Math.min(...ys) }; }).filter(Boolean); }
+/* the bends a shape carries in its own outline: its thin slits (living hinge cuts), gathered into runs that lie close
+   side by side. A run of slits standing up bends the shape across its width, one lying down bends it down its height. */
+function dzAsmSlitBends(g) { const out = [];
+  const sl = g.rings.slice(1).map(r => { const xs = r.map(q => q.x), ys = r.map(q => q.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); return { x0, x1, y0, y1, w: x1 - x0, h: y1 - y0 }; })
+    .filter(b => Math.min(b.w, b.h) < 2.5 && Math.max(b.w, b.h) > 4 * Math.min(b.w, b.h));
+  for (const axis of ['w', 'h']) { const S = sl.filter(b => axis === 'w' ? b.h > b.w : b.w > b.h).map(b => axis === 'w' ? [b.x0, b.x1] : [b.y0, b.y1]).sort((a, b) => a[0] - b[0]); if (S.length < 2) continue;
+    const gaps = S.slice(1).map((s, i) => s[0] - S[i][1]).filter(d => d > 0).sort((a, b) => a - b), pitch = gaps[Math.floor(gaps.length / 2)] || 1, far = Math.max(4, pitch * 3);
+    let run = [S[0]]; const end = () => { if (run.length >= 2) { const a = Math.min(...run.map(s => s[0])), b = Math.max(...run.map(s => s[1])); out.push({ axis, at: r2(a), len: r2(b - a) }); } };
+    for (const s of S.slice(1)) { if (s[0] - Math.max(...run.map(q => q[1])) > far) { end(); run = []; } run.push(s); } end(); }
+  return out; }
 function dzAsmBendWin(S, id) { const p = dzAsmParts(S).find(x => x.id === id); if (!p) return; const g = p.g, pad = Math.max(g.w, g.h) * 0.06;
   const get = () => JSON.parse(JSON.stringify(dzAsmDoc(S).cards?.[id]?.bends || []));
   const put = (list) => { dzAsmMut(S, (A) => { dzAsmCardSet(S, A, id, 'bends', list); }); draw(); };
-  const mk = (kind, axis = 'w') => { const span = axis === 'w' ? g.w : g.h; return { kind, axis, at: r2(span * 0.4), len: r2(Math.max(5, span * 0.2)), ang: kind === 'hinge' ? 180 : 90, open: 0, dir: 1 }; };
+  /* a new bend goes in the middle of the widest stretch the others leave free, so it never lands on one */
+  const mk = (kind, axis = 'w', L = []) => { const span = axis === 'w' ? g.w : g.h, iv = L.filter(z => (z.axis === 'h') === (axis === 'h')).map(z => [+z.at || 0, (+z.at || 0) + (+z.len || 0)]).sort((a, b) => a[0] - b[0]);
+    let best = [0, span], c = 0; if (iv.length) { best = [0, 0]; c = 0; for (const [a, b] of iv.concat([[span, span]])) { if (a - c > best[1] - best[0]) best = [c, a]; c = Math.max(c, b); } }
+    const room = best[1] - best[0], len = Math.max(1, Math.min(span * 0.2, room * 0.5));
+    return { kind, axis, at: r2(best[0] + (room - len) / 2), len: r2(len), ang: kind === 'hinge' ? 180 : 90, open: 0, dir: 1 }; };
   const d = dialog(`<div class="dz-bzwin"><div class="dz-wzhd"><b>Bends: ${esc(dzAsmName(S, p.o, p.i))}</b><span class="muted tiny">${r2(g.w)} × ${r2(g.h)} mm · drag a band to move it, or its ends to change it. Shift for 5 mm steps</span></div>
     <svg class="dz-bzsvg" id="dz-bzsvg" viewBox="${-pad} ${-pad} ${g.w + 2 * pad} ${g.h + 2 * pad}" preserveAspectRatio="xMidYMid meet"></svg>
-    <div class="row dz-bzadd"><button type="button" class="btn small" data-bz="add-hinge" data-tip="A bend that opens and closes, like a book's spine or a lid. Open in the 3D view moves it">+ Hinge bend</button><button type="button" class="btn small" data-bz="add-corner" data-tip="A bend that stays put, like the corner of the rounded box">+ Corner bend</button><button type="button" class="btn small" data-bz="cuts" data-tip="A bend wherever a Flex cut lies over this shape">From the flex cuts</button></div>
+    <div class="row dz-bzadd"><button type="button" class="btn small" data-bz="add-hinge" data-tip="A bend that opens and closes, like a book's spine or a lid. Open in the 3D view moves it">+ Hinge bend</button><button type="button" class="btn small" data-bz="add-corner" data-tip="A bend that stays put, like the corner of the rounded box">+ Corner bend</button><button type="button" class="btn small" data-bz="cuts" data-tip="Finds the bends for you: each run of living hinge slits cut in this shape, and each Flex cut drawn over it, becomes a bend that covers it exactly. Bends already there that it lands on are replaced">Find the bends</button></div>
     <div id="dz-bzlist" class="dz-bzlist"></div><div class="row" style="justify-content:flex-end"><button type="button" class="btn primary" data-bz="done">Done</button></div></div>`, { wide: true });
   const w = d.el;
   const draw = (Lw) => { const L = Lw || get(), ring = (r) => 'M' + r.map(q => r2(q.x) + ' ' + r2(q.y)).join('L') + 'Z';
     $('#dz-bzsvg', w).innerHTML = `<path d="${g.rings.map(ring).join('')}" fill="#d9b98c" stroke="#5c4128" stroke-width="${r2(pad * 0.06)}" fill-rule="evenodd"/>`
       + L.map((z, i) => { const c = z.kind === 'hinge' ? '#1fb5a8' : '#c46a9b', a = +z.at || 0, l = Math.max(0.5, +z.len || 0), R = z.axis === 'h' ? [0, a, g.w, l] : [a, 0, l, g.h], fs = Math.max(g.w, g.h) / 18;
         /* each end a thin line exactly where the bend meets the flat, inside a wider strip that is easy to catch */
-        const hw = Math.max(g.w, g.h) / 40, E = (e, v) => z.axis === 'h' ? `<line x1="${-pad / 2}" y1="${r2(v)}" x2="${r2(g.w + pad / 2)}" y2="${r2(v)}" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/><rect x="${-pad / 2}" y="${r2(v - hw)}" width="${r2(g.w + pad)}" height="${r2(2 * hw)}" fill="transparent" data-bzd="${i}:${e}" style="cursor:row-resize"/>`
-          : `<line x1="${r2(v)}" y1="${-pad / 2}" x2="${r2(v)}" y2="${r2(g.h + pad / 2)}" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/><rect x="${r2(v - hw)}" y="${-pad / 2}" width="${r2(2 * hw)}" height="${r2(g.h + pad)}" fill="transparent" data-bzd="${i}:${e}" style="cursor:col-resize"/>`;
+        const hw = Math.max(g.w, g.h) / 40, E = (e, v) => z.axis === 'h' ? `<line x1="${-pad / 2}" y1="${r2(v)}" x2="${r2(g.w + pad / 2)}" y2="${r2(v)}" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/><rect x="${-pad / 2}" y="${r2(v - hw)}" width="${r2(g.w + pad)}" height="${r2(2 * hw)}" fill="#000" fill-opacity="0" stroke="none" data-bzd="${i}:${e}" style="cursor:row-resize;outline:none"/>`
+          : `<line x1="${r2(v)}" y1="${-pad / 2}" x2="${r2(v)}" y2="${r2(g.h + pad / 2)}" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/><rect x="${r2(v - hw)}" y="${-pad / 2}" width="${r2(2 * hw)}" height="${r2(g.h + pad)}" fill="#000" fill-opacity="0" stroke="none" data-bzd="${i}:${e}" style="cursor:col-resize;outline:none"/>`;
         return `<rect x="${r2(R[0])}" y="${r2(R[1])}" width="${r2(R[2])}" height="${r2(R[3])}" fill="${c}" opacity=".2" data-bzd="${i}:m" style="cursor:move"/>${E('a', a)}${E('b', a + l)}<text pointer-events="none" x="${r2(R[0] + R[2] / 2)}" y="${r2(R[1] + R[3] / 2 + fs / 3)}" font-size="${r2(fs)}" text-anchor="middle" fill="#111">${i + 1}</text>`; }).join('');
     if (Lw) return;
     const seg = (i, k, v, opts) => `<span class="dz-seg">${opts.map(([id, l, t]) => `<button type="button" class="dz-tb ${String(v) === String(id) ? 'on' : ''}" data-bzi="${i}" data-bzk="${k}" data-v="${id}" data-tip="${esc(t)}">${l}</button>`).join('')}</span>`;
@@ -178,9 +192,12 @@ function dzAsmBendWin(S, id) { const p = dzAsmParts(S).find(x => x.id === id); i
       : '<p class="muted tiny">No bends yet. Add a hinge bend for one that opens, or a corner bend for one that stays put, or take them from the flex cuts on this shape.</p>'; };
   w.addEventListener('click', (e) => { const b = e.target.closest('[data-bz],[data-bzk]'); if (!b) return; const L = get(), i = +b.dataset.bzi, a = b.dataset.bz;
     if (a === 'done') return d.close(true);
-    if (a === 'add-hinge' || a === 'add-corner') { L.push(mk(a.slice(4))); return put(L); }
-    if (a === 'cuts') { const F = dzAsmFlexBoxes(S, p); if (!F.length) return toast('No Flex cut lies over this shape. Draw a rectangle where it bends, select it and use Flex cut.', 3500);
-      for (const q of F) if (!L.some(z => z.axis === q.axis && Math.abs(z.at - q.at) < 1 && Math.abs(z.len - q.len) < 1)) L.push({ ...mk('hinge', q.axis), at: r2(q.at), len: r2(q.len) }); return put(L); }
+    if (a === 'add-hinge' || a === 'add-corner') { L.push(mk(a.slice(4), 'w', L)); return put(L); }
+    if (a === 'cuts') { const F = dzAsmSlitBends(g).concat(dzAsmFlexBoxes(S, p)); if (!F.length) return toast('No bend cuts found: this shape has no runs of thin slits, and no Flex cut lies over it.', 3500);
+      const hit = (z, q) => (z.axis === 'h') === (q.axis === 'h') && +z.at < q.at + q.len && q.at < +z.at + (+z.len || 0), N = [];
+      for (const q of F) { if (N.some(z => hit(z, q))) continue; const old = L.find(z => hit(z, q)); N.push({ ...(old || mk(L.some(z => z.kind === 'corner') ? 'corner' : 'hinge', q.axis)), axis: q.axis, at: r2(q.at), len: r2(q.len) }); }
+      const keep = L.filter(z => !N.some(q => hit(z, q))), all = keep.concat(N).sort((x, y) => (x.axis === 'h') - (y.axis === 'h') || x.at - y.at);
+      toast(N.length === 1 ? 'Found 1 bend' : 'Found ' + N.length + ' bends', 2500); return put(all); }
     if (!L[i]) return;
     if (a === 'flip') L[i].dir = L[i].dir === -1 ? 1 : -1; else if (a === 'del') L.splice(i, 1);
     else if (b.dataset.bzk) { const k = b.dataset.bzk; L[i][k] = b.dataset.v; if (k === 'kind') L[i].ang = b.dataset.v === 'hinge' ? 180 : 90; }

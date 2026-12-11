@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 109, when: '2026-12-11', added: [
+    'Assemble: Find the bends in the Set bends window finds the bends for you. Each run of living hinge slits cut in the shape, and each Flex cut drawn over it, becomes a bend that covers it exactly, replacing any bend already sitting there.',
+    'Assemble: a new hinge or corner bend now goes in the middle of the widest free stretch, so it no longer lands on top of the others.',
+    'Assemble: no more white boxes round the bend lines in the Set bends window.',
+  ], test: 'Open Set bends on a shape with living hinge slits, press Find the bends, then add a corner bend and see where it goes.' },
   { build: 108, when: '2026-12-11', added: [
     'Assemble: a Rounded box from the Box maker now arrives assembled. Its wall comes as a Flex bend part with a corner bend at each curve, wrapped round the Bottom, and the lift-off lid sits on top of it.',
     'Assemble: a Flex bend part now shows bent in 3D straight away, not only once it starts to open.',
