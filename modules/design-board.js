@@ -113,6 +113,7 @@ function dzRedrawObj(S, o) { const g = $(`.dz-o[data-id="${o.id}"]`, S.el); if (
 function dzHandles(S) {
   if (S.qs) dzQsPos(S);
   if (S.tool === 'contour') dzCtDraw(S);
+  if (S.tool === 'bend') dzBdDraw(S);
   const h = $('#dz-h', S.el); if (!h) return; const L = dzObjs(S); if (!L.length) { h.innerHTML = ''; h.removeAttribute('transform'); return; }
   const k = dzPx(S), hs = 7 * k, one = L.length === 1 && L[0].t !== 'path' ? L[0] : null;
   if (S.tool === 'corner') { h.removeAttribute('transform'); h.innerHTML = dzCnHandles(S, k); dzCnDraw(S); return; }
@@ -223,6 +224,7 @@ function dzWire(S) {
     if (a === 'waffle' && !ro) dzWaffle(S);
     if (a === 'unlock' && !ro) { dzPush(S); for (const o of S.doc.objs) delete o.lock; dzChanged(S); }
     if (a.startsWith('dmode-')) { dzPenOptSet('mode', a.slice(6)); return dzCtx(S); }
+    if (/^bd-/.test(a) && !ro) return dzBdClick(S, a);
     if (!L.length || ro) return;
     if (a === 'lock') { dzPush(S); for (const o of L) o.lock = 1; S.sel = []; dzChanged(S); toast('Locked. Unlock from the sheet panel.'); }
     if (a === 'spacex' || a === 'spacey') dzSpace(S, a === 'spacex' ? 'x' : 'y');
@@ -290,7 +292,7 @@ function dzWire(S) {
     const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b); });
   /* Panel edits: sheet settings (data-s) or the one selected object (data-p). */
   const panel = $('#dz-panel', el);
-  el.addEventListener('input', (e) => { if (dzShapeInput(S, e)) return; if (e.target.id === 'ct-d' || e.target.id === 'ct-miter') { const v = matNum(e.target.value); if (v != null) { dzCtOpt(S)[e.target.id === 'ct-d' ? 'd' : 'miter'] = v; dzCtDraw(S); dzSave(S); } return; }
+  el.addEventListener('input', (e) => { if (dzShapeInput(S, e)) return; if (/^bd-/.test(e.target.id || '')) return dzBdInput(S, e.target); if (e.target.id === 'ct-d' || e.target.id === 'ct-miter') { const v = matNum(e.target.value); if (v != null) { dzCtOpt(S)[e.target.id === 'ct-d' ? 'd' : 'miter'] = v; dzCtDraw(S); dzSave(S); } return; }
     if (e.target.id !== 'cn-r') return; const v = matNum(e.target.value); if (v > 0) { dzCnOpt(S).r = v; dzCnDraw(S); dzSave(S); } });
   el.addEventListener('change', async (e) => {
     if (e.target.id === 'dz-lock') { S.lock = e.target.checked; return; }
@@ -342,6 +344,7 @@ function dzWire(S) {
     if (S.tool === 'pen') { drag = dzPenDown(S, e, p, raw); return; }
     if (S.tool === 'node') { drag = dzNodeDown(S, e, raw, { g, select }); return; }
     if (S.tool === 'contour') { drag = dzCtDown(S, e, raw, { g, select }); return; }
+    if (S.tool === 'bend') { drag = dzBdDown(S, e, raw); return; }
     if (S.tool === 'corner') {
       drag = dzCnDown(S, e, raw, { g, select }); return; }
     if (S.tool === 'joint') { dzJointAt(S, raw); return; }
@@ -373,6 +376,7 @@ function dzWire(S) {
       dzMeasureDraw(S); const t = $('.dz-measbar b', el); if (t) t.textContent = r2(Math.hypot(S.meas.b.x - S.meas.a.x, S.meas.b.y - S.meas.a.y)) + ' mm'; return; }
     if (drag.corner) return dzCnMove(S, e, p, drag);
     if (drag.contour) return dzCtMove(S, e, p, drag);
+    if (drag.bend) return dzBdMove(S, e, p, drag);
     if (drag.pencil) return dzPclMove(S, e, p, drag);
     if (drag.pen) return dzPenMove(S, e, p, drag);
     if (drag.make || drag.box === true) { drag.cur = drag.make ? dzSnapPt(S, p, null, e) : p; dzGhost(S, drag); return; }
@@ -403,6 +407,7 @@ function dzWire(S) {
     if (d.pen) return dzPenUp(S, d);
     if (d.corner) return dzCnUp(S, d);
     if (d.contour) return dzCtUp(S, d);
+    if (d.bend) return dzBdUp(S, d);
     if (d.meas) { dzPanel(S); return; }
     if (d.nbox || d.nn || d.nh || d.nseg || d.nt) return dzNodeUp(S, d);
     if (d.pencil) return dzPclUp(S, d);
@@ -423,7 +428,7 @@ function dzWire(S) {
     if (!c || !['z', 'y'].includes(k)) if (dzNodeKey(S, e, k)) { e.preventDefault(); return; }
     /* Space held: drag to pan, in any tool. In the pen mid-stroke it still moves the node being placed */
     if (k === ' ') { e.preventDefault(); if (S.tool === 'pen') S._space = true; if (!e.repeat) { S._spacePan = true; svg.classList.add('dz-spacepan'); } return; }
-    if (dzPenKey(S, e, k) || dzCnKeyDown(S, e, k) || dzCtKey(S, e, k)) { e.preventDefault(); return; }
+    if (dzPenKey(S, e, k) || dzCnKeyDown(S, e, k) || dzCtKey(S, e, k) || dzBdKey(S, e, k)) { e.preventDefault(); return; }
     if (c && k === 'z') { e.preventDefault(); act(e.shiftKey ? 'redo' : 'undo'); } else if (c && k === 'y') { e.preventDefault(); act('redo'); }
     else if (c && k === 'd') { e.preventDefault(); act('dup'); }
     else if (c && k === 'c' && any) { e.preventDefault(); act('copy'); } else if (c && k === 'x' && any) { e.preventDefault(); act('cutclip'); } else if (c && k === 'v') { e.preventDefault(); act('paste'); }
@@ -435,7 +440,7 @@ function dzWire(S) {
     else if (k === 'delete' || k === 'backspace') { if (any) { e.preventDefault(); act('del'); } }
     else if (k === 'escape') { if (S.jpair) { S.jpair = null; dzPanel(S); return; } setTool('select'); select([]); }
     else if (e.shiftKey && k === 'h') act('fliph'); else if (e.shiftKey && k === 'v') act('flipv');
-    else if (!c && !e.shiftKey && k === 'v') setTool('select'); else if (!c && k === 'p') setTool('pen'); else if (!c && k === 'a') setTool('node'); else if (!c && k === 'n') setTool('pencil'); else if (!c && k === 'm') setTool('measure'); else if (!c && k === 'c') setTool('corner'); else if (!c && k === 'j') setTool('joint'); else if (!c && k === 'o') setTool('contour');
+    else if (!c && !e.shiftKey && k === 'v') setTool('select'); else if (!c && k === 'p') setTool('pen'); else if (!c && k === 'a') setTool('node'); else if (!c && k === 'n') setTool('pencil'); else if (!c && k === 'm') setTool('measure'); else if (!c && k === 'c') setTool('corner'); else if (!c && k === 'j') setTool('joint'); else if (!c && k === 'o') setTool('contour'); else if (!c && k === 'b') setTool('bend');
     else if (any && !ro && k.startsWith('arrow')) { e.preventDefault(); const s = e.shiftKey ? 10 : 1; dzPush(S); const dx = k === 'arrowleft' ? -s : k === 'arrowright' ? s : 0, dy = k === 'arrowup' ? -s : k === 'arrowdown' ? s : 0;
       for (const o of dzObjs(S)) dzMoveObj(o, JSON.parse(JSON.stringify(o)), dx, dy); dzChanged(S); } };
   addEventListener('keydown', key);

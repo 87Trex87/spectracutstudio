@@ -185,7 +185,7 @@ function dzAsmFlexBoxes(S, p) { const b = dzBoxOf([p.o]), raw = S._asmGeo?.get(p
    side by side. A run of slits standing up bends the shape across its width, one lying down bends it down its height. */
 function dzAsmSlitBends(g) { const out = [];
   const sl = g.rings.slice(1).map(r => { const xs = r.map(q => q.x), ys = r.map(q => q.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); return { x0, x1, y0, y1, w: x1 - x0, h: y1 - y0 }; })
-    .filter(b => Math.min(b.w, b.h) < 2.5 && Math.max(b.w, b.h) > 4 * Math.min(b.w, b.h));
+    .filter(b => Math.min(b.w, b.h) < 4.5 && Math.max(b.w, b.h) > 2.5 * Math.min(b.w, b.h));
   for (const axis of ['w', 'h']) { const S = sl.filter(b => axis === 'w' ? b.h > b.w : b.w > b.h).map(b => axis === 'w' ? [b.x0, b.x1] : [b.y0, b.y1]).sort((a, b) => a[0] - b[0]); if (S.length < 2) continue;
     const gaps = S.slice(1).map((s, i) => s[0] - S[i][1]).filter(d => d > 0).sort((a, b) => a - b), pitch = gaps[Math.floor(gaps.length / 2)] || 1, far = Math.max(4, pitch * 3);
     let run = [S[0]]; const end = () => { if (run.length >= 2) { const a = Math.min(...run.map(s => s[0])), b = Math.max(...run.map(s => s[1])); out.push({ axis, at: r2(a), len: r2(b - a) }); } };

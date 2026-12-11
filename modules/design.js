@@ -14,6 +14,7 @@ const DZ_TOOLS = [['select', 'Select and move', '<path d="M5 3l14 8-6 2-3 6z"/>'
   ['pencil', 'Pencil: draw freehand; hold still at the end to snap to a shape (N)', '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M3 21c3-2 5 0 8-2"/>'],
   ['corner', 'Corners: round, chamfer or notch picked corners (C)', '<path d="M4 20V10a6 6 0 0 1 6-6h10"/><circle cx="4" cy="20" r="1.5"/>'],
   ['contour', 'Contour: grow or shrink an outline; drag across the board (O)', '<rect x="7" y="7" width="10" height="10" rx="1"/><rect x="3" y="3" width="18" height="18" rx="4" stroke-dasharray="3 2"/>'],
+  ['bend', 'Bend: drag a box over shapes to cut a flex pattern into them (B)', '<path d="M5 4v16M9 4v6M9 14v6M13 4v16M17 4v6M17 14v6"/>'],
   ['joint', 'Joints: tap an edge for a tab or socket, or the panel for a slot (J)', '<path d="M3 15h6v-4h6v4h6"/><path d="M3 19h18"/>'],
   ['measure', 'Measure a distance (M)', '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>']];
 const DZ_FONTS = ['Inter', 'Arial', 'Georgia', 'Times New Roman', 'Courier New', 'Impact', 'Comic Sans MS', 'Brush Script MT'];

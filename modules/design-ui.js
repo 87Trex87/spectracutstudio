@@ -82,6 +82,7 @@ function dzCtx(S) {
   if (S.tool === 'joint') tool = dzJointBar(S);
   if (S.tool === 'corner') tool = dzCnBar(S);
   if (S.tool === 'contour') tool = dzCtBar(S);
+  if (S.tool === 'bend') tool = dzBdBar(S);
   if (S.tool === 'node' && dzNodeObj(S)?.t === 'path') tool = `<span class="dz-lbl" data-tip="Shift or Ctrl + tap a node: add it. Shift + tap another path: edit it too. Tab: next node. M: smart node. Shift+Del: delete keeping the shape. Ctrl+I: invert. Ctrl+Shift+A: all on these paths. Space: pan. Alt: no snapping. Shift while dragging: angle steps">Nodes</span>${dzB('n-corner', 'nCorner', 'Corner: the handles move on their own')}${dzB('n-smooth', 'nSmooth', 'Smooth: the handles stay in line')}${dzB('n-even', 'nEven', 'Even: in line and the same length')}${dzB('n-smart', 'nSmartN', 'Smart: keeps itself smooth as the nodes round it move (M)')}
     ${dzB('n-line', 'nLine', 'Straight: no handles')}${dzB('n-all', 'nAll', 'Pick every node (Ctrl+A)')}${sep}${dzB('n-add', 'nAdd', 'Add a node in the middle of the next segment')}${dzB('n-del', 'nDel', 'Delete the node (Del)')}${dzB('n-delk', 'nDelK', 'Delete the node, keeping the shape of the curve (Shift+Del)')}
     ${dzB('n-simp', 'nSimp', 'Simplify: fewer nodes, the same shape (tap again for simpler)')}${dzB('n-break', 'nBreak', 'Break the path at this node')}${dzB('n-close', 'nClose', 'Close the path (K)')}
