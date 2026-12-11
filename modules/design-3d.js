@@ -177,7 +177,7 @@ function dz3dHi(V, id) { if (!V) return; V.hiId = id; if (!V.parts || !window.TH
   const hi = V.matHi ||= new THREE.MeshStandardMaterial({ color: '#e89a45', emissive: 0x3a2000, roughness: 0.7, metalness: 0, side: THREE.DoubleSide });
   for (const p of V.parts) if (p.mesh && V.mat) p.mesh.material = id && p.id === id ? hi : V.mat;
   if (V.hiG) { V.hiG.parent?.remove(V.hiG); V.hiG.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); V.hiG = null; }
-  const P = id && V.parts.find(p => p.id === id); if (P?.mesh) dz3dHiEdges(V, P);
+  const P = id && V.parts.find(p => p.id === id); if (P?.mesh) dz3dHiEdges(V, P); dz3dGzBuild(V);
   V.draw?.(); }
 /* The picked part's edges, each a solid strip in its edge colour on both faces, just inside the edge, so it shows
    which way the part faces. On a bent part the strips are built in short lengths that follow the bend as it is now,
@@ -244,7 +244,7 @@ function dz3dFrameDraw(V) { if (!V.renderer || V.box.hidden) return;
   const R = V.renderer; if (R.domElement.width !== Math.round(w * R.getPixelRatio()) || R.domElement.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false);
   /* ease the lid and tray toward where they are going */
   let more = false; for (const k of ['open', 'tray']) { const d = V[k] - V[k + 'T']; if (Math.abs(d) > 0.002) { V[k + 'T'] += d * Math.min(0.9, 0.18 * (k === 'open' ? V.speed || 1 : 1)); more = true; } else V[k + 'T'] = V[k]; }
-  dz3dPose(V);
+  dz3dPose(V); if (V.gz) dz3dGzPlace(V);
   /* zoom stays between close up and a few times the fitted view; the view cannot be dragged far off the model */
   const o = V.orb, sz = V.size || new THREE.Vector3(200, 200, 200), rr = Math.max(sz.x, sz.y, sz.z), fit = rr * 2.6 + 60;
   o.d = Math.min(fit * 4, Math.max(fit * 0.12, o.d)); const cl = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -253,24 +253,61 @@ function dz3dFrameDraw(V) { if (!V.renderer || V.box.hidden) return;
   V.cam.aspect = w / h; V.cam.near = o.d / 100; V.cam.far = o.d * 100; V.cam.updateProjectionMatrix();
   V.cam.position.set(t.x + o.d * Math.sin(o.ph) * Math.sin(o.th), t.y + o.d * Math.cos(o.ph), t.z + o.d * Math.sin(o.ph) * Math.cos(o.th)); V.cam.lookAt(t);
   R.render(V.scene, V.cam); if (more) V.draw(); }
+/* THE GIMBAL. On the picked part, where the screen asks for it (V.onGizmo): an arrow along each axis to slide it and
+   a ring about each to turn it, red x, green y, blue z, drawn over everything. Dragging one tells the screen how far
+   (mm or degrees) from where the drag began; the screen sets its values from that and rebuilds, so the part, the
+   gimbal and the panel all follow. Shift steps 10 mm or 15 degrees, otherwise 1 mm or 5 degrees. */
+const DZ_GZ_COL = [0xe0443a, 0x3fb950, 0x3a7be0];
+function dz3dGzClear(V) { if (!V.gz) return; V.gz.parent?.remove(V.gz); V.gz.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); V.gz = null; }
+function dz3dGzBuild(V) { dz3dGzClear(V); if (!V.onGizmo || !V.hiId || !V.group || !window.THREE) return; const ps = V.parts?.filter(p => p.id === V.hiId && p.mesh?.visible !== false); if (!ps?.length) return;
+  const G = V.gz = new THREE.Group(); G.renderOrder = 999; V.group.add(G); dz3dGzPlace(V);
+  const L = G.userData.L, mk = (geo, i, kind) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: DZ_GZ_COL[i], depthTest: false, transparent: true, opacity: 0.9 })); m.renderOrder = 999; m.userData = { kind, ax: i }; return m; };
+  const rot = [new THREE.Euler(0, 0, -Math.PI / 2), new THREE.Euler(0, 0, 0), new THREE.Euler(Math.PI / 2, 0, 0)];
+  for (let i = 0; i < 3; i++) { const a = new THREE.Group(); a.rotation.copy(rot[i]);
+    const shaft = mk(new THREE.CylinderGeometry(L * 0.025, L * 0.025, L, 8), i, 'move'); shaft.position.y = L / 2;
+    const head = mk(new THREE.ConeGeometry(L * 0.08, L * 0.22, 12), i, 'move'); head.position.y = L + L * 0.11;
+    const grab = mk(new THREE.CylinderGeometry(L * 0.1, L * 0.1, L * 1.2, 6), i, 'move'); grab.position.y = L * 0.6; grab.material.opacity = 0; grab.material.depthWrite = false;
+    a.add(shaft, head, grab); G.add(a);
+    const ring = mk(new THREE.TorusGeometry(L * 0.8, L * 0.02, 6, 64), i, 'turn'), rg = mk(new THREE.TorusGeometry(L * 0.8, L * 0.08, 4, 48), i, 'turn'); rg.material.opacity = 0; rg.material.depthWrite = false;
+    for (const r of [ring, rg]) { if (i === 0) r.rotation.y = Math.PI / 2; if (i === 1) r.rotation.x = Math.PI / 2; G.add(r); } }
+  V.draw?.(); }
+/* the gimbal sits on the middle of the picked part as it stands now, sized to it */
+function dz3dGzPlace(V) { const G = V.gz; if (!G) return; const b = new THREE.Box3();
+  for (const p of V.parts.filter(p => p.id === V.hiId)) { const g = p.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox(); b.union(g.boundingBox.clone().applyMatrix4(p.mesh.matrix)); }
+  if (b.isEmpty()) return; const c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3()), L = Math.max(25, Math.min(400, Math.max(sz.x, sz.y, sz.z) * 0.6));
+  if (G.userData.L && Math.abs(G.userData.L - L) > L * 0.3) { G.userData.L = L; return dz3dGzBuild(V); } G.userData.L ||= L; G.position.copy(c); }
+function dz3dGzRay(V, e) { const r = V.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), V.cam); return ray; }
+/* where the pointer is along the drag: a distance along the axis, or an angle round it */
+function dz3dGzAt(V, d, e) { const ray = dz3dGzRay(V, e).ray, W = V.group.matrixWorld, o = d.o, ax = d.axW;
+  if (d.kind === 'move') { const w0 = ray.origin.clone().sub(o), b = ax.dot(ray.direction), den = 1 - b * b; if (Math.abs(den) < 1e-6) return null; return (ax.dot(w0) - b * ray.direction.dot(w0)) / den; }
+  const n = ax, pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, o), q = new THREE.Vector3(); if (!ray.intersectPlane(pl, q)) return null;
+  const v = q.sub(o), u1 = d.u1, u2 = n.clone().cross(u1); return Math.atan2(v.dot(u2), v.dot(u1)) * 180 / Math.PI; }
+function dz3dGzDown(V, e) { if (!V.gz || !V.cam) return false; V.gz.updateMatrixWorld(true); const hit = dz3dGzRay(V, e).intersectObjects(V.gz.children, true).find(h => h.object.userData.kind); if (!hit) return false;
+  const { kind, ax } = hit.object.userData, W = V.group.matrixWorld, axW = new THREE.Vector3(...[[1, 0, 0], [0, 1, 0], [0, 0, 1]][ax]).transformDirection(W).normalize(), o = V.gz.getWorldPosition(new THREE.Vector3());
+  const u1 = Math.abs(axW.y) < 0.9 ? new THREE.Vector3(0, 1, 0).cross(axW).normalize() : new THREE.Vector3(1, 0, 0).cross(axW).normalize();
+  const d = { kind, ax, axW, o, u1, id: e.pointerId }; d.a0 = dz3dGzAt(V, d, e); if (d.a0 == null) return false; d.last = 0; V.gzDrag = d; V.onGizmo(V.hiId, kind, ax, 0, 'start'); return true; }
+function dz3dGzMove(V, e) { const d = V.gzDrag; if (!d || e.pointerId !== d.id) return false; const a = dz3dGzAt(V, d, e); if (a == null) return true;
+  let v = a - d.a0; if (d.kind === 'turn') { while (v - d.last > 180) v -= 360; while (v - d.last < -180) v += 360; d.last = v; }
+  const st = d.kind === 'move' ? (e.shiftKey ? 10 : 1) : (e.shiftKey ? 15 : 5); V.onGizmo(V.hiId, d.kind, d.ax, Math.round(v / st) * st, 'move'); return true; }
+function dz3dGzUp(V, e) { const d = V.gzDrag; if (!d || e.pointerId !== d.id) return false; V.gzDrag = null; V.onGizmo(V.hiId, d.kind, d.ax, 0, 'end'); return true; }
 function dz3dWire(el, V) { const box = V.box; let drag = null;
   /* one finger or the mouse turns the view (right button or Shift pans); two fingers pinch to zoom and drag to pan */
   const ptrs = new Map(); let pin = null;
   const two = () => { const [a, b] = [...ptrs.values()]; return { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, dd: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
   const pan = (o0, dx, dy) => { const o = V.orb, k = o0.d / box.clientHeight * 0.8, c = Math.cos(o0.th), s = Math.sin(o0.th); o.tx = o0.tx - (dx * c) * k; o.tz = o0.tz + (dx * s) * k; o.ty = o0.ty + dy * k; };
-  box.addEventListener('pointerdown', (e) => { if (e.target.tagName !== 'CANVAS') return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { e.target.setPointerCapture(e.pointerId); } catch {}
+  box.addEventListener('pointerdown', (e) => { if (e.target.tagName !== 'CANVAS') return; if (ptrs.size === 0 && e.button === 0 && dz3dGzDown(V, e)) { try { e.target.setPointerCapture(e.pointerId); } catch {} return; } ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { e.target.setPointerCapture(e.pointerId); } catch {}
     if (ptrs.size >= 2) { drag = null; pin = { ...two(), o: { ...V.orb } }; return; }
     drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey, o: { ...V.orb } }; });
-  box.addEventListener('pointermove', (e) => { if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  box.addEventListener('pointermove', (e) => { if (dz3dGzMove(V, e)) return; if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pin) { if (ptrs.size < 2) return; const n = two(); pan(pin.o, n.cx - pin.cx, n.cy - pin.cy); V.orb.d = pin.o.d * pin.dd / n.dd; return V.draw(); }
     if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, o = V.orb;
     if (drag.pan) pan(drag.o, dx, dy);
     else { o.th = drag.o.th - dx * 0.008; o.ph = Math.max(0.08, Math.min(Math.PI - 0.08, drag.o.ph - dy * 0.008)); }
     V.draw(); });
   const lift = (e) => { ptrs.delete(e.pointerId); if (pin) { if (!ptrs.size) pin = null; return true; } };
-  box.addEventListener('pointercancel', (e) => { lift(e); drag = null; });
+  box.addEventListener('pointercancel', (e) => { if (dz3dGzUp(V, e)) return; lift(e); drag = null; });
   /* a click that did not turn the view picks the part under it, where the screen asks (Assemble) */
-  box.addEventListener('pointerup', (e) => { if (lift(e)) return; const dn = drag; drag = null; if (!dn || !V.onPick || !V.parts || !V.cam || Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > 4) return;
+  box.addEventListener('pointerup', (e) => { if (dz3dGzUp(V, e)) return; if (lift(e)) return; const dn = drag; drag = null; if (!dn || !V.onPick || !V.parts || !V.cam || Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > 4) return;
     const r = V.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), V.cam);
     const hit = ray.intersectObjects(V.parts.map(p => p.mesh), false)[0]; V.onPick(hit ? V.parts.find(p => p.mesh === hit.object) : null); });
   box.addEventListener('contextmenu', (e) => e.preventDefault());
