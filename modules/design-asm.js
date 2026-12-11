@@ -123,8 +123,20 @@ function dzAsmSwap(S, A, id1, id2) { const P = dzAsmParts(S), g1 = S._asmGeo.get
   for (const c of Object.values(A.cards)) { if (c.to === id1) c.to = id2; else if (c.to === id2) c.to = id1; if (c.sit === id1) c.sit = id2; else if (c.sit === id2) c.sit = id1; } }
 function dzAsmParts(S) { const W = S._asmGeo ||= new WeakMap(), A = dzAsmDoc(S), out = [];
   S.doc.objs.forEach((o) => { if (o.t === 'text' || o.t === 'image') return; let g = W.get(o); if (g === undefined) { g = dzAsmGeo(o); W.set(o, g); } if (!g) return;
-    const c = A.cards?.[o.id]; out.push({ o, g: dzAsmXf(dzAsmSlotted(g, c?.slots), c?.rot, c?.flip), id: o.id, i: out.length }); });
+    const c = A.cards?.[o.id]; let gx = dzAsmXf(dzAsmSlotted(g, c?.slots), c?.rot, c?.flip); if (c?.type === 'flex' && c.bends?.length) gx = dzAsmBendSplit(gx, c.bends);
+    out.push({ o, g: gx, id: o.id, i: out.length }); });
   return out; }
+/* A bend splits every outline edge it crosses: the flat stretches either side of it become edges of their own, so each
+   can be belted to another part. The first stretch keeps the edge's number; the rest are added after the others. Each
+   stretch keeps its middle (bm), which says which flat part of the bent piece it belongs to. */
+function dzAsmBendSplit(g, bends) { const E = g.edges.slice(), more = [], inZ = (q) => bends.some(z => { const v = z.axis === 'h' ? q.y : q.x, a = +z.at || 0; return v > a + 1e-6 && v < a + Math.max(0.1, +z.len || 0) - 1e-6; });
+  E.forEach((e, i) => { if (e.slot != null) return; const ts = [0, 1], P = (t) => ({ x: e.a.x + (e.b.x - e.a.x) * t, y: e.a.y + (e.b.y - e.a.y) * t });
+    for (const z of bends) { const ax = z.axis === 'h' ? 'y' : 'x', av = e.a[ax], bv = e.b[ax]; if (Math.abs(bv - av) < 1e-9) continue;
+      for (const v of [+z.at || 0, (+z.at || 0) + Math.max(0.1, +z.len || 0)]) { const t = (v - av) / (bv - av); if (t > 1e-6 && t < 1 - 1e-6) ts.push(t); } }
+    ts.sort((p, q) => p - q); const pcs = [];
+    for (let k = 0; k + 1 < ts.length; k++) { const a = P(ts[k]), b = P(ts[k + 1]), L = Math.hypot(b.x - a.x, b.y - a.y), m = P((ts[k] + ts[k + 1]) / 2); if (L >= 1 && !inZ(m)) pcs.push({ ...e, a, b, L, bm: m }); }
+    if (!pcs.length) { E[i] = { ...e, bm: P(0.5), bent: true }; return; } E[i] = pcs[0]; more.push(...pcs.slice(1)); });
+  return { ...g, edges: E.concat(more) }; }
 /* A Flex bend part's bends, set in a window over the shape as its card shows it. See dz3dBendChain for what a bend is. */
 function dzAsmFlexBoxes(S, p) { const b = dzBoxOf([p.o]), raw = S._asmGeo?.get(p.o), c = dzAsmDoc(S).cards?.[p.id] || {}; if (!b || !raw) return [];
   const X = p.g.X, f = (q) => { if (!X) return q; const x = c.flip ? raw.w - q.x : q.x, dx = x - X.cx, dy = q.y - X.cy; return { x: X.cx + dx * X.cs - dy * X.sn - X.x0, y: X.cy + dx * X.sn + dy * X.cs - X.y0 }; };
@@ -146,8 +158,10 @@ function dzAsmBendWin(S, id) { const p = dzAsmParts(S).find(x => x.id === id); i
   const draw = (Lw) => { const L = Lw || get(), ring = (r) => 'M' + r.map(q => r2(q.x) + ' ' + r2(q.y)).join('L') + 'Z';
     $('#dz-bzsvg', w).innerHTML = `<path d="${g.rings.map(ring).join('')}" fill="#d9b98c" stroke="#5c4128" stroke-width="${r2(pad * 0.06)}" fill-rule="evenodd"/>`
       + L.map((z, i) => { const c = z.kind === 'hinge' ? '#1fb5a8' : '#c46a9b', a = +z.at || 0, l = Math.max(0.5, +z.len || 0), R = z.axis === 'h' ? [0, a, g.w, l] : [a, 0, l, g.h], fs = Math.max(g.w, g.h) / 18;
-        const hw = Math.max(g.w, g.h) / 60, E = (e, v) => z.axis === 'h' ? `<rect x="0" y="${r2(v - hw)}" width="${r2(g.w)}" height="${r2(2 * hw)}" fill="${c}" opacity=".9" data-bzd="${i}:${e}" style="cursor:row-resize"/>` : `<rect x="${r2(v - hw)}" y="0" width="${r2(2 * hw)}" height="${r2(g.h)}" fill="${c}" opacity=".9" data-bzd="${i}:${e}" style="cursor:col-resize"/>`;
-        return `<rect x="${r2(R[0])}" y="${r2(R[1])}" width="${r2(R[2])}" height="${r2(R[3])}" fill="${c}" opacity=".45" data-bzd="${i}:m" style="cursor:move"/>${E('a', a)}${E('b', a + l)}<text pointer-events="none" x="${r2(R[0] + R[2] / 2)}" y="${r2(R[1] + R[3] / 2 + fs / 3)}" font-size="${r2(fs)}" text-anchor="middle" fill="#111">${i + 1}</text>`; }).join('');
+        /* each end a thin line exactly where the bend meets the flat, inside a wider strip that is easy to catch */
+        const hw = Math.max(g.w, g.h) / 40, E = (e, v) => z.axis === 'h' ? `<line x1="${-pad / 2}" y1="${r2(v)}" x2="${r2(g.w + pad / 2)}" y2="${r2(v)}" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/><rect x="${-pad / 2}" y="${r2(v - hw)}" width="${r2(g.w + pad)}" height="${r2(2 * hw)}" fill="transparent" data-bzd="${i}:${e}" style="cursor:row-resize"/>`
+          : `<line x1="${r2(v)}" y1="${-pad / 2}" x2="${r2(v)}" y2="${r2(g.h + pad / 2)}" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/><rect x="${r2(v - hw)}" y="${-pad / 2}" width="${r2(2 * hw)}" height="${r2(g.h + pad)}" fill="transparent" data-bzd="${i}:${e}" style="cursor:col-resize"/>`;
+        return `<rect x="${r2(R[0])}" y="${r2(R[1])}" width="${r2(R[2])}" height="${r2(R[3])}" fill="${c}" opacity=".2" data-bzd="${i}:m" style="cursor:move"/>${E('a', a)}${E('b', a + l)}<text pointer-events="none" x="${r2(R[0] + R[2] / 2)}" y="${r2(R[1] + R[3] / 2 + fs / 3)}" font-size="${r2(fs)}" text-anchor="middle" fill="#111">${i + 1}</text>`; }).join('');
     if (Lw) return;
     const seg = (i, k, v, opts) => `<span class="dz-seg">${opts.map(([id, l, t]) => `<button type="button" class="dz-tb ${String(v) === String(id) ? 'on' : ''}" data-bzi="${i}" data-bzk="${k}" data-v="${id}" data-tip="${esc(t)}">${l}</button>`).join('')}</span>`;
     const num = (i, k, l, v, tip, u = 'mm') => `<label class="dz-bznum" data-tip="${esc(tip)}"><span>${l}</span><input class="in" inputmode="decimal" data-bzi="${i}" data-bzn="${k}" value="${r2(+v || 0)}"><em>${u}</em></label>`;
@@ -392,6 +406,12 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
   const links = (A.links || []).filter(l => by.get(l.a[0])?.g.edges[l.a[1]] && by.get(l.b[0])?.g.edges[l.b[1]] && l.a[0] !== l.b[0]).map(l => v2 && slotEnd(l.b) && !slotEnd(l.a) ? { ...l, a: l.b, b: l.a } : l);
   const placed = new Map(), out = [];
   const tf = (m, q) => V3(q.x, q.y, 0).applyMatrix4(m);
+  /* a bent part: where one of its flat stretches went, so a belt on that stretch's edge reads it there (virt), and a part
+     placed by one of its stretches is moved back so that stretch lands on the belt (real) */
+  const bentOf = (p) => { const cd = A.cards[p.id]; return cd?.type === 'flex' && cd.bends?.length ? cd.bends : null; };
+  const EF = (p, e) => { const b = bentOf(p), E = p.g.edges[e]; return b && E?.bm ? dz3dBendFrame(b, T, 0, E.bm.x, E.bm.y) : null; };
+  const virt = (pl, p, e) => { const F = EF(p, e); if (!F || !pl) return pl; const m = pl.m.clone().multiply(F); return { ...pl, m, n: pl.n.clone().transformDirection(m.clone().multiply(pl.m.clone().invert())) }; };
+  const real = (m, n, p, e) => { const F = EF(p, e); if (!F) return [m, n, null]; const M = m.clone().multiply(F.invert()); return [M, n.clone().transformDirection(M.clone().multiply(m.clone().invert())), p.g.edges[e].bm]; };
   const put = (p, m, n, extra = {}) => { placed.set(p.id, { m, n }); out.push({ id: p.id, name: dzAsmName(S, p.o, p.i), rings: p.g.rings, t: T, m, ...extra }); };
   /* a part made by an app keeps the place the app gave it, until its card is turned or turned over */
   /* turning a card only turns it on the map: the app's place is turned back to match. Turning it over does move it. */
@@ -408,17 +428,18 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
     const m = placed.get(par.id).m.clone().multiply(dzAsmChildM(Ha, l, par.g, l.b[1]).m.invert()), mv = dzAsmAnim(dzAsmCard(A, ch).anim);
     put(ch, m, V3(0, 0, 0).setFromMatrixColumn(m, 2).normalize(), mv || {}); return mv || {}; };
   const back2 = (par, ch, l) => { const Ha = dzAsmHinge({ m: new THREE.Matrix4(), n: V3(0, 0, 1) }, ch.g, l.a[1], dzAsmCard(A, ch).j[l.a[1]] || 'fingers', T);
-    const m = placed.get(par.id).m.clone().multiply(dzAsmChildM2(Ha, l, par.g, l.b[1]).m.invert()), mv = anim(dzAsmCard(A, ch));
-    put(ch, m, V3(0, 0, 0).setFromMatrixColumn(m, 2).normalize(), mv || {}); return mv || {}; };
+    const m0 = virt(placed.get(par.id), par, l.b[1]).m.clone().multiply(dzAsmChildM2(Ha, l, par.g, l.b[1]).m.invert()), mv = anim(dzAsmCard(A, ch));
+    const [m, n, bm] = real(m0, V3(0, 0, 0).setFromMatrixColumn(m0, 2).normalize(), ch, l.a[1]);
+    put(ch, m, n, { ...(mv || {}), ...(bm ? { bendAt: bm } : {}) }); return mv || {}; };
   const fold = (par, pe, ch, ce, l) => { if (v2 && l.b[0] === par.id) return back2(par, ch, l);
-    if (!v2 && l.b[0] === par.id && ('ox' in l || l.fit) && ch.g.edges[l.a[1]]?.slot == null) return back(par, ch, l); const H = dzAsmHinge(placed.get(par.id), par.g, pe, dzAsmCard(A, par).j[pe] || 'fingers', T), F = (v2 ? dzAsmChildM2 : dzAsmChildM)(H, l, ch.g, ce);
+    if (!v2 && l.b[0] === par.id && ('ox' in l || l.fit) && ch.g.edges[l.a[1]]?.slot == null) return back(par, ch, l); const H = dzAsmHinge(virt(placed.get(par.id), par, pe), par.g, pe, dzAsmCard(A, par).j[pe] || 'fingers', T), F = (v2 ? dzAsmChildM2 : dzAsmChildM)(H, l, ch.g, ce);
     /* how it opens, for a lid or a door: about the edge it hangs on */
     const cd = dzAsmCard(A, ch), ax = H.w.clone().negate().cross(H.n).normalize(), span = Math.max(ch.g.w, ch.g.h);
     let mv = null; if (cd.type === 'lid' || cd.type === 'door') { const op = cd.type === 'door' ? 'hinged' : cd.opens;
       const dc = A.cards[ch.id] || {}, sw = (+dc.swing || 100) * (dc.sdir === -1 ? -1 : 1);
       /* a door turns about a line half a sheet in from its hinge edge, in the middle of its thickness */
       mv = op === 'hinged' ? { role: cd.type, turn: { o: cd.type === 'door' ? Array.isArray(dc.piv) ? V3(...dc.piv).applyMatrix4(F.m) : F.O.clone().addScaledVector(F.d, T / 2).addScaledVector(F.nc, T / 2) : F.O.clone(), ax, a: cd.type === 'door' ? -sw : -105 } } : op === 'lift' ? { role: 'lid', move: V3(0, Math.max(40, span * 0.5), 0) } : { role: 'lid', move: F.d.clone().multiplyScalar(span * 0.8) }; }
-    mv ||= anim(cd); put(ch, F.m, F.nc, mv || {}); return mv || {}; };
+    mv ||= anim(cd); const [Mr, Nr, bm] = real(F.m, F.nc, ch, ce); put(ch, Mr, Nr, { ...(mv || {}), ...(bm ? { bendAt: bm } : {}) }); return mv || {}; };
   /* roots: floors first, then the parts with the most links; each group of linked parts set beside the last */
   const deg = (id) => links.filter(l => l.a[0] === id || l.b[0] === id).length, rank = (p) => dzAsmRank(A, A.cards?.[p.id] || dzAsmCard(A, p), deg(p.id));
   /* only the parts that are linked or given a type: loose ones stay on the map */

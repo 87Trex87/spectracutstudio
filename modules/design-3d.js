@@ -68,12 +68,18 @@ function dz3dBendRings(rings, bends) { let out = rings;
       lines.filter(L => (av < L) !== (bv < L)).sort((p, q) => av < bv ? p - q : q - p).forEach(L => { const f = (L - av) / (bv - av); o.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }); }); } return o; }); }
   return out; }
 const dz3dBendAng = (z, k) => z.kind === 'hinge' ? (+z.ang || 0) + ((+z.open || 0) - (+z.ang || 0)) * k : +z.ang || 0;
+/* the fold as a function of a point in the part's own flat space, at Open k */
+function dz3dBendXf(bends, t, k) { const half = t / 2, zz = (ax) => bends.filter(z => (z.axis !== 'h') === ax).map(z => ({ start: +z.at || 0, length: Math.max(0.1, +z.len || 0), theta: dz3dBendAng(z, k) * Math.PI / 180, dir: z.dir === -1 ? -1 : 1 })).sort((a, b) => a.start - b.start);
+  const cw = dz3dBendChain(zz(true)), ch = dz3dBendChain(zz(false));
+  return (x, y, zf) => { let z = zf - half; if (cw.built.length) [x, z] = dz3dBendMap(x, z, cw); if (ch.built.length) [y, z] = dz3dBendMap(y, z, ch); return [x, y, half + z]; }; }
+/* where a flat stretch of a bent part has gone: the matrix that takes its flat points (near x, y) to their bent place */
+function dz3dBendFrame(bends, t, k, x, y) { const f = dz3dBendXf(bends, t, k), P = f(x, y, 0), d = (q) => new THREE.Vector3(q[0] - P[0], q[1] - P[1], q[2] - P[2]);
+  const ex = d(f(x + 1, y, 0)), ey = d(f(x, y + 1, 0)), ez = d(f(x, y, 1)), m = new THREE.Matrix4().makeBasis(ex, ey, ez), o = new THREE.Vector3(x, y, 0).applyMatrix4(m);
+  return m.setPosition(P[0] - o.x, P[1] - o.y, P[2] - o.z); }
 /* bend a part's mesh to Open k (0 shut, 1 open), from the flat points kept when it was made */
 function dz3dBendPose(p, k, line) { const g = p.mesh.geometry, flat = g.userData.flat; if (!flat || p.bk === k) return; p.bk = k;
-  const t = p.t, half = t / 2, zz = (ax) => p.bends.filter(z => (z.axis !== 'h') === ax).map(z => ({ start: +z.at || 0, length: Math.max(0.1, +z.len || 0), theta: dz3dBendAng(z, k) * Math.PI / 180, dir: z.dir === -1 ? -1 : 1 })).sort((a, b) => a.start - b.start);
-  const cw = dz3dBendChain(zz(true)), ch = dz3dBendChain(zz(false)), arr = g.attributes.position.array;
-  for (let j = 0; j < flat.length; j += 3) { let x = flat[j], y = flat[j + 1], z = flat[j + 2] - half;
-    if (cw.built.length) [x, z] = dz3dBendMap(x, z, cw); if (ch.built.length) [y, z] = dz3dBendMap(y, z, ch); arr[j] = x; arr[j + 1] = y; arr[j + 2] = half + z; }
+  const f = dz3dBendXf(p.bends, p.t, k), arr = g.attributes.position.array;
+  for (let j = 0; j < flat.length; j += 3) { const q = f(flat[j], flat[j + 1], flat[j + 2]); arr[j] = q[0]; arr[j + 1] = q[1]; arr[j + 2] = q[2]; }
   g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
   const e = p.mesh.children.find(c => c.isLineSegments); if (e) { e.geometry.dispose(); e.geometry = new THREE.EdgesGeometry(g, 25); } }
 /* The view itself, made once per app screen and rebuilt into whenever the settings change. */
@@ -154,6 +160,8 @@ function dz3dPose(V) {
     if (k && p.turn) { const { o, ax, a } = p.turn, R = new THREE.Matrix4().makeRotationAxis(ax, a * k * Math.PI / 180);
       m = new THREE.Matrix4().makeTranslation(o.x, o.y, o.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-o.x, -o.y, -o.z)).multiply(m); }
     else if (k && p.move) m = new THREE.Matrix4().makeTranslation(p.move.x * k, p.move.y * k, p.move.z * k).multiply(m);
+    /* a bent part joined by one flat stretch keeps that stretch where it was joined while its hinges open */
+    if (k && p.bends?.length && p.bendAt) m.multiply(dz3dBendFrame(p.bends, p.t, 0, p.bendAt.x, p.bendAt.y)).multiply(dz3dBendFrame(p.bends, p.t, k, p.bendAt.x, p.bendAt.y).invert());
     p.mesh.matrix.copy(m); p.mesh.matrixWorldNeedsUpdate = true; } }
 /* The key handle stands up through its slots, its grip on top of the lid. */
 function dz3dKey(V, key, mat, line) { const lid = V.parts.find(p => p.name === 'Lid'), rim = V.parts.find(p => p.name === 'Lid rim'); if (!lid || !rim) return;

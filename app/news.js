@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 106, when: '2026-12-11', added: [
+    'Assemble: the bends in the Set bends window are now thin lines exactly where each bend starts and ends, with a light band between. Drag a line to move that end, or the band to move the bend.',
+    'Assemble: a bend splits the edges of a Flex bend part, so each flat stretch between bends has edges of its own. Belt a stretch to another part, like the Bottom, and that stretch sits on it while the bends curve the rest round.',
+    'Assemble: when a hinge bend opens, the stretch that is belted stays put and the rest moves.',
+  ], test: 'Give a Flex bend part two corner bends, belt the middle stretch of its bottom edge to a Floor, and look at it in 3D.' },
   { build: 105, when: '2026-12-11', added: [
     'Assemble: in the Set bends window, drag a band to move its bend, or drag either end of it to change where it starts or how long it is. Hold Shift for 5 mm steps.',
   ], test: 'Open Set bends on a Flex bend part and drag a band and its ends, then check the 3D view.' },
