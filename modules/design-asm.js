@@ -90,9 +90,14 @@ function dzAsmBentFix(g, raw, bends, c, T) { if (!bends?.length || !g.X || (!c.r
 const dzAsmBendsUnXf = (bends, w, h, rot, flip) => flip ? dzAsmBendsXf(bends, w, h, rot, flip) : dzAsmBendsXf(bends, w, h, -(rot || 0), false);
 /* Slots cut in a part's face: each an extra edge after the outline's, a line the length of the slot through its
    middle, at its angle. Stored flat, as drawn on the board, so they turn with the card. */
+/* A notch's line runs from its mouth (the end at the outline) to its bottom, so a notch joined to a notch can go in
+   mouth first, the way the parts slide together. */
 function dzAsmSlotted(g, sl) { if (!sl?.length) return g;
+  /* the mouth is the end that, carried on a little past itself, is off the board */
+  const solid = (q) => { let c = false; for (const r of g.rings || []) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a.y > q.y) !== (b.y > q.y) && q.x < (b.x - a.x) * (q.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
   return { ...g, edges: [...g.edges, ...sl.map((s, k) => { const a = (+s.a || 0) * Math.PI / 180, L = Math.max(2, +s.L || 20), dx = Math.cos(a) * L / 2, dy = Math.sin(a) * L / 2;
-    return { a: { x: s.x - dx, y: s.y - dy }, b: { x: s.x + dx, y: s.y + dy }, L, slot: k, side: s.side === 'in' ? 'in' : 'out', ...(s.kind === 'notch' ? { notch: 1 } : {}) }; })] }; }
+    let A = { x: s.x - dx, y: s.y - dy }, B = { x: s.x + dx, y: s.y + dy }; if (s.kind === 'notch') { const k = Math.min(2, L / 4) / L, pa = { x: A.x + (A.x - B.x) * k, y: A.y + (A.y - B.y) * k }, pb = { x: B.x + (B.x - A.x) * k, y: B.y + (B.y - A.y) * k }; if (!solid(pb) && solid(pa)) [A, B] = [B, A]; }
+    return { a: A, b: B, L, slot: k, side: s.side === 'in' ? 'in' : 'out', ...(s.kind === 'notch' ? { notch: 1 } : {}) }; })] }; }
 const dzAsmNewSlot = (g) => ({ x: r2(g.w / 2), y: r2(g.h / 2), a: 0, L: r2(Math.max(5, Math.min(g.w, g.h) * 0.3)), side: 'out' });
 /* The parts the map shows: every object with a closed outline, in board order, turned the way its card is. */
 /* Edges as they were. Each card keeps its part's edge list (middle as a fraction of the size, the angle and length),
@@ -398,7 +403,7 @@ function dzAsmHinge(pp, pg, pe, pj, T) { const tf = (q) => new THREE.Vector3(q.x
   const e = P2.clone().sub(P1).normalize();
   /* a part in a slot stands out of one face; parts notched into each other cross at the middle of the board */
   if (Ep.slot != null) { const n0 = pp.n.clone(), out = Ep.side !== 'in', w = n0.clone().cross(e).normalize();
-    return { M, e, n: out ? n0.clone().negate() : n0, w, O0: M.clone().addScaledVector(n0, Ep.notch ? T / 2 : out ? T : 0).addScaledVector(w, -T / 2), slot: T, L: P1.distanceTo(P2) }; }
+    return { M, e, n: out ? n0.clone().negate() : n0, w, O0: M.clone().addScaledVector(n0, Ep.notch ? T / 2 : out ? T : 0).addScaledVector(w, -T / 2), slot: T, notch: !!Ep.notch, L: P1.distanceTo(P2) }; }
   const n = pp.n.clone(), w = tf(pg.c).sub(M); w.addScaledVector(e, -w.dot(e)).addScaledVector(n, -w.dot(n)).normalize();
   const O0 = M.clone().addScaledVector(w, pj === 'slots' ? dzAsmSlotInset(pg, pe, T) : 0).addScaledVector(n, pj === 'plain' ? T : 0);
   return { M, e, n, w, O0, L: P1.distanceTo(P2) }; }
@@ -419,6 +424,13 @@ function dzAsmChildM(H, l, cg, ce) { const { d, nc, E } = dzAsmFoldDirs(H, l), {
    other side is put inside. Every part stands where its belts fold it from the Floor; a belt's angle and nudges
    say where its b part stands from its a part, and it reads the same from either end. */
 function dzAsmChildM2(H, l, cg, ce) { const { d, nc } = dzAsmFoldDirs(H, l), { f, Q, g } = dzAsmChildEdge(cg, ce);
+  /* notch into notch: the two notches' bottoms together, their lines running opposite ways, both boards
+     crossing at their middles. Nudges still apply; Line up does not, the notches set where it goes. */
+  if (H.notch && cg.edges[ce]?.notch) { const Ec = cg.edges[ce], T = H.slot, E = H.e.clone().negate(), c1 = E.clone().multiplyScalar(f.x).addScaledVector(d, g.x), c2 = E.clone().multiplyScalar(f.y).addScaledVector(d, g.y);
+    let n = nc.clone(); if (c1.clone().cross(c2).dot(n) < 0) n.negate();
+    const O = H.O0.clone().addScaledVector(H.w, T / 2).addScaledVector(H.e, H.L / 2).addScaledVector(E, +l.ox || 0).addScaledVector(d, +l.oy || 0).addScaledVector(n, +l.oz || 0);
+    const c4 = O.clone().addScaledVector(n, -T / 2).addScaledVector(c1, -Ec.b.x).addScaledVector(c2, -Ec.b.y);
+    return { m: new THREE.Matrix4().set(c1.x, c2.x, n.x, c4.x, c1.y, c2.y, n.y, c4.y, c1.z, c2.z, n.z, c4.z, 0, 0, 0, 1), O, d, nc: n, E }; }
   /* a part in a slot is centred on the slot's line, whichever way it faces */
   if (H.slot) H = { ...H, O0: H.O0.clone().addScaledVector(H.w, H.slot / 2).addScaledVector(nc, -H.slot / 2) };
   const cols = (E) => [E.clone().multiplyScalar(f.x).addScaledVector(d, g.x), E.clone().multiplyScalar(f.y).addScaledVector(d, g.y)];
