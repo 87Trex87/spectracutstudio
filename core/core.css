@@ -719,3 +719,8 @@ svg.dz-live * { pointer-events: none; }
 .dz-asmcard.ms > .dz-asmbg { stroke:var(--accent); stroke-width:2.5; stroke-dasharray:6 4; }
 .dz-apmsl { display:flex; flex-wrap:wrap; gap:4px; } .dz-apmsi { display:inline-flex; align-items:center; gap:2px; padding:1px 2px 1px 8px; border:1px solid var(--line2); border-radius:12px; font-size:11px; }
 .dz-apmsi .dz-ib { width:20px; height:20px; } .dz-apmsb { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
+
+/* Assemble map toolstrip: bottom left of the map, room for more tools later */
+.dz-asmsel { position:absolute; left:8px; bottom:8px; display:flex; gap:2px; padding:3px; background:var(--bg2); border:1px solid var(--line2); border-radius:6px; z-index:2; }
+.dz-asmsel .dz-ib { width:28px; height:28px; } .dz-asmsel .dz-ib.on { border-color:var(--accent); color:var(--accent); } .dz-asmsel svg { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+.dz-asmmq { fill:color-mix(in srgb, var(--accent) 12%, transparent); stroke:var(--accent); stroke-width:1.5; stroke-dasharray:6 4; vector-effect:non-scaling-stroke; pointer-events:none; }

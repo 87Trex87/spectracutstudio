@@ -1203,7 +1203,8 @@ function dzAsmOpen(S) { if ($('#dz-asm', S.el)) return; try { dzAsmSplitPending(
       <button type="button" class="dz-ib" data-fs aria-label="Full screen" data-tip="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button type="button" class="btn small" data-a="asm-close" data-tip="Back to the board (Esc)">Done</button></div>
     <div class="dz-asmouter"><aside class="dz-asmside"><div class="dz-asmstrip" id="dz-asmstrip"></div><div class="dz-apppanel dz-asmprops" id="dz-asmprops"></div><div class="dz-asmiso" id="dz-asmiso" hidden></div></aside>
-    <div class="dz-asmbody"><div class="dz-asmleft"><div class="dz-asmmap"><svg id="dz-asmsvg" xmlns="http://www.w3.org/2000/svg"></svg><div class="dz-asmpop" id="dz-asmpop" hidden></div></div></div>
+    <div class="dz-asmbody"><div class="dz-asmleft"><div class="dz-asmmap"><svg id="dz-asmsvg" xmlns="http://www.w3.org/2000/svg"></svg><div class="dz-asmpop" id="dz-asmpop" hidden></div>
+      <div class="dz-asmsel" id="dz-asmsel"><button type="button" class="dz-ib" data-mt="box" data-tip="Box select: drag a box round cards to pick them. Shift-drag on empty map does the same without this" aria-label="Box select"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1" stroke-dasharray="3 2.5"/></svg></button><button type="button" class="dz-ib" data-mt="lasso" data-tip="Lasso: draw a loop round cards to pick them" aria-label="Lasso select"><svg viewBox="0 0 24 24"><path d="M12 5c5 0 8 2 8 5s-3 5-8 5-8-2-8-5 3-5 8-5z" stroke-dasharray="3 2.5"/><path d="M7 14c-1 2 0 4 2 4s2 2 1 3"/></svg></button></div></div></div>
       <div class="dz-asmsplit" id="dz-asmsplit" data-tip="Drag to share the room between the map and the 3D view. Double-click for half and half"></div>
       <div class="dz-asmright"><div class="dz-asm3d" id="dz-appstage"></div></div></div></div>`;
   dzAsmSplit(ov, +localStorage.getItem('scs_asm_split') || 0.5);
@@ -1678,8 +1679,14 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
       /* held still for half a second: into or out of the picked group, as Shift-click does */
       dd.hold = setTimeout(() => { if (d !== dd || dd.moved) return; dd.held = true; navigator.vibrate?.(25); dzAsmMultiToggle(S, dd.id); }, 500); return; }
     if (lk) { d = { kind: 'link', i: +lk.dataset.link, sx: e.clientX, sy: e.clientY }; return; }
+    /* empty map: a selection box (Shift, or the Box tool) or lasso (the Lasso tool), else pan */
+    const mt = S.asmUI.mtool; if (e.shiftKey || mt) { d = { kind: 'mq', lasso: mt === 'lasso', pts: [p], sx: e.clientX, sy: e.clientY, add: e.shiftKey && !mt }; return; }
     d = { kind: 'pan', v0: { ...U().view }, sx: e.clientX, sy: e.clientY }; });
   svg.addEventListener('pointermove', (e) => { if (!d) return; const far = Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 4; if (far) d.moved = true; if (!d.moved) return;
+    if (d.kind === 'mq') { const p = pt(e); d.lasso ? d.pts.push(p) : (d.pts[1] = p); let m = $('#dz-asmmq', svg);
+      if (!m) { m = document.createElementNS('http://www.w3.org/2000/svg', 'path'); m.id = 'dz-asmmq'; m.setAttribute('class', 'dz-asmmq'); svg.appendChild(m); }
+      const a = d.pts[0], P = d.lasso ? d.pts : [a, { x: p.x, y: a.y }, p, { x: a.x, y: p.y }];
+      m.setAttribute('d', 'M' + P.map(q => `${r2(q.x)} ${r2(q.y)}`).join('L') + 'Z'); return; }
     if (d.kind === 'pan') { const v = U().view, k = v.w / (svg.clientWidth || svg.getBoundingClientRect().width); v.x = d.v0.x - (e.clientX - d.sx) * k; v.y = d.v0.y - (e.clientY - d.sy) * k; vbSet(); return; }
     const p = pt(e);
     if (d.kind === 'card') { const A = S.doc.asm ||= JSON.parse(JSON.stringify(dzAsmDoc(S))); A.cards ||= {}; A.links ||= []; const c = A.cards[d.id] ||= {};
@@ -1697,6 +1704,15 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
       if (key !== d.snapK) { svg.querySelectorAll('.dz-asmedge.snap,.dz-plug.snap').forEach(x => x.classList.remove('snap')); svg.querySelectorAll('.dz-asmcard.snapto').forEach(x => x.classList.remove('snapto'));
         if (hit) { (hit.matches('.dz-plug') ? hit : hit.previousElementSibling)?.classList.add('snap'); hit.closest('[data-card]')?.classList.add('snapto'); } d.snapK = key; } } });
   const up = (e) => { const g = d; d = null; if (!g) return;
+    if (g.kind === 'mq') { $('#dz-asmmq', svg)?.remove(); if (!g.moved) { if (!g.add) dzAsmMultiSet(S, []); return; }
+      const A = dzAsmDoc(S), P = g.pts, a = P[0], b = P[P.length - 1], x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+      /* a point inside the drawn loop: count crossings of a ray to the right */
+      const inLoop = (x, y) => { let n = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const pi = P[i], pj = P[j]; if ((pi.y > y) !== (pj.y > y) && x < (pj.x - pi.x) * (y - pi.y) / (pj.y - pi.y) + pi.x) n = !n; } return n; };
+      /* the box takes any card it touches; the lasso takes cards whose middle is inside the loop */
+      const got = dzAsmParts(S).filter(p => { const c = dzAsmCard(A, p), cx = c.x + DZ_ASM_CW / 2, cy = c.y + c.h / 2;
+        return g.lasso ? inLoop(cx, cy) : c.x < x1 && c.x + DZ_ASM_CW > x0 && c.y < y1 && c.y + c.h > y0; }).map(p => p.id);
+      const had = dzAsmMulti(S).length ? dzAsmMulti(S) : S.asmUI.sel?.card ? [S.asmUI.sel.card] : [];
+      return dzAsmMultiSet(S, g.add ? [...had, ...got] : got); }
     if (g.kind === 'pan') { if (!g.moved) { U().sel = null; dzAsmDraw(S); } return; }
     if (g.kind === 'sit') { $('#dz-asmrub', svg)?.setAttribute('d', '');
       if (!g.moved) return dzAsmCard(dzAsmDoc(S), dzAsmParts(S).find(x => x.id === g.id)).sit ? dzAsmMut(S, (A) => { delete A.cards[g.id].sit; }) : undefined;
@@ -1724,7 +1740,9 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
       const ids = [a[0], b[0]], close = () => { const A = S.doc.asm; if (!A || !S._asmEl) return; let n = 0; try { n = dzAsmAutoClose(S, A, ids); } catch (err) { console.warn(err); }
         if (n) { dzSave(S); dzAsmDraw(S); toast(n > 1 ? `Also joined ${n} more edges that now line up. Undo takes them off with this belt.` : 'Also joined 1 more edge that now lines up. Undo takes it off with this belt.', 3200); } };
       if (window.THREE) close(); else dz3dLoad().then(close).catch(() => {}); } };
-  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', () => { d = null; $('#dz-asmrub', svg)?.setAttribute('d', ''); });
+  const strip = $('#dz-asmsel', ov), stripOn = () => strip.querySelectorAll('[data-mt]').forEach(b => b.classList.toggle('on', b.dataset.mt === S.asmUI.mtool));
+  strip.addEventListener('click', (e) => { const b = e.target.closest('[data-mt]'); if (!b) return; S.asmUI.mtool = S.asmUI.mtool === b.dataset.mt ? null : b.dataset.mt; stripOn(); }); stripOn();
+  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', () => { $('#dz-asmmq', svg)?.remove(); d = null; $('#dz-asmrub', svg)?.setAttribute('d', ''); });
   /* tools that pop up over an edge: take its links away, or set its joint */
   /* tools for an edge of the picked card, always in one place under it: hover an edge (and rest on it a moment, so
      crossing others on the way to the tools does not change it), then take its links away or set its joint */
@@ -1759,7 +1777,7 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
   /* keys while it is open: the board's own keys wait */
   const key = (e) => { if (!ov.isConnected) return removeEventListener('keydown', key, true); if (e.target.matches?.('input:not([type=range]), textarea, select') || DlgStack.length) return;
     e.stopPropagation(); const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-    if (k === 'escape') { if (dzAsmMulti(S).length) return dzAsmMultiSet(S, []); return dzAsmClose(S); }
+    if (k === 'escape') { if (S.asmUI.mtool) { S.asmUI.mtool = null; return ov.querySelectorAll('#dz-asmsel [data-mt]').forEach(b => b.classList.remove('on')); } if (dzAsmMulti(S).length) return dzAsmMultiSet(S, []); return dzAsmClose(S); }
     if (c && k === 'a') { e.preventDefault(); return dzAsmMultiSet(S, dzAsmParts(S).map(p => p.id)); }
     if (c && k === 'z' && !e.shiftKey) { e.preventDefault(); $('[data-a="asm-undo"]', ov).click(); }
     else if (c && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); $('[data-a="asm-redo"]', ov).click(); }
