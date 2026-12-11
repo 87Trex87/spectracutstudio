@@ -77,11 +77,50 @@ function dz3dBendFrame(bends, t, k, x, y) { const f = dz3dBendXf(bends, t, k), P
   const ex = d(f(x + 1, y, 0)), ey = d(f(x, y + 1, 0)), ez = d(f(x, y, 1)), m = new THREE.Matrix4().makeBasis(ex, ey, ez), o = new THREE.Vector3(x, y, 0).applyMatrix4(m);
   return m.setPosition(P[0] - o.x, P[1] - o.y, P[2] - o.z); }
 /* bend a part's mesh to Open k (0 shut, 1 open), from the flat points kept when it was made */
+/* The outline lines of a part, from its own rings: each ring on both faces, and an upright line at each corner that
+   turns more than 25 degrees. Taken from the filled faces instead, every join where one face's corner sits partway
+   along another's edge was drawn as a line, which put rows of lines across slotted faces. */
+function dz3dOutline(rings, t) { const out = [];
+  for (const r of rings) { const n = r.length; if (n < 2) continue;
+    for (let i = 0; i < n; i++) { const a = r[i], b = r[(i + 1) % n], z = r[(i + n - 1) % n]; out.push(a.x, a.y, 0, b.x, b.y, 0, a.x, a.y, t, b.x, b.y, t);
+      const u = [a.x - z.x, a.y - z.y], v = [b.x - a.x, b.y - a.y], lu = Math.hypot(...u), lv = Math.hypot(...v); if (lu > 1e-9 && lv > 1e-9 && (u[0] * v[0] + u[1] * v[1]) / (lu * lv) < Math.cos(25 * Math.PI / 180)) out.push(a.x, a.y, 0, a.x, a.y, t); } }
+  return new Float32Array(out); }
+/* outline lines that cross a bend are cut every 1.5 mm through it, so they follow the curve */
+function dz3dBendLines(L, bends) { const out = []; for (let i = 0; i < L.length; i += 6) { const a = [L[i], L[i + 1], L[i + 2]], b = [L[i + 3], L[i + 4], L[i + 5]], ts = [0, 1];
+    for (const z of bends) { const ax = z.axis === 'h' ? 1 : 0, a0 = +z.at || 0, len = Math.max(0.1, +z.len || 0), n = Math.max(1, Math.ceil(len / 1.5)), d = b[ax] - a[ax]; if (Math.abs(d) < 1e-9) continue;
+      for (let k = 0; k <= n; k++) { const t = (a0 + len * k / n - a[ax]) / d; if (t > 1e-6 && t < 1 - 1e-6) ts.push(t); } }
+    ts.sort((p, q) => p - q); const P = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    for (let k = 0; k + 1 < ts.length; k++) out.push(...P(ts[k]), ...P(ts[k + 1])); }
+  return new Float32Array(out); }
+function dz3dEdges(rings, t) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(dz3dOutline(rings, t), 3)); return g; }
+/* A face's triangles can reach right across a bend (from a slot corner on the flat to a slit in the bend). Curved,
+   such a triangle stays flat and creases the face, and its edge shows as a line. So before a part is bent its faces
+   are cut along each bend's start and end and every 1.5 mm through it, and each piece bends on its own. */
+function dz3dBendCut(geo, bends) { let T = []; const P = geo.attributes.position.array; for (let i = 0; i + 8 < P.length; i += 9) T.push([[P[i], P[i + 1], P[i + 2]], [P[i + 3], P[i + 4], P[i + 5]], [P[i + 6], P[i + 7], P[i + 8]]]);
+  for (const z of bends) { const ax = z.axis === 'h' ? 1 : 0, a0 = +z.at || 0, L = Math.max(0.1, +z.len || 0), n = Math.max(1, Math.ceil(L / 1.5)), cuts = [];
+    for (let k = 0; k <= n; k++) cuts.push(a0 + L * k / n);
+    for (const c of cuts) { const out = []; for (const t of T) { const d = t.map(q => q[ax] - c); if (d.every(v => v >= -1e-7) || d.every(v => v <= 1e-7)) { out.push(t); continue; }
+      const A = [], B = []; for (let j = 0; j < 3; j++) { const p = t[j], q = t[(j + 1) % 3], dp = d[j], dq = d[(j + 1) % 3]; (dp >= 0 ? A : B).push(p);
+        if ((dp > 0 && dq < 0) || (dp < 0 && dq > 0)) { const f = dp / (dp - dq), m = [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f]; A.push(m); B.push(m); } }
+      for (const R of [A, B]) for (let j = 1; j + 1 < R.length; j++) out.push([R[0], R[j], R[j + 1]]); } T = out; } }
+  const arr = new Float32Array(T.length * 9); T.forEach((t, i) => { arr.set(t[0], i * 9); arr.set(t[1], i * 9 + 3); arr.set(t[2], i * 9 + 6); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(arr, 3)); g.computeVertexNormals(); return g; }
 function dz3dBendPose(p, k, line) { const g = p.mesh.geometry, flat = g.userData.flat; if (!flat || p.bk === k) return false; p.bk = k;
   const f = dz3dBendXf(p.bends, p.t, k), arr = g.attributes.position.array;
   for (let j = 0; j < flat.length; j += 3) { const q = f(flat[j], flat[j + 1], flat[j + 2]); arr[j] = q[0]; arr[j + 1] = q[1]; arr[j + 2] = q[2]; }
-  g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
-  const e = p.mesh.children.find(c => c.isLineSegments); if (e) { e.geometry.dispose(); e.geometry = new THREE.EdgesGeometry(g, 25); } return true; }
+  /* each face's facing is taken from how the bend turns it at its middle, not from its corners: a long thin face's
+     corners, bent, give a rough facing that shades it in stripes */
+  const fn = g.userData.fn ||= (() => { const o = new Float32Array(flat.length / 3); for (let j = 0; j + 8 < flat.length; j += 9) { const u = [flat[j + 3] - flat[j], flat[j + 4] - flat[j + 1], flat[j + 5] - flat[j + 2]], w = [flat[j + 6] - flat[j], flat[j + 7] - flat[j + 1], flat[j + 8] - flat[j + 2]];
+    let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; const l = Math.hypot(...n); n = l > 1e-12 ? n.map(v => v / l) : [0, 0, 1]; o.set(n, j / 3); } return o; })();
+  const nA = g.attributes.normal || g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(flat.length), 3)).attributes.normal, na = nA.array, ep = 0.05;
+  for (let j = 0; j + 8 < flat.length; j += 9) { const N = [fn[j / 3], fn[j / 3 + 1], fn[j / 3 + 2]], c = [(flat[j] + flat[j + 3] + flat[j + 6]) / 3, (flat[j + 1] + flat[j + 4] + flat[j + 7]) / 3, (flat[j + 2] + flat[j + 5] + flat[j + 8]) / 3];
+    const t1 = Math.abs(N[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1], d = t1[0] * N[0] + t1[1] * N[1] + t1[2] * N[2], a1 = [t1[0] - d * N[0], t1[1] - d * N[1], t1[2] - d * N[2]], la = Math.hypot(...a1), A1 = a1.map(v => v / la), A2 = [N[1] * A1[2] - N[2] * A1[1], N[2] * A1[0] - N[0] * A1[2], N[0] * A1[1] - N[1] * A1[0]];
+    const p0 = f(c[0], c[1], c[2]), p1 = f(c[0] + ep * A1[0], c[1] + ep * A1[1], c[2] + ep * A1[2]), p2 = f(c[0] + ep * A2[0], c[1] + ep * A2[1], c[2] + ep * A2[2]), u = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], w = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+    let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; const l = Math.hypot(...n) || 1; n = n.map(v => v / l); for (let k = 0; k < 3; k++) na.set(n, j + 3 * k); }
+  nA.needsUpdate = true; g.attributes.position.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere();
+  /* the outlines are found once on the flat part, where every face is truly flat, and bent with it */
+  const e = p.mesh.children.find(c => c.isLineSegments); if (e) { const fe = g.userData.fe; if (!fe) return true;
+    const out = new Float32Array(fe.length); for (let j = 0; j < fe.length; j += 3) out.set(f(fe[j], fe[j + 1], fe[j + 2]), j); e.geometry.dispose(); e.geometry = new THREE.BufferGeometry(); e.geometry.setAttribute('position', new THREE.BufferAttribute(out, 3)); } return true; }
 /* The view itself, made once per app screen and rebuilt into whenever the settings change. */
 /* every 3D view made; one whose page has gone is let go of when the next is made */
 const DZ_3D_LIVE = new Set();
@@ -120,10 +159,10 @@ function dz3dBuild(V, model) { $('.dz-3dmsg', V.box).hidden = true;
   if (V.group) { V.scene.remove(V.group); V.group.traverse(o => { o.geometry?.dispose(); }); }
   const g = V.group = new THREE.Group(), mat = V.mat ||= new THREE.MeshStandardMaterial({ color: dz3dCol(), roughness: 0.85, metalness: 0, side: THREE.DoubleSide }), line = V.line ||= new THREE.LineBasicMaterial({ color: 0x2a1d10, transparent: true, opacity: 0.45 });
   V.parts = [];
-  for (const p of parts) { const shapes = dz3dShapes(p.bends?.length ? dz3dBendRings(p.rings, p.bends) : p.rings); if (!shapes.length) continue;
-    const geo = new THREE.ExtrudeGeometry(shapes, { depth: p.t, bevelEnabled: false, curveSegments: 8 }), mesh = new THREE.Mesh(geo, mat);
-    if (p.bends?.length) geo.userData.flat = geo.attributes.position.array.slice();
-    mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), line)); mesh.matrixAutoUpdate = false; mesh.matrix.copy(p.m); g.add(mesh);
+  for (const p of parts) { const rr = p.bends?.length ? dz3dBendRings(p.rings, p.bends) : p.rings, shapes = dz3dShapes(rr); if (!shapes.length) continue;
+    let geo = new THREE.ExtrudeGeometry(shapes, { depth: p.t, bevelEnabled: false, curveSegments: 8 }); if (p.bends?.length) { const cg = dz3dBendCut(geo, p.bends); geo.dispose(); geo = cg; } const mesh = new THREE.Mesh(geo, mat);
+    if (p.bends?.length) { geo.userData.flat = geo.attributes.position.array.slice(); geo.userData.fe = dz3dBendLines(dz3dOutline(rr, p.t), p.bends); }
+    mesh.add(new THREE.LineSegments(dz3dEdges(rr, p.t), line)); mesh.matrixAutoUpdate = false; mesh.matrix.copy(p.m); g.add(mesh);
     V.parts.push({ ...p, mesh, base: p.m.clone() }); if (p.bends?.length) dz3dBendPose(V.parts[V.parts.length - 1], 0); }
   if (model.key) dz3dKey(V, model.key, mat, line);
   /* set down on the grid, in the middle */
@@ -189,7 +228,7 @@ function dz3dKey(V, key, mat, line) { const lid = V.parts.find(p => p.name === '
   const o = new THREE.Vector3(C.x, bb.max.y + key.base, C.z).addScaledVector(e, -key.w / 2).addScaledVector(c, -key.t / 2);
   const m = new THREE.Matrix4().set(e.x, 0, c.x, o.x, e.y, -1, c.y, o.y, e.z, 0, c.z, o.z, 0, 0, 0, 1);
   const geo = new THREE.ExtrudeGeometry(dz3dShapes(key.rings), { depth: key.t, bevelEnabled: false, curveSegments: 8 }), mesh = new THREE.Mesh(geo, mat);
-  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), line)); mesh.matrixAutoUpdate = false; mesh.matrix.copy(m); V.group.add(mesh);
+  mesh.add(new THREE.LineSegments(dz3dEdges(key.rings, key.t), line)); mesh.matrixAutoUpdate = false; mesh.matrix.copy(m); V.group.add(mesh);
   V.parts.push({ name: 'Key handle', mesh, base: m.clone(), rings: key.rings, m: m.clone() }); }
 function dz3dGrid(V) { if (V.grid) { V.scene.remove(V.grid); V.grid.traverse(o => o.geometry?.dispose()); }
   const n = Math.max(300, Math.ceil(Math.max(V.size.x, V.size.z) * 2.2 / 100) * 100), G = V.grid = new THREE.Group();
