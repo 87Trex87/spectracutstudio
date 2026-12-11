@@ -1300,8 +1300,10 @@ function dzAsmFitView(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(
 /* Pile a stack's cards, or spread them out again. Piled like a hand of cards where the top-left one was, each one
    down a title bar so every name shows, in the order the map draws them so each lies over the one before. Where they
    were is kept, so spreading puts each back; a stack piled with nothing kept is laid out in rows instead. */
-function dzAsmPile(S, A, t, on) { const P = dzAsmParts(S), at = (id) => P.findIndex(p => p.id === id), ids = t.ids.filter(id => at(id) >= 0).sort((a, b) => at(a) - at(b)); if (!ids.length) return;
-  const cs = ids.map(id => ({ id, c: dzAsmCard(A, P[at(id)]) })), x0 = Math.min(...cs.map(q => q.c.x)), y0 = Math.min(...cs.map(q => q.c.y));
+function dzAsmPile(S, A, t, on, atTop) { const P = dzAsmParts(S), at = (id) => P.findIndex(p => p.id === id), ids = t.ids.filter(id => at(id) >= 0).sort((a, b) => at(a) - at(b)); if (!ids.length) return;
+  const cs = ids.map(id => ({ id, c: dzAsmCard(A, P[at(id)]) })), top = cs.slice().sort((a, b) => a.c.y - b.c.y || a.c.x - b.c.x)[0].c;
+  /* after Sort the pile goes on the top card's own spot, so it lands in the sorted layout and not over another card */
+  const x0 = atTop ? top.x : Math.min(...cs.map(q => q.c.x)), y0 = atTop ? top.y : Math.min(...cs.map(q => q.c.y));
   if (on) { t.was = Object.fromEntries(cs.map(q => [q.id, [q.c.x, q.c.y]])); cs.forEach((q, i) => { const c = A.cards[q.id] ||= {}; c.x = x0 + i * 10; c.y = y0 + i * 30; }); t.piled = 1; return; }
   const per = Math.max(1, Math.ceil(Math.sqrt(cs.length))); let row = 0, y = y0;
   cs.forEach((q, i) => { const c = A.cards[q.id] ||= {}, w = t.was?.[q.id]; if (w) { c.x = w[0]; c.y = w[1]; return; }
@@ -1609,7 +1611,9 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
     if (a === 'asm-mounts') { ov.dataset.mounts = ov.dataset.mounts === '0' ? '1' : '0'; localStorage.setItem('scs_asm_mounts', ov.dataset.mounts); return dzAsmStrip(S); }
     if (a === 'asm-iso') { ov.dataset.iso = ov.dataset.iso === '0' ? '1' : '0'; localStorage.setItem('scs_asm_iso', ov.dataset.iso); return dzAsmStrip(S); }
     if (a === 'asm-insp') { ov.dataset.insp = ov.dataset.insp === '0' ? '1' : '0'; localStorage.setItem('scs_asm_insp', ov.dataset.insp); return dzAsmStrip(S); }
-    if (a === 'asm-sort') { dzAsmMut(S, (A) => dzAsmSort(S, A)); return dzAsmFitView(S); }
+    /* piled stacks stay piled: sorted with the rest, then piled again where their top card landed, the sorted spots
+       kept as where they spread back to */
+    if (a === 'asm-sort') { dzAsmMut(S, (A) => { dzAsmSort(S, A); for (const t of A.stacks || []) if (t.piled) dzAsmPile(S, A, t, true, true); }); return dzAsmFitView(S); }
     if (a === 'asm-undo' || a === 'asm-redo') { const from = a === 'asm-undo' ? S.undo : S.redo, to = a === 'asm-undo' ? S.redo : S.undo; if (!from.length) return;
       to.push(JSON.stringify(S.doc)); S.doc = JSON.parse(from.pop()); S.sel = S.sel.filter(id => S.doc.objs.some(x => x.id === id)); S._asmTmp = null; dzChanged(S); return dzAsmDraw(S); }
     if (b.dataset.as) { const k = b.dataset.as, v = b.dataset.v, sel = U().sel || {};
