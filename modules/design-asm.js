@@ -1439,7 +1439,10 @@ function dzAsmJoined(S, ids) { const A = dzAsmDoc(S), seen = new Set(ids), q = [
 function dzAsmProps(S) { const box = S._asmEl && $('#dz-asmprops', S._asmEl), sel = S.asmUI.sel || {}, k = sel.link != null ? 'l' + sel.link : sel.card ? 'c' + sel.card : '', top = box?.scrollTop || 0;
   dzAsmProps0(S);
   if (box && sel.card && sel.link == null && dzAsmMulti(S).length < 2 && dzAsmParts(S).some(p => p.id === sel.card)) { const LY = dzAsmLayers(S, [sel.card], false);
-    box.insertAdjacentHTML('afterbegin', dzAp.card('layer', LY.title, 'The picked part. Its hide and take-the-belts-off buttons are on its row', LY.rows)); } dzAsmIsoDraw(S); if (box) box.scrollTop = k === S.asmUI.pk ? top : 0; S.asmUI.pk = k; }
+    box.insertAdjacentHTML('afterbegin', dzAp.card('layer', LY.title, 'The picked part. Its hide and take-the-belts-off buttons are on its row', LY.rows)); }
+  /* a picked belt lists the two parts it joins: a click on either picks it */
+  { const l = box && sel.link != null && dzAsmDoc(S).links?.[sel.link]; if (l) { const LY = dzAsmLayers(S, [...new Set([l.a[0], l.b[0]])], false);
+    box.insertAdjacentHTML('afterbegin', dzAp.card('layer', 'Belt joins', 'The two parts this belt joins. Click one to pick it', LY.rows)); } } dzAsmIsoDraw(S); if (box) box.scrollTop = k === S.asmUI.pk ? top : 0; S.asmUI.pk = k; }
 /* Top left of the 3D view, for the picked part: the little box to click its place on, and Y to lift it. */
 function dzAsmIsoDraw(S) { const ov = S._asmEl, el = ov && $('#dz-asmiso', ov); if (!el) return; const A = dzAsmDoc(S), id = S.asmUI.sel?.card, p = id && dzAsmParts(S).find(x => x.id === id);
   if (!p) { el.hidden = true; el.innerHTML = ''; return; }
@@ -1834,7 +1837,10 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
     const n = await ask('Name this part', o.name || dzAsmName(S, p.o, p.i)); if (n == null) return; dzPush(S); const v = String(n).trim().slice(0, 40); if (v) o.name = v; else delete o.name;
     dzChanged(S, false); dzAsmDraw(S, 'map'); dzAsmProps(S); });
   ov.addEventListener('click', (e) => { const r = e.target.closest('[data-asrow]'); if (!r || e.target.closest('button')) return; const id = r.dataset.asrow;
-    if (dzAsmMulti(S).length > 1) { S.asmUI.sel = { card: id }; dzAsmMapDraw(S); dzAsmProps(S); } });
+    /* in a group: the first click marks the card, a second click on it picks it alone for editing (it stays in its
+       stack). Anywhere else (a belt's two parts): the click picks it */
+    if (dzAsmMulti(S).length > 1 && S.asmUI.sel?.card !== id) { S.asmUI.sel = { card: id }; dzAsmMapDraw(S); dzAsmProps(S); return; }
+    dzAsmMultiSet(S, [id]); });
   ov.addEventListener('dblclick', (e) => { const r = e.target.closest('[data-asrow]'); if (!r || e.target.closest('button')) return; dzAsmMultiSet(S, [r.dataset.asrow]); });
   const strip = $('#dz-asmsel', ov), stripOn = () => strip.querySelectorAll('[data-mt]').forEach(b => b.classList.toggle('on', b.dataset.mt === S.asmUI.mtool));
   strip.addEventListener('click', (e) => { const b = e.target.closest('[data-mt]'); if (!b) return; S.asmUI.mtool = S.asmUI.mtool === b.dataset.mt ? null : b.dataset.mt; stripOn(); }); stripOn();
