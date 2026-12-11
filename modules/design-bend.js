@@ -106,7 +106,15 @@ function dzBdStat(S) { if (!S.bendArea) return 'Drag a box over the shapes where
 function dzBdDraw(S) { const g = $('#dz-pen', S.el); if (!g || S.tool !== 'bend') return; const a = S.bendArea; let h = '';
   if (a) { const R = dzBdResults(S), x = Math.min(a.x0, a.x1), y = Math.min(a.y0, a.y1);
     h += `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(Math.abs(a.x1 - a.x0))}" height="${r2(Math.abs(a.y1 - a.y0))}" fill="rgba(31,181,168,.08)" stroke="#1fb5a8" stroke-dasharray="5 4" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
-    if (R && !R.plan.error) { const rs = R.hits.flatMap(t => t.inside.concat(t.crossing)).slice(0, 4000); h += `<path d="${rs.map(r => 'M' + r.map(q => r2(q[0]) + ' ' + r2(q[1])).join('L') + 'Z').join('')}" fill="rgba(232,154,69,.55)" stroke="var(--accent)" stroke-width="1" vector-effect="non-scaling-stroke"/>`; } }
+    if (R && !R.plan.error) { const rs = R.hits.flatMap(t => t.inside.concat(t.crossing)).slice(0, 4000);
+      /* each shape that gets cuts: outlined, with its name and how many it gets */
+      const fs = 11 * dzPx(S);
+      for (const t of R.hits) { const b = dzBounds(t.o); h += `<path d="${dzPathD(dzToSubs(t.o))}" fill="none" stroke="#1fb5a8" stroke-width="2.5" vector-effect="non-scaling-stroke" fill-rule="evenodd"/>`
+        + `<text x="${r2(b.x)}" y="${r2(b.y - fs * 0.5)}" font-size="${r2(fs)}" fill="#1fb5a8" font-weight="700" style="paint-order:stroke" stroke="var(--bg)" stroke-width="${r2(fs * 0.25)}">${esc((t.o.name || 'Shape') + ': ' + (t.inside.length + t.crossing.length) + ' cuts' + (t.crossing.length ? ', ' + t.crossing.length + ' through its edge' : ''))}</text>`; }
+      h += `<path d="${rs.map(r => 'M' + r.map(q => r2(q[0]) + ' ' + r2(q[1])).join('L') + 'Z').join('')}" fill="rgba(232,154,69,.55)" stroke="var(--accent)" stroke-width="1" vector-effect="non-scaling-stroke"/>`; }
+    /* handles on its corners and edges */
+    const b = dzBdNorm(a), k = 4 * dzPx(S); if (b.x1 - b.x0 > 0 || b.y1 - b.y0 > 0) for (const [hx, hy] of [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1], [(b.x0 + b.x1) / 2, b.y0], [(b.x0 + b.x1) / 2, b.y1], [b.x0, (b.y0 + b.y1) / 2], [b.x1, (b.y0 + b.y1) / 2]])
+      h += `<rect x="${r2(hx - k)}" y="${r2(hy - k)}" width="${r2(2 * k)}" height="${r2(2 * k)}" fill="#fff" stroke="#1fb5a8" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`; }
   g.innerHTML = h; const st = $('#bd-stat', S.el); if (st) st.textContent = dzBdStat(S); }
 function dzBdApply(S) { if (!S.bendArea) return toast('Drag a box over the shapes first.'); if (typeof ClipperLib === 'undefined') return toast('The shape tools didn\'t load. Reload the app.');
   const R = dzBdResults(S); if (R.plan.error) return toast(R.plan.error); if (!R.hits.length) return toast('No shape lies under that box.');
@@ -133,26 +141,51 @@ function dzBdTake(S) { const o = dzObjs(S).find(q => dzToSubs(q)?.some(s => s.z)
   O.pw = { ...(O.pw || {}), custom: r2(Math.max(0.2, Math.min((+O.len || 12) * b.w / b.h, (+O.pitch || 2.5) * 0.8))) }; O.pattern = 'custom';
   try { localStorage.setItem('dzBendShape', JSON.stringify(O.custom)); } catch { }
   S.sel = []; dzSave(S); dzPanel(S); dzBdDraw(S); toast('Custom cut taken from ' + O.custom.name + '.' + (O.custom.side && O.custom.ends ? '' : ' It does not mirror both ways, so it may bend more easily one way.'), 3500); }
+/* Saved patterns: kept on this device, a name and the settings it was saved with */
+const DZ_BD_KEYS = ['dir', 'slit', 'pitch', 'len', 'bridge', 'pattern', 'pw', 'custom'];
+const dzBdPresets = () => { try { return JSON.parse(localStorage.getItem('dzBendPresets') || '[]'); } catch { return []; } };
+const dzBdPresetsPut = (L) => { try { localStorage.setItem('dzBendPresets', JSON.stringify(L)); } catch { } };
+async function dzBdSave(S) { const O = dzBdOpt(S), name = String(await askText('Name this bend pattern', O.preset || dzBdPat(O.pattern).name + ' ' + r2(+O.pitch) + ' mm') || '').trim(); if (!name) return;
+  const L = dzBdPresets().filter(q => q.name !== name), v = {}; for (const k of DZ_BD_KEYS) v[k] = JSON.parse(JSON.stringify(O[k] ?? null)); L.push({ name, v }); dzBdPresetsPut(L);
+  O.preset = name; dzSave(S); dzPanel(S); toast('Saved as ' + name + '.'); }
+function dzBdLoad(S, name) { const q = dzBdPresets().find(x => x.name === name); if (!q) return; const O = dzBdOpt(S); for (const k of DZ_BD_KEYS) if (q.v[k] != null) O[k] = JSON.parse(JSON.stringify(q.v[k])); O.preset = name; dzSave(S); dzPanel(S); dzBdDraw(S); }
+async function dzBdDel(S) { const O = dzBdOpt(S); if (!O.preset) return; if (!await ask('Delete the saved pattern ' + O.preset + '?')) return;
+  dzBdPresetsPut(dzBdPresets().filter(q => q.name !== O.preset)); delete O.preset; dzSave(S); dzPanel(S); }
 /* a small picture of a pattern, a few columns of it */
 function dzBdSwatch(id, O) { if (id === 'custom' && !O.custom) return `<svg viewBox="0 0 20 20" width="18" height="18"><rect x="3" y="3" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-dasharray="2 1.5"/><path d="M10 6.5v7M6.5 10h7" stroke="currentColor"/></svg>`;
   const pitch = 4.2, L = 6.4, gap = 1.6, P = L + gap, sw = 0.9, w = dzBdPat(id).w ? (id === 'custom' ? Math.min(3.4, L * (O.custom.ar || 0.3)) : dzBdPat(id).w * 1.6) : sw, tile = dzBdTile(id, L, w, sw, O.custom); let d = '';
   for (let c = 0; c < 5; c++) { const u = 10 + (c - 2) * pitch, c0 = 10 + (c % 2 ? 0 : P / 2); for (let k = -2; k <= 2; k++) { const t0 = c0 + k * P - L / 2; d += 'M' + tile.map(([a, t]) => (u + a).toFixed(2) + ' ' + (t0 + t).toFixed(2)).join('L') + 'Z'; } }
   return `<svg viewBox="0 0 20 20" width="18" height="18"><clipPath id="bdc-${id}"><rect x="1" y="1" width="18" height="18" rx="2"/></clipPath><path clip-path="url(#bdc-${id})" d="${d}" fill="currentColor"/></svg>`; }
 /* Pointer: drag a box; a click with no drag clears it */
-function dzBdDown(S, e, p) { S.bendArea = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }; dzBdDraw(S); return { bend: true, p0: p }; }
-function dzBdMove(S, e, p, d) { const a = S.bendArea; if (!a) return; let x = p.x, y = p.y; if (dzMod(S, e, 'shift')) { x = Math.round(x); y = Math.round(y); } a.x1 = x; a.y1 = y; dzBdDraw(S); }
-function dzBdUp(S, d) { if (!d.moved) S.bendArea = null; dzBdDraw(S); dzPanel(S); }
+/* Pointer: on the box's edges or corners it resizes, inside it moves; anywhere else a new box is dragged. A click with
+   no drag off the box clears it. */
+const dzBdNorm = (a) => ({ x0: Math.min(a.x0, a.x1), y0: Math.min(a.y0, a.y1), x1: Math.max(a.x0, a.x1), y1: Math.max(a.y0, a.y1) });
+function dzBdHit(S, p) { const a = S.bendArea; if (!a) return null; const b = dzBdNorm(a), t = 9 * dzPx(S);
+  if (p.x < b.x0 - t || p.x > b.x1 + t || p.y < b.y0 - t || p.y > b.y1 + t) return null;
+  let m = ''; if (Math.abs(p.x - b.x0) <= t) m += 'l'; else if (Math.abs(p.x - b.x1) <= t) m += 'r'; if (Math.abs(p.y - b.y0) <= t) m += 't'; else if (Math.abs(p.y - b.y1) <= t) m += 'b';
+  return m || (p.x > b.x0 && p.x < b.x1 && p.y > b.y0 && p.y < b.y1 ? 'move' : null); }
+function dzBdDown(S, e, p) { const m = dzBdHit(S, p); if (m) { S.bendArea = dzBdNorm(S.bendArea); return { bend: true, p0: p, mode: m, a0: { ...S.bendArea } }; }
+  S.bendArea = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }; dzBdDraw(S); return { bend: true, p0: p, mode: 'new' }; }
+function dzBdMove(S, e, p, d) { const a = S.bendArea; if (!a) return; let x = p.x, y = p.y; if (dzMod(S, e, 'shift')) { x = Math.round(x); y = Math.round(y); }
+  if (d.mode === 'new') { a.x1 = x; a.y1 = y; }
+  else { const A = d.a0; let dx = x - d.p0.x, dy = y - d.p0.y; if (dzMod(S, e, 'shift')) { dx = Math.round(dx); dy = Math.round(dy); }
+    if (d.mode === 'move') Object.assign(a, { x0: A.x0 + dx, x1: A.x1 + dx, y0: A.y0 + dy, y1: A.y1 + dy });
+    else { if (d.mode.includes('l')) a.x0 = A.x0 + dx; if (d.mode.includes('r')) a.x1 = A.x1 + dx; if (d.mode.includes('t')) a.y0 = A.y0 + dy; if (d.mode.includes('b')) a.y1 = A.y1 + dy; } }
+  dzBdDraw(S); }
+function dzBdUp(S, d) { if (d.mode === 'new' && !d.moved) S.bendArea = null; else if (S.bendArea) S.bendArea = dzBdNorm(S.bendArea); dzBdDraw(S); dzPanel(S); }
 function dzBdKey(S, e, k) { if (S.tool !== 'bend') return false; if (k === 'enter') { dzBdApply(S); return true; } if (k === 'escape' && S.bendArea) { S.bendArea = null; dzBdDraw(S); dzPanel(S); return true; } return false; }
 function dzBdBar(S) { const O = dzBdOpt(S), b = (a, l, on, tip) => `<button type="button" class="dz-tb ${on ? 'on' : ''}" data-a="${a}" data-tip="${esc(tip)}">${l}</button>`, pat = dzBdPat(O.pattern);
   const num = (k, l, v, tip) => `<label class="dz-num" data-tip="${esc(tip)}"><span>${l}</span><input inputmode="decimal" id="bd-${k}" value="${r2(+v)}"></label>`;
-  return `<span class="dz-lbl">Bend</span>${DZ_BD_PATS.map(p => b('bd-p-' + p.id, dzBdSwatch(p.id, O), O.pattern === p.id, p.name + ': ' + p.tip)).join('')}${pat.id === 'custom' ? b('bd-take', 'Use selected', false, 'Take the custom cut from the selected closed shape') : ''}<span class="dz-div"></span>
+  const PL = dzBdPresets(), sel = `<select class="dz-sel" id="bd-preset" data-tip="Your saved bend patterns: pick one to use its settings"><option value="">Saved…</option>${PL.map(q => `<option ${q.name === O.preset ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select>`;
+  return `<span class="dz-lbl">Bend</span>${sel}${b('bd-save', 'Save', false, 'Save these settings as a pattern of your own')}${O.preset && PL.some(q => q.name === O.preset) ? b('bd-del', 'Delete', false, 'Delete the saved pattern ' + O.preset) : ''}<span class="dz-div"></span>${DZ_BD_PATS.map(p => b('bd-p-' + p.id, dzBdSwatch(p.id, O), O.pattern === p.id, p.name + ': ' + p.tip)).join('')}${pat.id === 'custom' ? b('bd-take', 'Use selected', false, 'Take the custom cut from the selected closed shape') : ''}<span class="dz-div"></span>
     ${b('bd-v', 'Up and down', O.dir !== 'h', 'Cuts run up and down: the shape bends round a vertical line')}${b('bd-h', 'Across', O.dir === 'h', 'Cuts run across: the shape bends round a horizontal line')}<span class="dz-div"></span>
     ${num('slit', 'Slit', O.slit, 'How wide each cut is, in mm, at its narrowest')}${num('pitch', 'Pitch', O.pitch, 'How far apart the columns are, in mm: closer bends more')}${num('len', 'Length', O.len, 'How long each cut is, in mm')}${num('bridge', 'Bridge', O.bridge, 'How much wood is left between cuts down a column, in mm')}
     ${pat.w ? num('w', 'Width', dzBdW(O, pat.id), 'How wide each ' + pat.name.toLowerCase() + ' cut is at its widest, in mm') : ''}<span class="dz-div"></span>
     ${b('bd-apply', 'Apply', true, 'Cut the pattern into the shapes under the box (Enter)')}${S.bendArea ? b('bd-clear', 'Clear', false, 'Take the box away (Esc)') : ''}<span class="dz-div"></span><span class="dz-hint" id="bd-stat">${esc(dzBdStat(S))}</span>`; }
 function dzBdClick(S, a) { const O = dzBdOpt(S), k = a.slice(3);
-  if (k === 'apply') return dzBdApply(S); if (k === 'take') return dzBdTake(S); if (k === 'clear') S.bendArea = null;
+  if (k === 'apply') return dzBdApply(S); if (k === 'take') return dzBdTake(S); if (k === 'save') return dzBdSave(S); if (k === 'del') return dzBdDel(S);
+  delete O.preset; if (k === 'clear') S.bendArea = null;
   else if (k === 'v' || k === 'h') O.dir = k; else if (k.startsWith('p-')) O.pattern = k.slice(2);
   dzSave(S); dzPanel(S); dzBdDraw(S); }
 function dzBdInput(S, el) { const k = el.id.slice(3), v = matNum(el.value); if (!(v > 0)) return; const O = dzBdOpt(S);
-  if (k === 'w') O.pw = { ...(O.pw || {}), [O.pattern]: v }; else O[k] = v; dzSave(S); dzBdDraw(S); }
+  if (k === 'w') O.pw = { ...(O.pw || {}), [O.pattern]: v }; else O[k] = v; delete O.preset; dzSave(S); dzBdDraw(S); }

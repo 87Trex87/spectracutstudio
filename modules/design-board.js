@@ -296,6 +296,7 @@ function dzWire(S) {
     if (e.target.id !== 'cn-r') return; const v = matNum(e.target.value); if (v > 0) { dzCnOpt(S).r = v; dzCnDraw(S); dzSave(S); } });
   el.addEventListener('change', async (e) => {
     if (e.target.id === 'dz-lock') { S.lock = e.target.checked; return; }
+    if (e.target.id === 'bd-preset') { if (e.target.value) dzBdLoad(S, e.target.value); return; }
     if (e.target.id === 'ct-keep') { dzCtOpt(S).keep = e.target.checked; return dzSave(S); }
     if (/^pcl-/.test(e.target.id)) { const k = e.target.id.slice(4); dzPenOptSet(k, k === 'close' ? e.target.checked : +e.target.value); return; }
     if (/^jt-/.test(e.target.id)) { const J = dzJoint(S), k = e.target.id.slice(3), v = matNum(e.target.value);
