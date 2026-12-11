@@ -593,12 +593,13 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
         if (gap(flip) < gap(bends)) bends = flip;
         /* picked in the box maker's frame; where that frame is a mirror image the card comes turned over, and a card
            turned over bends the other way, so it is kept the other way round as drawn */
-        if (m.determinant() < 0) bends = bends.map(z => ({ ...z, dir: -z.dir }));
+        const kept = m.determinant() < 0 ? bends.map(z => ({ ...z, dir: -z.dir })) : bends;
         /* belted as by hand: the bottom edge of its first straight stretch to the Bottom edge it stands on. Assemble
            places a bent part by the flat stretch of the belted edge, so the fit is made on that stretch's own frame */
         const gs = dzAsmBendSplit(g, bends), bot = L.find(Q => Q.type === 'floor' && !Q.mg); let best = null;
         if (bot) gs.edges.forEach((E, i) => { if (E.bent || !E.bm || E.slot != null || E.L < 5) return; const F = m.clone().multiply(dz3dBendFrame(bends, T, 0, E.bm.x, E.bm.y)), a = V3(E.a.x, E.a.y, 0).applyMatrix4(F), b = V3(E.b.x, E.b.y, 0).applyMatrix4(F), dir = b.clone().sub(a).normalize(), mid = a.clone().add(b).multiplyScalar(0.5);
-          bot.E3.forEach((Q, j) => { if (Math.abs(Q.dir.dot(dir)) < 0.999) return; const v = mid.clone().sub(Q.a), d = v.addScaledVector(Q.dir, -v.dot(Q.dir)).length(); if (d < T * 2.5 && (!best || d < best.d)) best = { d, i, j, F }; }); });
+          /* a stretch the same length as the Bottom edge it stands on lines up with no shift, as a belt drawn by hand would */
+          bot.E3.forEach((Q, j) => { if (Math.abs(Q.dir.dot(dir)) < 0.999) return; const v = mid.clone().sub(Q.a), d = v.addScaledVector(Q.dir, -v.dot(Q.dir)).length(), k = d + (Math.abs(Q.L - E.L) > 1 ? 1000 : 0); if (d < T * 2.5 && (!best || k < best.k)) best = { d, k, i, j, F }; }); });
         /* a closed Top: belted the same way to the top edge of that same stretch */
         const more = []; if (best) for (const Q of L) { if (Q === bot || Q.mg || Q.lidg || Math.abs(Q.ec.dot(bot.ec)) < 0.9) continue; let bq = null;
           gs.edges.forEach((E, i) => { if (E.bent || !E.bm || E.slot != null || E.L < 5) return; const F = m.clone().multiply(dz3dBendFrame(bends, T, 0, E.bm.x, E.bm.y)); if (F.elements.some((v, k) => Math.abs(v - best.F.elements[k]) > 1e-4)) return;
@@ -606,7 +607,7 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
             Q.E3.forEach((R, j) => { if (Math.abs(R.dir.dot(dir)) < 0.999) return; const v = mid.clone().sub(R.a), d = v.addScaledVector(R.dir, -v.dot(R.dir)).length(); if (d < T * 2.5 && (!bq || d < bq.d)) bq = { d, i, j }; }); });
           if (bq) more.push({ a: [o.id, bq.i], b: [Q.id, bq.j], ang: 90 }); }
         (L.extraLinks ||= []).push(...more);
-        L.push({ id: o.id, name: o.name, g: best ? gs : g, m: best ? best.F : m, ec: V3(0, 0, 0).setFromMatrixColumn(m, 2).normalize(), type: 'flex', bends, anim: null, E3: [], lidg: false, mg: '', belt: best && bot ? { a: [bot.id, best.j], b: [o.id, best.i], ang: 90 } : null }); } } catch (err) { console.warn(err); } } }
+        L.push({ id: o.id, name: o.name, g: best ? gs : g, m: best ? best.F : m, ec: V3(0, 0, 0).setFromMatrixColumn(m, 2).normalize(), type: 'flex', bends: kept, anim: null, E3: [], lidg: false, mg: '', belt: best && bot ? { a: [bot.id, best.j], b: [o.id, best.i], ang: 90 } : null }); } } catch (err) { console.warn(err); } } }
   for (const P of L) if (P.belt) { (L.extraLinks ||= []).push(P.belt); }
   /* the other pieces that come off with a lift-off or sliding lid ride on it as Lid attachments */
   const mainLid = L.find(P => P.type === 'lid'); if (mainLid) for (const P of L) if (P.lidg && P !== mainLid && P.type !== 'door') { P.type = 'lidpart'; P.to = mainLid.id; }

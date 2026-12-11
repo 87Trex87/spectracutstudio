@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 112, when: '2026-12-11', added: [
+    'Assemble: a Rounded box wall now arrives belted to the Bottom by a full side the same length as the Bottom edge, so taking the belt off and drawing it again between the same edges gives the same build. Before, it used a half side with a hidden shift that a belt drawn by hand did not get.',
+  ], test: 'Send a Rounded box, take the belt between the Bottom and the Wall off, and draw it again between the same two edges.' },
   { build: 111, when: '2026-12-11', added: [
     'Assemble: fixed a Rounded box wall wrapping off to one side of the Bottom. A Flex bend part that is turned or turned over now takes its bends with it, so they stay on the shape where you set them and bend the right way.',
     'Assemble: a Rounded box with a closed, hinged or sliding top now arrives with the top belted to the wall.',
