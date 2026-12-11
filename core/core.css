@@ -748,3 +748,7 @@ svg.dz-live * { pointer-events: none; }
 .dz-aplr.on { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, transparent); }
 .dz-aplr .dz-ib { width:24px; height:24px; } .dz-aplr .dz-ib svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .dz-aplrx { width:24px; display:inline-block; }
+
+/* the map tools in the bottom strip, after Box and Lasso, behind a thin divider */
+.dz-asmmapb { display:contents; } .dz-asmseld { width:1px; align-self:stretch; background:var(--line2); margin:2px 3px; }
+.dz-asmsel .dz-ib.on { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 16%, transparent); } .dz-asmsel .dz-ib svg { width:16px; height:16px; }
