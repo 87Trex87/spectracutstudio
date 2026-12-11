@@ -947,7 +947,7 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
     const R = p.rings.slice().sort((a, b) => area(b) - area(a))[0], x0 = Math.min(...R.map(q => q.x)), y0 = Math.min(...R.map(q => q.y));
     if (Math.abs(Math.max(...R.map(q => q.x)) - x0 - g.w) > 0.5 || Math.abs(Math.max(...R.map(q => q.y)) - y0 - g.h) > 0.5) continue;
     const m = p.m.clone().multiply(new THREE.Matrix4().makeTranslation(x0, y0, 0)), ec = V3(0, 0, 0).setFromMatrixColumn(p.m, 2).normalize();
-    const type = p.door ? 'door' : /^(Lid|Top)$/.test(p.name) && p.role === 'lid' ? 'lid' : /(^| )(Bottom|Base|Floor)$/.test(p.name) ? 'floor' : /Shelf|Divider/.test(p.name) ? 'divider' : 'wall';
+    const type = p.door ? 'door' : /^(Lid|Top)$/.test(p.name) && p.role === 'lid' ? 'lid' : /(^| )(Bottom|Base|Floor)$/.test(p.name) ? 'floor' : /Shelf|Divider|Partition/.test(p.name) ? 'divider' : 'wall';
     const v = (x) => [r2(x.x), r2(x.y), r2(x.z)], anim = p.role ? (p.turn ? { role: p.role, turn: { o: v(p.turn.o), ax: v(p.turn.ax), a: p.turn.a } } : p.move ? { role: p.role, move: v(p.move) } : null) : null;
     const E3 = g.edges.map(E => { const a = V3(E.a.x, E.a.y, 0).applyMatrix4(m), b = V3(E.b.x, E.b.y, 0).applyMatrix4(m); return { a, b, dir: b.clone().sub(a).normalize(), L: a.distanceTo(b) }; });
     /* parts that move together: each drawer or door with its own pieces (named after it), or the still ones */
