@@ -708,3 +708,9 @@ svg.dz-live * { pointer-events: none; }
 .dz-bzrow .dz-seg { display: inline-flex; gap: 2px; } .dz-bzrow .dz-tb { padding: 3px 8px; border-radius: 5px; font-size: 11px; text-transform: none; }
 .dz-bzrow .dz-tb.on { background: var(--accent); color: var(--accent-ink); }
 .dz-bzsvg { touch-action: none; }
+
+/* the 3D view's bottom controls: Open, Reset and colours in one box, the view buttons in another beside it. They
+   wrap onto two rows, centred, when the view is too narrow for both, and never sit over each other */
+.dz-3dbtm { position:absolute; left:6px; right:6px; bottom:10px; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; pointer-events:none; }
+.dz-3dbtm > .dz-3dbar { position:static; transform:none; pointer-events:auto; max-width:100%; }
+.dz-3dviews { gap:2px; flex-wrap:nowrap; } .dz-3dviews .dz-tb { width:28px; padding:0; display:grid; place-items:center; }

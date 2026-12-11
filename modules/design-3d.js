@@ -127,8 +127,9 @@ const DZ_3D_LIVE = new Set();
 function dz3dShow(el, model) { const st = $('#dz-appstage', el); let V = el._3d;
   for (const W of DZ_3D_LIVE) if (!W.box.isConnected && W.el !== el) dz3dFree(W.el);
   if (!V) { st.insertAdjacentHTML('beforeend', `<div class="dz-3d" id="dz-3d"><div class="dz-3dmsg muted">Loading the 3D view…</div>
-      <div class="dz-3dbar"><button type="button" class="dz-tb" data-3d="open" data-tip="Open or close the lid, doors and drawers">Open</button><button type="button" class="dz-tb" data-3d="tray" data-tip="Lift the tray out, or put it back" hidden>Tray</button><button type="button" class="dz-tb" data-3d="reset" data-tip="Close everything and frame it again">Reset</button>
+      <div class="dz-3dbtm"><div class="dz-3dbar"><button type="button" class="dz-tb" data-3d="open" data-tip="Open or close the lid, doors and drawers">Open</button><button type="button" class="dz-tb" data-3d="tray" data-tip="Lift the tray out, or put it back" hidden>Tray</button><button type="button" class="dz-tb" data-3d="reset" data-tip="Close everything and frame it again">Reset</button>
         <span class="dz-3dsw">${DZ_3D_COLS.map(c => `<button type="button" data-3dc="${c}" style="background:${c}" data-tip="Colour of the preview" aria-label="Colour ${c}"></button>`).join('')}</span></div>
+        <div class="dz-3dbar dz-3dviews">${DZ_3D_VIEWS.map(([k, l, , , ic]) => `<button type="button" class="dz-tb" data-3dv="${k}" data-tip="${l} view" aria-label="${l} view">${ic}</button>`).join('')}</div></div>
       <div class="dz-3dinfo muted tiny"></div></div>`);
     V = el._3d = { box: $('#dz-3d', st), el, open: 0, openT: 0, tray: 0, trayT: 0 }; DZ_3D_LIVE.add(V); dz3dWire(el, V); }
   V.box.hidden = false; V.model = model;
@@ -257,6 +258,19 @@ function dz3dFrameDraw(V) { if (!V.renderer || V.box.hidden) return;
    a ring about each to turn it, red x, green y, blue z, drawn over everything. Dragging one tells the screen how far
    (mm or degrees) from where the drag began; the screen sets its values from that and rebuilds, so the part, the
    gimbal and the panel all follow. Shift steps 10 mm or 15 degrees, otherwise 1 mm or 5 degrees. */
+/* THE VIEW BUTTONS: the camera swung round the model to look from the front, a side, the top or corner on (iso),
+   keeping the zoom and the point it looks at. th turns round the upright, ph tips down from straight above.
+   Each icon is a little cube with the face it looks at filled; Left and Back are the Right and Front icons mirrored. */
+const dz3dCube = (f, mir) => { const F = (k, pts) => `<polygon points="${pts}" fill="currentColor" fill-opacity="${f[k] || 0}" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>`;
+  return `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"${mir ? ' style="transform:scaleX(-1)"' : ''}>${F('t', '8,1.5 14.5,4.8 8,8.1 1.5,4.8')}${F('l', '1.5,4.8 8,8.1 8,14.5 1.5,11.2')}${F('r', '8,8.1 14.5,4.8 14.5,11.2 8,14.5')}</svg>`; };
+const DZ_3D_VIEWS = [['iso', 'Corner (iso)', -Math.PI / 4, 0.9553, dz3dCube({ t: 0.25, l: 0.55, r: 0.4 })], ['front', 'Front', 0, Math.PI / 2, dz3dCube({ l: 0.75 })],
+  ['right', 'Right side', Math.PI / 2, Math.PI / 2, dz3dCube({ r: 0.75 })], ['left', 'Left side', -Math.PI / 2, Math.PI / 2, dz3dCube({ r: 0.75 }, true)],
+  ['back', 'Back', Math.PI, Math.PI / 2, dz3dCube({ l: 0.75 }, true)], ['top', 'Top', 0, 0.0801, dz3dCube({ t: 0.75 })]];
+/* swing there over a quarter of a second, the short way round */
+function dz3dView(V, k) { const v = DZ_3D_VIEWS.find(x => x[0] === k); if (!v || !V.orb) return; const o = V.orb, th0 = o.th, ph0 = o.ph; let dth = v[2] - th0;
+  dth = ((dth + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; const t0 = performance.now(), D = 250;
+  const step = (now) => { const u = Math.min(1, (now - t0) / D), e = u * u * (3 - 2 * u); o.th = th0 + dth * e; o.ph = ph0 + (v[3] - ph0) * e; V.draw?.(); if (u < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step); }
 const DZ_GZ_COL = [0xe0443a, 0x3fb950, 0x3a7be0];
 function dz3dGzClear(V) { if (!V.gz) return; V.gz.parent?.remove(V.gz); V.gz.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); V.gz = null; }
 function dz3dGzBuild(V) { dz3dGzClear(V); if (!V.onGizmo || !V.hiId || !V.group || !window.THREE) return; const ps = V.parts?.filter(p => p.id === V.hiId && p.mesh?.visible !== false); if (!ps?.length) return;
@@ -312,7 +326,8 @@ function dz3dWire(el, V) { const box = V.box; let drag = null;
     const hit = ray.intersectObjects(V.parts.map(p => p.mesh), false)[0]; V.onPick(hit ? V.parts.find(p => p.mesh === hit.object) : null); });
   box.addEventListener('contextmenu', (e) => e.preventDefault());
   box.addEventListener('wheel', (e) => { if (e.target.tagName !== 'CANVAS') return; e.preventDefault(); V.orb.d *= e.deltaY < 0 ? 0.88 : 1.14; V.draw(); }, { passive: false });
-  box.addEventListener('click', (e) => { const b = e.target.closest('[data-3d],[data-3dc]'); if (!b) return;
+  box.addEventListener('click', (e) => { const b = e.target.closest('[data-3d],[data-3dc],[data-3dv]'); if (!b) return;
+    if (b.dataset['3dv']) return dz3dView(V, b.dataset['3dv']);
     if (b.dataset['3dc']) { localStorage.setItem('scs_3d_col', b.dataset['3dc']); V.mat?.color.set(b.dataset['3dc']); return V.draw?.(); }
     const a = b.dataset['3d'];
     /* opening, closing or resetting lets go of the picked part first: its edge strips would be rebuilt on every frame */
