@@ -125,6 +125,49 @@ function dzAsmParts(S) { const W = S._asmGeo ||= new WeakMap(), A = dzAsmDoc(S),
   S.doc.objs.forEach((o) => { if (o.t === 'text' || o.t === 'image') return; let g = W.get(o); if (g === undefined) { g = dzAsmGeo(o); W.set(o, g); } if (!g) return;
     const c = A.cards?.[o.id]; out.push({ o, g: dzAsmXf(dzAsmSlotted(g, c?.slots), c?.rot, c?.flip), id: o.id, i: out.length }); });
   return out; }
+/* A Flex bend part's bends, set in a window over the shape as its card shows it. See dz3dBendChain for what a bend is. */
+function dzAsmFlexBoxes(S, p) { const b = dzBoxOf([p.o]), raw = S._asmGeo?.get(p.o), c = dzAsmDoc(S).cards?.[p.id] || {}; if (!b || !raw) return [];
+  const X = p.g.X, f = (q) => { if (!X) return q; const x = c.flip ? raw.w - q.x : q.x, dx = x - X.cx, dy = q.y - X.cy; return { x: X.cx + dx * X.cs - dy * X.sn - X.x0, y: X.cy + dx * X.sn + dy * X.cs - X.y0 }; };
+  return (S.doc.objs || []).filter(q => q !== p.o && q.t === 'path' && /^Flex cut/.test(q.name || '')).map(q => { const k = dzBoxOf([q]); if (!k) return null; const cx = k.x + k.w / 2, cy = k.y + k.h / 2;
+    if (cx < b.x || cx > b.x + b.w || cy < b.y || cy > b.y + b.h) return null;
+    const s0 = dzToSubs(q)[0]?.p, vert = s0 ? Math.abs(s0[1][0] - s0[0][0]) < Math.abs(s0[1][1] - s0[0][1]) : k.h > k.w;
+    const P = [[k.x, k.y], [k.x + k.w, k.y], [k.x, k.y + k.h], [k.x + k.w, k.y + k.h]].map(([x, y]) => f({ x: x - b.x, y: y - b.y })), d0 = f({ x: 0, y: 0 }), d1 = f(vert ? { x: 0, y: 1 } : { x: 1, y: 0 });
+    const runsDown = Math.abs(d1.y - d0.y) > Math.abs(d1.x - d0.x), xs = P.map(q => q.x), ys = P.map(q => q.y);
+    return runsDown ? { axis: 'w', at: Math.min(...xs), len: Math.max(...xs) - Math.min(...xs) } : { axis: 'h', at: Math.min(...ys), len: Math.max(...ys) - Math.min(...ys) }; }).filter(Boolean); }
+function dzAsmBendWin(S, id) { const p = dzAsmParts(S).find(x => x.id === id); if (!p) return; const g = p.g, pad = Math.max(g.w, g.h) * 0.06;
+  const get = () => JSON.parse(JSON.stringify(dzAsmDoc(S).cards?.[id]?.bends || []));
+  const put = (list) => { dzAsmMut(S, (A) => { dzAsmCardSet(S, A, id, 'bends', list); }); draw(); };
+  const mk = (kind, axis = 'w') => { const span = axis === 'w' ? g.w : g.h; return { kind, axis, at: r2(span * 0.4), len: r2(Math.max(5, span * 0.2)), ang: kind === 'hinge' ? 180 : 90, open: 0, dir: 1 }; };
+  const d = dialog(`<div class="dz-bzwin"><div class="dz-wzhd"><b>Bends: ${esc(dzAsmName(S, p.o, p.i))}</b><span class="muted tiny">${r2(g.w)} × ${r2(g.h)} mm</span></div>
+    <svg class="dz-bzsvg" id="dz-bzsvg" viewBox="${-pad} ${-pad} ${g.w + 2 * pad} ${g.h + 2 * pad}" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="row dz-bzadd"><button type="button" class="btn small" data-bz="add-hinge" data-tip="A bend that opens and closes, like a book's spine or a lid. Open in the 3D view moves it">+ Hinge bend</button><button type="button" class="btn small" data-bz="add-corner" data-tip="A bend that stays put, like the corner of the rounded box">+ Corner bend</button><button type="button" class="btn small" data-bz="cuts" data-tip="A bend wherever a Flex cut lies over this shape">From the flex cuts</button></div>
+    <div id="dz-bzlist" class="dz-bzlist"></div><div class="row" style="justify-content:flex-end"><button type="button" class="btn primary" data-bz="done">Done</button></div></div>`, { wide: true });
+  const w = d.el;
+  const draw = () => { const L = get(), ring = (r) => 'M' + r.map(q => r2(q.x) + ' ' + r2(q.y)).join('L') + 'Z';
+    $('#dz-bzsvg', w).innerHTML = `<path d="${g.rings.map(ring).join('')}" fill="#d9b98c" stroke="#5c4128" stroke-width="${r2(pad * 0.06)}" fill-rule="evenodd"/>`
+      + L.map((z, i) => { const c = z.kind === 'hinge' ? '#1fb5a8' : '#c46a9b', a = +z.at || 0, l = Math.max(0.5, +z.len || 0), R = z.axis === 'h' ? [0, a, g.w, l] : [a, 0, l, g.h], fs = Math.max(g.w, g.h) / 18;
+        return `<rect x="${r2(R[0])}" y="${r2(R[1])}" width="${r2(R[2])}" height="${r2(R[3])}" fill="${c}" opacity=".45"/><text x="${r2(R[0] + R[2] / 2)}" y="${r2(R[1] + R[3] / 2 + fs / 3)}" font-size="${r2(fs)}" text-anchor="middle" fill="#111">${i + 1}</text>`; }).join('');
+    const seg = (i, k, v, opts) => `<span class="dz-seg">${opts.map(([id, l, t]) => `<button type="button" class="dz-tb ${String(v) === String(id) ? 'on' : ''}" data-bzi="${i}" data-bzk="${k}" data-v="${id}" data-tip="${esc(t)}">${l}</button>`).join('')}</span>`;
+    const num = (i, k, l, v, tip, u = 'mm') => `<label class="dz-bznum" data-tip="${esc(tip)}"><span>${l}</span><input class="in" inputmode="decimal" data-bzi="${i}" data-bzn="${k}" value="${r2(+v || 0)}"><em>${u}</em></label>`;
+    $('#dz-bzlist', w).innerHTML = L.length ? L.map((z, i) => `<div class="dz-bzrow"><b class="dz-bzno" style="background:${z.kind === 'hinge' ? '#1fb5a8' : '#c46a9b'}">${i + 1}</b>`
+      + seg(i, 'kind', z.kind, [['hinge', 'Hinge', 'Opens and closes with Open in the 3D view'], ['corner', 'Corner', 'Stays bent, like the corner of a rounded box']])
+      + seg(i, 'axis', z.axis, [['w', 'Across', 'The fold line runs top to bottom, so the shape bends across its width'], ['h', 'Down', 'The fold line runs side to side, so the shape bends down its height']])
+      + num(i, 'at', 'Start', z.at, 'Where the bend starts, from the ' + (z.axis === 'h' ? 'top' : 'left') + ' edge') + num(i, 'len', 'Length', z.len, 'How long the bending stretch is: the flex cut')
+      + num(i, 'ang', z.kind === 'hinge' ? 'Shut' : 'Angle', z.ang, z.kind === 'hinge' ? 'How far it bends when shut' : 'How far it bends', '°') + (z.kind === 'hinge' ? num(i, 'open', 'Open', z.open, 'How far it bends when open: 0 lies flat', '°') : '')
+      + `<button type="button" class="dz-tb ${z.dir === -1 ? 'on' : ''}" data-bzi="${i}" data-bz="flip" data-tip="Bend the other way, toward the other face">Flip</button><button type="button" class="dz-tb" data-bzi="${i}" data-bz="del" data-tip="Remove this bend">Remove</button></div>`).join('')
+      : '<p class="muted tiny">No bends yet. Add a hinge bend for one that opens, or a corner bend for one that stays put, or take them from the flex cuts on this shape.</p>'; };
+  w.addEventListener('click', (e) => { const b = e.target.closest('[data-bz],[data-bzk]'); if (!b) return; const L = get(), i = +b.dataset.bzi, a = b.dataset.bz;
+    if (a === 'done') return d.close(true);
+    if (a === 'add-hinge' || a === 'add-corner') { L.push(mk(a.slice(4))); return put(L); }
+    if (a === 'cuts') { const F = dzAsmFlexBoxes(S, p); if (!F.length) return toast('No Flex cut lies over this shape. Draw a rectangle where it bends, select it and use Flex cut.', 3500);
+      for (const q of F) if (!L.some(z => z.axis === q.axis && Math.abs(z.at - q.at) < 1 && Math.abs(z.len - q.len) < 1)) L.push({ ...mk('hinge', q.axis), at: r2(q.at), len: r2(q.len) }); return put(L); }
+    if (!L[i]) return;
+    if (a === 'flip') L[i].dir = L[i].dir === -1 ? 1 : -1; else if (a === 'del') L.splice(i, 1);
+    else if (b.dataset.bzk) { const k = b.dataset.bzk; L[i][k] = b.dataset.v; if (k === 'kind') L[i].ang = b.dataset.v === 'hinge' ? 180 : 90; }
+    put(L); });
+  w.addEventListener('change', (e) => { const t = e.target, k = t.dataset.bzn; if (!k) return; const v = matNum(t.value); if (v == null) return; const L = get(), z = L[+t.dataset.bzi]; if (!z) return;
+    z[k] = k === 'ang' || k === 'open' ? Math.max(-360, Math.min(360, v)) : Math.max(k === 'len' ? 0.5 : 0, v); put(L); });
+  draw(); }
 /* the Flex cut paths lying over a shape on the board: each one is a bend */
 function dzAsmFlexCuts(S, o) { const b = dzBoxOf([o]); if (!b) return 0;
   return (S.doc.objs || []).filter(q => q !== o && q.t === 'path' && /^Flex cut/.test(q.name || '')).filter(q => { const c = dzBoxOf([q]); if (!c) return false; const x = c.x + c.w / 2, y = c.y + c.h / 2; return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }).length; }
@@ -419,6 +462,8 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
     it.role = L.role || 'lid'; it.turn = L.turn; it.move = L.move; }
   for (const it of out) { const cd = A.cards[it.id]; if (cd?.type !== 'handle' || cd.ride === false || !/^(lid|door)$/.test(cd.on || 'lid')) continue; const H = out.find(o => o.id === dzAsmHost(A, parts, cd)); if (!H || !(H.turn || H.move)) continue;
     it.role = H.role || cd.on || 'lid'; it.turn = H.turn; it.move = H.move; }
+  /* a Flex bend part's bends: a corner stays bent; a hinge moves with Open, so it takes a role of its own */
+  for (const it of out) { const cd = A.cards[it.id]; if (cd?.type !== 'flex' || !cd.bends?.length) continue; it.bends = cd.bends; if (!it.role && cd.bends.some(z => z.kind === 'hinge')) it.role = 'bend'; }
   /* a card's eye hides its part from the 3D view only: everything joined to it stays where it is */
   const hid = (id) => !!A.cards[id]?.hide, knobOf = (id) => { const c = dzAsmCard(A, by.get(id)); return c.type === 'handle' ? dzAsmHost(A, parts, c) : null; };
   return { parts: out.filter(o => !hid(o.id) && !hid(knobOf(o.id))), all: out, pl: { T }, placed }; }
@@ -814,8 +859,10 @@ function dzAsmProps0(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S
 ; const ty = seg('type', c.type, DZ_ASM_TYPES);
     let L = '', R = '', Z = '', E = '', et = 'Edge joints', etip = 'Click an edge on the card to set its joint. Drag from it to another part\'s edge to join them';
     if (c.type === 'lid') L += hd('Opens') + seg('opens', c.opens, DZ_ASM_OPENS);
-    if (c.type === 'flex') { const n = dzAsmFlexCuts(S, p.o);
-      L += `<p class="muted tiny dz-aphint">${n ? `There ${n === 1 ? 'is 1 bend cut' : 'are ' + n + ' bend cuts'} added to this shape.` : 'There is no bend cut on this shape yet. Draw a rectangle where it bends, select it and use Flex cut.'}</p>`; }
+    if (c.type === 'flex') { const n = dzAsmFlexCuts(S, p.o), bz = A.cards[p.id]?.bends || [], nh = bz.filter(z => z.kind === 'hinge').length;
+      L += `<p class="muted tiny dz-aphint">${n ? `There ${n === 1 ? 'is 1 bend cut' : 'are ' + n + ' bend cuts'} added to this shape.` : 'There is no bend cut on this shape yet. Draw a rectangle where it bends, select it and use Flex cut.'}</p>`
+        + `<p class="muted tiny dz-aphint">${bz.length ? `${bz.length} bend${bz.length === 1 ? '' : 's'} set: ${nh} hinge, ${bz.length - nh} corner.${nh ? ' Open in the 3D view opens and closes the hinges.' : ''}` : 'No bends set yet, so it shows flat.'}</p>`
+        + `<button type="button" class="btn small" data-as="bendwin" data-v="1" data-tip="Open a window with the shape, to say where it bends, which way and how far">Set bends</button>`; }
     const pick = (k, list, cur, tip) => `<select class="in dz-segsel dz-asmlidto" data-segattr="as" data-segk="${k}" data-tip="${esc(tip)}">${list}</select>`;
     if (c.type === 'lidpart') { const lids = P.filter(x => dzAsmCard(A, x).type === 'lid'), to = lids.some(x => x.id === c.to) ? c.to : lids[0]?.id;
       L += hd('Moves with', lids.length ? '' : 'There is no Lid yet: make a part a Lid and this one moves with it') + (lids.length ? pick('lidto', lids.map(x => `<option value="${x.id}" ${x.id === to ? 'selected' : ''}>${esc(dzAsmName(S, x.o, x.i))}</option>`).join(''), to, 'The lid this part rides on: it lifts, slides or swings with it') : `<p class="muted tiny">No lid yet</p>`); }
@@ -933,6 +980,7 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
       if (k === 'hto') return dzAsmMut(S, (A) => dzAsmCardSet(S, A, sel.card, 'to', v));
       if (k === 'hride') return dzAsmMut(S, (A) => { dzAsmCardSet(S, A, sel.card, 'ride', v === '1'); if (v === '1') delete A.cards[sel.card].ride; });
       if (k === 'lidto') return dzAsmMut(S, (A) => dzAsmCardSet(S, A, sel.card, 'to', v));
+      if (k === 'bendwin') return dzAsmBendWin(S, sel.card);
       if (k === 'type' || k === 'opens') return dzAsmMut(S, (A) => { dzAsmCardSet(S, A, sel.card, k, v); if (k === 'opens' && A.cards[sel.card]?.pos === 'top') dzAsmPlaceLinks(S, A); });
       if (k === 'akind') return dzAsmMut(S, (A) => { if (A.kind === v) return; A.kind = v; if (v === 'poly') A.sides ||= 6; for (const c of Object.values(A.cards)) delete c.pos; });
       if (k === 'posnext') return dzAsmMut(S, (A) => { const L = dzAsmPlaces(A), i = L.findIndex(x => x[0] === A.cards[sel.card]?.pos); dzAsmPlace(S, A, sel.card, L[(i + 1) % L.length][0]); });

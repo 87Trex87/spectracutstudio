@@ -38,6 +38,44 @@ function dz3dParts(model) { if (model.parts) { const out = model.parts.slice(); 
     if (!out.pl) out.pl = pl; }
   return out; }
 
+/* ---------- Bends (Assemble's Flex bend parts) ----------
+   A bend is { kind: 'hinge' | 'corner', axis: 'w' (the fold runs top to bottom, across the width) | 'h' (runs side to
+   side, down the height), at: where it starts, mm from the left or top edge, len: how long the bending stretch is,
+   ang: its angle in degrees (a hinge's angle when shut), open: a hinge's angle when open, dir: 1 or -1 }.
+   The fold is FORMAthing's (and FORMA's) bend chain: every layer through the thickness rides its own radius, and each
+   fold carries on from wherever the one before it left the strip. A corner stays put; a hinge moves with Open. */
+function dz3dBendChain(zones) {
+  let frame = { x: zones.length ? zones[0].start : 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1 }, cursor = frame.x; const first = frame.x;
+  const built = zones.map(zone => { const zs = zone.start, zl = Math.max(0.01, zone.length), dir = (zone.dir === -1 ? -1 : 1) * -1, th = Math.max(0, zone.theta), has = th > 1e-6;
+    const Rn = has ? zl / th : 0, kappa = has ? th / zl : 0, lead = zs - cursor;
+    if (lead > 0) frame = { ...frame, x: frame.x + lead * frame.tx, z: frame.z + lead * frame.tz }; cursor = zs + zl;
+    const f = frame, eTx = has ? Math.cos(th) : 1, eTz = has ? -dir * Math.sin(th) : 0, eNx = has ? dir * Math.sin(th) : 0, eNz = has ? Math.cos(th) : 1;
+    const eU = has ? Rn * Math.sin(th) : zl, eZ = has ? -dir * Rn * (1 - Math.cos(th)) : 0;
+    frame = { x: f.x + eU * f.tx + eZ * f.nx, z: f.z + eU * f.tz + eZ * f.nz, tx: eTx * f.tx + eTz * f.nx, tz: eTx * f.tz + eTz * f.nz, nx: eNx * f.tx + eNz * f.nx, nz: eNx * f.tz + eNz * f.nz };
+    return { zs, zl, dir, Rn, kappa, has, sf: f, ef: frame }; });
+  return { first, built }; }
+function dz3dBendMap(u, zr, C) { const { first, built } = C, B = built; if (!B.length || u <= first) return [u, zr];
+  for (let k = 0; k < B.length; k++) { const b = B[k];
+    if (u <= b.zs) { const f = k ? B[k - 1].ef : B[0].sf, d = u - (k ? B[k - 1].zs + B[k - 1].zl : first); return [f.x + d * f.tx + zr * f.nx, f.z + d * f.tz + zr * f.nz]; }
+    if (u <= b.zs + b.zl) { const d = u - b.zs, f = b.sf; let lu = d, lz = zr;
+      if (b.has) { const ph = b.kappa * d; lu = (b.Rn + b.dir * zr) * Math.sin(ph); lz = -b.dir * b.Rn * (1 - Math.cos(ph)) + zr * Math.cos(ph); }
+      return [f.x + lu * f.tx + lz * f.nx, f.z + lu * f.tz + lz * f.nz]; } }
+  const L = B[B.length - 1], f = L.ef, d = u - (L.zs + L.zl); return [f.x + d * f.tx + zr * f.nx, f.z + d * f.tz + zr * f.nz]; }
+/* the rings with points added across every bend, so a plain rectangle has enough mesh to curve */
+function dz3dBendRings(rings, bends) { let out = rings;
+  for (const z of bends) { const ax = z.axis !== 'h', lo = +z.at || 0, hi = lo + Math.max(0.1, +z.len || 0), lines = []; for (let i = 0; i <= 24; i++) lines.push(lo + (hi - lo) * i / 24);
+    out = out.map(r => { const o = []; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], av = ax ? a.x : a.y, bv = ax ? b.x : b.y; o.push(a); if (av === bv) continue;
+      lines.filter(L => (av < L) !== (bv < L)).sort((p, q) => av < bv ? p - q : q - p).forEach(L => { const f = (L - av) / (bv - av); o.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }); }); } return o; }); }
+  return out; }
+const dz3dBendAng = (z, k) => z.kind === 'hinge' ? (+z.ang || 0) + ((+z.open || 0) - (+z.ang || 0)) * k : +z.ang || 0;
+/* bend a part's mesh to Open k (0 shut, 1 open), from the flat points kept when it was made */
+function dz3dBendPose(p, k, line) { const g = p.mesh.geometry, flat = g.userData.flat; if (!flat || p.bk === k) return; p.bk = k;
+  const t = p.t, half = t / 2, zz = (ax) => p.bends.filter(z => (z.axis !== 'h') === ax).map(z => ({ start: +z.at || 0, length: Math.max(0.1, +z.len || 0), theta: dz3dBendAng(z, k) * Math.PI / 180, dir: z.dir === -1 ? -1 : 1 })).sort((a, b) => a.start - b.start);
+  const cw = dz3dBendChain(zz(true)), ch = dz3dBendChain(zz(false)), arr = g.attributes.position.array;
+  for (let j = 0; j < flat.length; j += 3) { let x = flat[j], y = flat[j + 1], z = flat[j + 2] - half;
+    if (cw.built.length) [x, z] = dz3dBendMap(x, z, cw); if (ch.built.length) [y, z] = dz3dBendMap(y, z, ch); arr[j] = x; arr[j + 1] = y; arr[j + 2] = half + z; }
+  g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
+  const e = p.mesh.children.find(c => c.isLineSegments); if (e) { e.geometry.dispose(); e.geometry = new THREE.EdgesGeometry(g, 25); } }
 /* The view itself, made once per app screen and rebuilt into whenever the settings change. */
 /* every 3D view made; one whose page has gone is let go of when the next is made */
 const DZ_3D_LIVE = new Set();
@@ -76,8 +114,9 @@ function dz3dBuild(V, model) { $('.dz-3dmsg', V.box).hidden = true;
   if (V.group) { V.scene.remove(V.group); V.group.traverse(o => { o.geometry?.dispose(); }); }
   const g = V.group = new THREE.Group(), mat = V.mat ||= new THREE.MeshStandardMaterial({ color: dz3dCol(), roughness: 0.85, metalness: 0, side: THREE.DoubleSide }), line = V.line ||= new THREE.LineBasicMaterial({ color: 0x2a1d10, transparent: true, opacity: 0.45 });
   V.parts = [];
-  for (const p of parts) { const shapes = dz3dShapes(p.rings); if (!shapes.length) continue;
+  for (const p of parts) { const shapes = dz3dShapes(p.bends?.length ? dz3dBendRings(p.rings, p.bends) : p.rings); if (!shapes.length) continue;
     const geo = new THREE.ExtrudeGeometry(shapes, { depth: p.t, bevelEnabled: false, curveSegments: 8 }), mesh = new THREE.Mesh(geo, mat);
+    if (p.bends?.length) geo.userData.flat = geo.attributes.position.array.slice();
     mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), line)); mesh.matrixAutoUpdate = false; mesh.matrix.copy(p.m); g.add(mesh);
     V.parts.push({ ...p, mesh, base: p.m.clone() }); }
   if (model.key) dz3dKey(V, model.key, mat, line);
@@ -111,7 +150,7 @@ function dz3dRoles(V, pl, model) { if (model.parts) return; const P = V.parts, w
       for (const h of P) if (h.handleOf === p.name) { h.role = 'door'; h.turn = p.turn; } } } }
 /* Every part at its place for how far open (0 to 1) and how far the tray is lifted. */
 function dz3dPose(V) {
-  for (const p of V.parts) { const k = p.role === 'tray' ? V.trayT : p.role ? V.openT : 0; let m = p.base.clone();
+  for (const p of V.parts) { const k = p.role === 'tray' ? V.trayT : p.role ? V.openT : 0; let m = p.base.clone(); if (p.bends?.length) dz3dBendPose(p, k);
     if (k && p.turn) { const { o, ax, a } = p.turn, R = new THREE.Matrix4().makeRotationAxis(ax, a * k * Math.PI / 180);
       m = new THREE.Matrix4().makeTranslation(o.x, o.y, o.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-o.x, -o.y, -o.z)).multiply(m); }
     else if (k && p.move) m = new THREE.Matrix4().makeTranslation(p.move.x * k, p.move.y * k, p.move.z * k).multiply(m);

@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 104, when: '2026-12-11', added: [
+    'Assemble: a Flex bend part gets a Set bends button. It opens a window with the shape where you add each bend, or take them from the flex cuts on it, and set its start, length, angle and which way it bends.',
+    'Assemble: a Hinge bend opens and closes with Open in the 3D view, like a book cover. A Corner bend stays bent, like the rounded box.',
+    'Assemble: Flex bend parts show bent in the 3D view.',
+  ], test: 'Draw a rectangle with a Flex cut across its middle, open Assemble, make it a Flex bend, tap Set bends, then From the flex cuts, and press Open in 3D.' },
   { build: 103, when: '2026-12-11', added: [
     'Assemble: a new Flex bend type for the parts in the mind map. Pick it and the card tells you how many bend cuts are on that shape, or how to add one.',
   ], test: 'Draw a rectangle with a Flex cut over it, open Assemble, set its card to Flex bend and read the count.' },
