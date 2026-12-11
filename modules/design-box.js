@@ -1009,7 +1009,8 @@ function boxPlanBook(out,s,T,f){
      which now stands only above the divider. */
   if(s.bkDrawer==='fore'){
     // its depth, back cover to divider, as asked - or, left blank, half the inside
-    const cl=Math.max(0.3,(+s.fit||0)+0.2), zb=-Z/2+T, auto=Math.round((Hw-T)/2*10)/10-cl;
+    /* drawerFit closes the drawer's gap: 0 the usual clearance, 1 none (no kerf zone here: kerf is added at Export) */
+    const cl=Math.max(0.3,(+s.fit||0)+0.2)*(1-Math.max(0,Math.min(1,+s.drawerFit||0))), zb=-Z/2+T, auto=Math.round((Hw-T)/2*10)/10-cl;
     const dMin=2*T+4, dMax=Math.floor(((Z/2-T)-2*T-T-cl-zb)*10)/10;
     const dd=+s.bkDrawD>0?+s.bkDrawD:auto, zs=zb+dd+cl, front=(Z/2-T)-(zs+T);
     if(dMax<dMin)return {...out,error:'Too thin for a drawer as well - make the book thicker'};
@@ -2536,7 +2537,7 @@ function dzBoxCellTxt(s, k, l, nk, tip) { const n = Math.round(+s[nk] || 1); if 
   return `<div class="dz-af dz-aftxt" data-tip="${esc(tip)}"><span>${l}</span><input class="in" data-bxl="${k}" value="${esc(v)}" placeholder="equal"></div>`; }
 function dzBoxForm(s) {
   const kind = s.kind || 'box', lids = DZ_BOX_LIDS[kind], lid = lids.some(x => x[0] === s.lid) ? s.lid : lids[0][0], book = kind === 'box' && lid === 'book';
-  const D = DZ_BOX.defaults(), F = { ledge: 8, keyGap: 24, trayH: 30, cols: 1, rows: 1, bkSlit: 0.5, bkPitch: 3, bkLen: 20, bkBridge: 3, bkOver: 3 };
+  const D = DZ_BOX.defaults(), F = { ledge: 8, keyGap: 24, trayH: 30, cols: 1, rows: 1, bkSlit: 0.5, bkPitch: 3, bkLen: 20, bkBridge: 3, bkOver: 3, bkDrawD: 0 };
   const sec = dzAf.sec, seg = (k, v, o) => dzAf.seg('bx', k, v, o), num = (k, l, v, t, a, b, st = 1, u = 'mm') => dzAf.stp('bxn', k, l, v, t, a, b, st, u, D[k] ?? F[k]), hd = dzAf.hd;
   let h = seg('kind', kind, [['box', 'Box', 'Six square panels, jointed on every edge'], ['slope', 'Slope', 'A front lower than the back, like a recipe card holder or a display tray'], ['poly', 'Poly', '3 to 12 sides, with fingers up every corner and the base slotted through the walls'], ['round', 'Rounded', 'Rounded corners: one wall strip bent round the base and top, with a flex cut at each corner']]);
   let z = '';
@@ -2549,7 +2550,10 @@ function dzBoxForm(s) {
   h += sec('bx-size', book ? 'Book' : 'Size', z);
   let l = seg('lid', lid, lids);
   if (book) l += num('bkOver', 'Overhang', s.bkOver, 'How far the covers stand past the walls', 0, 20, 0.5) + seg('bkSpine', s.bkSpine === 'square' ? 'square' : 'round', [['round', 'Round', 'The spine curves round in a half circle'], ['square', 'Square', 'A flat spine, with a bend at each corner']])
-    + `${hd('Latch', 'What holds the book shut')}${seg('bkLatchType', s.bkLatchType || 'tab', DZ_BOX.bookLatches)}`;
+    + `${hd('Latch', 'What holds the book shut')}${seg('bkLatchType', s.bkLatchType || 'tab', DZ_BOX.bookLatches)}`
+    + `${hd('Drawer', 'A drawer that slides out through the fore-edge, under a divider')}${seg('bkDrawer', s.bkDrawer === 'fore' ? 'fore' : 'none', [['none', 'None', 'No drawer: one open space under the cover'], ['fore', 'Fore-edge', 'A divider parallel to the covers; behind it a drawer slides out through the fore-edge']])}`
+    + (s.bkDrawer === 'fore' ? num('bkDrawD', 'Depth', +s.bkDrawD || 0, 'How deep the drawer is, back cover to divider. 0 makes it half the inside', 0, 200, 0.5)
+      + num('drawerFit', 'Drawer fit', Math.max(0, Math.min(1, +s.drawerFit || 0)), `How tight the drawer fits: 0 leaves the usual gap, 1 no gap at all (kerf is added at Export). Now ${r2(Math.max(0.3, (+s.fit || 0) + 0.2) * (1 - Math.max(0, Math.min(1, +s.drawerFit || 0))))} mm each side`, 0, 1, 0.05, '') : '');
   if ((kind === 'box' || kind === 'poly') && (lid === 'lift' || lid === 'open')) { l += hd('Support top', 'A top plate jointed into the walls, with a hole in it: holds a tall box square') + seg('support', s.support ? '1' : '0', [['0', 'None', 'The walls are open at the top, as usual'], ['1', 'Support top', 'A top plate jointed into the walls like the bottom, with a hole in it: holds a tall box square. A lift-off lid drops its rim into the hole']]);
     if (s.support) l += seg('holeShape', s.holeShape === 'round' ? 'round' : 'same', [['same', 'Same shape', 'The hole follows the shape of the box'], ['round', 'Round', 'A round hole, the biggest that fits, centred']]) + num('ledge', 'Ledge', s.ledge || 8, 'How far the support top reaches in from the walls', 2, 40, 0.5); }
   if ((kind === 'box' || kind === 'poly') && lid === 'lift') { l += hd('Lid handle', 'A key through two slots in the lid, as a handle') + seg('liftKey', s.liftKey ? '1' : '0', [['0', 'None', 'No handle'], ['1', 'Key', 'Two slots through the lid and its rim, and a key that pushes into them as a handle']]);
