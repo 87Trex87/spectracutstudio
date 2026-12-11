@@ -1,6 +1,11 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 111, when: '2026-12-11', added: [
+    'Assemble: fixed a Rounded box wall wrapping off to one side of the Bottom. A Flex bend part that is turned or turned over now takes its bends with it, so they stay on the shape where you set them and bend the right way.',
+    'Assemble: a Rounded box with a closed, hinged or sliding top now arrives with the top belted to the wall.',
+    'Assemble: a Book box cover now folds over its walls, not away from them.',
+  ], test: 'Send a Rounded box with each kind of lid, and a Book box, and open Assemble. Turn a Flex bend card over and check its bends move with it.' },
   { build: 110, when: '2026-12-11', added: [
     'Assemble: every Box maker and Cabinet maker template now arrives joined the way you would join it by hand, with belts and Sits on, so taking the app placing away gives the same build.',
     'Assemble: hinged and sliding lids arrive belted to the wall they hinge or slide from.',

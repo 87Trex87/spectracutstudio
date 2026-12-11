@@ -71,6 +71,17 @@ function dzAsmXf(g, rot, flip) { if (!rot && !flip) return g; const k = (rot || 
   const f = (p) => { const x = flip ? g.w - p.x : p.x, dx = x - cx, dy = p.y - cy; return { x: cx + dx * cs - dy * sn, y: cy + dx * sn + dy * cs }; };
   const rings = g.rings.map(r => r.map(f)), xs = rings[0].map(p => p.x), ys = rings[0].map(p => p.y), x0 = Math.min(...xs), y0 = Math.min(...ys), sh = (p) => ({ x: p.x - x0, y: p.y - y0 });
   return { rings: rings.map(r => r.map(sh)), w: Math.max(...xs) - x0, h: Math.max(...ys) - y0, edges: g.edges.map(E => ({ ...E, a: sh(f(E.a)), b: sh(f(E.b)), L: E.L })), c: sh(f(g.c)), X: { cs, sn, cx, cy, x0, y0 } }; }
+/* A Flex bend part's bends are kept as drawn on the board, so they go with the shape when its card is turned or
+   turned over. This gives them on the card as shown: each bend line taken through the same turn, and a card turned
+   over bends the other way. Only quarter turns move a bend line onto a line across or down. */
+function dzAsmBendsXf(bends, w, h, rot, flip) { if (!bends?.length || (!rot && !flip)) return bends; const k = (rot || 0) * Math.PI / 180, cs = Math.cos(k), sn = Math.sin(k), cx = w / 2, cy = h / 2;
+  const f = (x, y) => { const X = flip ? w - x : x, dx = X - cx, dy = y - cy; return { x: cx + dx * cs - dy * sn, y: cy + dx * sn + dy * cs }; };
+  const C = [f(0, 0), f(w, 0), f(0, h), f(w, h)], x0 = Math.min(...C.map(q => q.x)), y0 = Math.min(...C.map(q => q.y));
+  return bends.map(z => { const a = +z.at || 0, b = a + (+z.len || 0), P = (v) => z.axis === 'h' ? [f(0, v), f(w, v)] : [f(v, 0), f(v, h)], [p0, p1] = P(a), [q0] = P(b);
+    const ax = Math.abs(p0.x - p1.x) < 1e-6 ? 'w' : Math.abs(p0.y - p1.y) < 1e-6 ? 'h' : null; if (!ax) return z;
+    const u = ax === 'w' ? [p0.x - x0, q0.x - x0] : [p0.y - y0, q0.y - y0]; return { ...z, axis: ax, at: r2(Math.min(...u)), len: r2(Math.abs(u[1] - u[0])), dir: flip ? -(z.dir === -1 ? -1 : 1) : z.dir }; }); }
+/* the way back, from the card as shown to the board: a turn over (with or without a turn) undoes itself */
+const dzAsmBendsUnXf = (bends, w, h, rot, flip) => flip ? dzAsmBendsXf(bends, w, h, rot, flip) : dzAsmBendsXf(bends, w, h, -(rot || 0), false);
 /* Slots cut in a part's face: each an extra edge after the outline's, a line the length of the slot through its
    middle, at its angle. Stored flat, as drawn on the board, so they turn with the card. */
 function dzAsmSlotted(g, sl) { if (!sl?.length) return g;
@@ -123,8 +134,9 @@ function dzAsmSwap(S, A, id1, id2) { const P = dzAsmParts(S), g1 = S._asmGeo.get
   for (const c of Object.values(A.cards)) { if (c.to === id1) c.to = id2; else if (c.to === id2) c.to = id1; if (c.sit === id1) c.sit = id2; else if (c.sit === id2) c.sit = id1; } }
 function dzAsmParts(S) { const W = S._asmGeo ||= new WeakMap(), A = dzAsmDoc(S), out = [];
   S.doc.objs.forEach((o) => { if (o.t === 'text' || o.t === 'image') return; let g = W.get(o); if (g === undefined) { g = dzAsmGeo(o); W.set(o, g); } if (!g) return;
-    const c = A.cards?.[o.id]; let gx = dzAsmXf(dzAsmSlotted(g, c?.slots), c?.rot, c?.flip); if (c?.type === 'flex' && c.bends?.length) gx = dzAsmBendSplit(gx, c.bends);
-    out.push({ o, g: gx, id: o.id, i: out.length }); });
+    const c = A.cards?.[o.id]; let gx = dzAsmXf(dzAsmSlotted(g, c?.slots), c?.rot, c?.flip), bends = null;
+    if (c?.type === 'flex' && c.bends?.length) { bends = dzAsmBendsXf(c.bends, g.w, g.h, c.rot, c.flip); gx = dzAsmBendSplit(gx, bends); }
+    out.push({ o, g: gx, id: o.id, i: out.length, bends }); });
   return out; }
 /* A bend splits every outline edge it crosses: the flat stretches either side of it become edges of their own, so each
    can be belted to another part. The first stretch keeps the edge's number; the rest are added after the others. Each
@@ -162,8 +174,10 @@ function dzAsmSlitBends(g) { const out = [];
     for (const s of S.slice(1)) { if (s[0] - Math.max(...run.map(q => q[1])) > far) { end(); run = []; } run.push(s); } end(); }
   return out; }
 function dzAsmBendWin(S, id) { const p = dzAsmParts(S).find(x => x.id === id); if (!p) return; const g = p.g, pad = Math.max(g.w, g.h) * 0.06;
-  const get = () => JSON.parse(JSON.stringify(dzAsmDoc(S).cards?.[id]?.bends || []));
-  const put = (list) => { dzAsmMut(S, (A) => { dzAsmCardSet(S, A, id, 'bends', list); }); draw(); };
+  /* shown, and edited, as on the card: kept as drawn on the board, so they go with the shape when the card turns */
+  const raw = S._asmGeo?.get(p.o) || g, cd0 = () => dzAsmDoc(S).cards?.[id] || {};
+  const get = () => JSON.parse(JSON.stringify(dzAsmBendsXf(cd0().bends || [], raw.w, raw.h, cd0().rot, cd0().flip) || []));
+  const put = (list) => { const c = cd0(); dzAsmMut(S, (A) => { dzAsmCardSet(S, A, id, 'bends', dzAsmBendsUnXf(list, g.w, g.h, c.rot, c.flip)); }); draw(); };
   /* a new bend goes in the middle of the widest stretch the others leave free, so it never lands on one */
   const mk = (kind, axis = 'w', L = []) => { const span = axis === 'w' ? g.w : g.h, iv = L.filter(z => (z.axis === 'h') === (axis === 'h')).map(z => [+z.at || 0, (+z.at || 0) + (+z.len || 0)]).sort((a, b) => a[0] - b[0]);
     let best = [0, span], c = 0; if (iv.length) { best = [0, 0]; c = 0; for (const [a, b] of iv.concat([[span, span]])) { if (a - c > best[1] - best[0]) best = [c, a]; c = Math.max(c, b); } }
@@ -430,7 +444,7 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
   const tf = (m, q) => V3(q.x, q.y, 0).applyMatrix4(m);
   /* a bent part: where one of its flat stretches went, so a belt on that stretch's edge reads it there (virt), and a part
      placed by one of its stretches is moved back so that stretch lands on the belt (real) */
-  const bentOf = (p) => { const cd = A.cards[p.id]; return cd?.type === 'flex' && cd.bends?.length ? cd.bends : null; };
+  const bentOf = (p) => by.get(p.id)?.bends || null;
   const EF = (p, e) => { const b = bentOf(p), E = p.g.edges[e]; return b && E?.bm ? dz3dBendFrame(b, T, 0, E.bm.x, E.bm.y) : null; };
   const virt = (pl, p, e) => { const F = EF(p, e); if (!F || !pl) return pl; const m = pl.m.clone().multiply(F); return { ...pl, m, n: pl.n.clone().transformDirection(m.clone().multiply(pl.m.clone().invert())) }; };
   const real = (m, n, p, e) => { const F = EF(p, e); if (!F) return [m, n, null]; const M = m.clone().multiply(F.invert()); return [M, n.clone().transformDirection(M.clone().multiply(m.clone().invert())), p.g.edges[e].bm]; };
@@ -531,7 +545,7 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
   for (const it of out) { const cd = A.cards[it.id]; if (cd?.type !== 'handle' || cd.ride === false || !/^(lid|door)$/.test(cd.on || 'lid')) continue; const H = out.find(o => o.id === dzAsmHost(A, parts, cd)); if (!H || !(H.turn || H.move)) continue;
     it.role = H.role || cd.on || 'lid'; it.turn = H.turn; it.move = H.move; }
   /* a Flex bend part's bends: a corner stays bent; a hinge moves with Open, so it takes a role of its own */
-  for (const it of out) { const cd = A.cards[it.id]; if (cd?.type !== 'flex' || !cd.bends?.length) continue; it.bends = cd.bends; if (!it.role && cd.bends.some(z => z.kind === 'hinge')) it.role = 'bend'; }
+  for (const it of out) { const cd = A.cards[it.id]; if (cd?.type !== 'flex' || !cd.bends?.length) continue; it.bends = by.get(it.id)?.bends || cd.bends; if (!it.role && cd.bends.some(z => z.kind === 'hinge')) it.role = 'bend'; }
   /* a card's eye hides its part from the 3D view only: everything joined to it stays where it is */
   const hid = (id) => !!A.cards[id]?.hide, knobOf = (id) => { const c = dzAsmCard(A, by.get(id)); return c.type === 'handle' ? dzAsmHost(A, parts, c) : null; };
   return { parts: out.filter(o => !hid(o.id) && !hid(knobOf(o.id))), all: out, pl: { T }, placed }; }
@@ -572,13 +586,26 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
         const hinge = e.shape !== 'round';
         let bends = (pn.bend || []).map(z => ({ kind: hinge ? 'hinge' : 'corner', ...(hinge ? { open: 0 } : {}), axis: 'w', at: r2(z.start - x0), len: r2(z.length), ang: r2(z.length / Math.max(0.5, z.open_radius) * 180 / Math.PI), dir: z.dir === -1 ? -1 : 1 }));
         const cen = L.length ? L.reduce((s, Q) => s.add(V3(Q.g.w / 2, Q.g.h / 2, 0).applyMatrix4(Q.m)), V3(0, 0, 0)).multiplyScalar(1 / L.length) : null;
-        const gap = (B) => { const f = dz3dBendXf(B, T, 0), s = f(0, g.h / 2, 0), t = f(g.w, g.h / 2, 0); return cen && hinge ? V3(...t).applyMatrix4(m).distanceTo(cen) : Math.hypot(s[0] - t[0], s[2] - t[2]); }, flip = bends.map(z => ({ ...z, dir: -z.dir }));
+        /* of the two ways, the one that keeps the strip nearest the rest: its middle and its far end (a rounded wall's
+           middle comes round past the base, a book's front cover comes back over its walls) */
+        const gap = (B) => { const f = dz3dBendXf(B, T, 0), s = f(0, g.h / 2, 0), t = f(g.w, g.h / 2, 0); if (!cen) return Math.hypot(s[0] - t[0], s[2] - t[2]);
+          return [g.w / 2, g.w].reduce((d, u) => d + V3(...f(u, g.h / 2, 0)).applyMatrix4(m).distanceTo(cen), 0); }, flip = bends.map(z => ({ ...z, dir: -z.dir }));
         if (gap(flip) < gap(bends)) bends = flip;
+        /* picked in the box maker's frame; where that frame is a mirror image the card comes turned over, and a card
+           turned over bends the other way, so it is kept the other way round as drawn */
+        if (m.determinant() < 0) bends = bends.map(z => ({ ...z, dir: -z.dir }));
         /* belted as by hand: the bottom edge of its first straight stretch to the Bottom edge it stands on. Assemble
            places a bent part by the flat stretch of the belted edge, so the fit is made on that stretch's own frame */
         const gs = dzAsmBendSplit(g, bends), bot = L.find(Q => Q.type === 'floor' && !Q.mg); let best = null;
         if (bot) gs.edges.forEach((E, i) => { if (E.bent || !E.bm || E.slot != null || E.L < 5) return; const F = m.clone().multiply(dz3dBendFrame(bends, T, 0, E.bm.x, E.bm.y)), a = V3(E.a.x, E.a.y, 0).applyMatrix4(F), b = V3(E.b.x, E.b.y, 0).applyMatrix4(F), dir = b.clone().sub(a).normalize(), mid = a.clone().add(b).multiplyScalar(0.5);
           bot.E3.forEach((Q, j) => { if (Math.abs(Q.dir.dot(dir)) < 0.999) return; const v = mid.clone().sub(Q.a), d = v.addScaledVector(Q.dir, -v.dot(Q.dir)).length(); if (d < T * 2.5 && (!best || d < best.d)) best = { d, i, j, F }; }); });
+        /* a closed Top: belted the same way to the top edge of that same stretch */
+        const more = []; if (best) for (const Q of L) { if (Q === bot || Q.mg || Q.lidg || Math.abs(Q.ec.dot(bot.ec)) < 0.9) continue; let bq = null;
+          gs.edges.forEach((E, i) => { if (E.bent || !E.bm || E.slot != null || E.L < 5) return; const F = m.clone().multiply(dz3dBendFrame(bends, T, 0, E.bm.x, E.bm.y)); if (F.elements.some((v, k) => Math.abs(v - best.F.elements[k]) > 1e-4)) return;
+            const a = V3(E.a.x, E.a.y, 0).applyMatrix4(F), b = V3(E.b.x, E.b.y, 0).applyMatrix4(F), dir = b.clone().sub(a).normalize(), mid = a.clone().add(b).multiplyScalar(0.5);
+            Q.E3.forEach((R, j) => { if (Math.abs(R.dir.dot(dir)) < 0.999) return; const v = mid.clone().sub(R.a), d = v.addScaledVector(R.dir, -v.dot(R.dir)).length(); if (d < T * 2.5 && (!bq || d < bq.d)) bq = { d, i, j }; }); });
+          if (bq) more.push({ a: [o.id, bq.i], b: [Q.id, bq.j], ang: 90 }); }
+        (L.extraLinks ||= []).push(...more);
         L.push({ id: o.id, name: o.name, g: best ? gs : g, m: best ? best.F : m, ec: V3(0, 0, 0).setFromMatrixColumn(m, 2).normalize(), type: 'flex', bends, anim: null, E3: [], lidg: false, mg: '', belt: best && bot ? { a: [bot.id, best.j], b: [o.id, best.i], ang: 90 } : null }); } } catch (err) { console.warn(err); } } }
   for (const P of L) if (P.belt) { (L.extraLinks ||= []).push(P.belt); }
   /* the other pieces that come off with a lift-off or sliding lid ride on it as Lid attachments */
@@ -994,7 +1021,7 @@ function dzAsmProps0(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S
     { const others = P.filter(x => x.id !== p.id);
       Z += pick('sit', `<option value="">Nothing: joined by its edges</option>${others.map(x => `<option value="${x.id}" ${x.id === c.sit ? 'selected' : ''}>${esc(dzAsmName(S, x.o, x.i))}</option>`).join('')}`, c.sit, 'The part it sits on');
       if (c.sit) Z += seg('sitauto', c.sitAuto ? '1' : '0', [['1', 'On the walls', 'Rests on the top of everything joined to that part, so it follows the wall height'], ['0', 'On the part', 'Rests right on that part']])
-        + (c.type === 'flex' && A.cards[p.id]?.bends?.length ? hd('Lies on it by', 'Which flat stretch, between the bends, lies face to face on that part. Numbered left to right, then top to bottom') + seg('sitseg', Math.min(+A.cards[p.id]?.sitSeg || 0, dzAsmStretches(p.g, A.cards[p.id].bends).length - 1), dzAsmStretches(p.g, A.cards[p.id].bends).map((q, i) => [i, 'Stretch ' + (i + 1), r2(q.w) + ' × ' + r2(q.h) + ' mm of flat'])) : '')
+        + (c.type === 'flex' && A.cards[p.id]?.bends?.length ? hd('Lies on it by', 'Which flat stretch, between the bends, lies face to face on that part. Numbered left to right, then top to bottom') + seg('sitseg', Math.min(+A.cards[p.id]?.sitSeg || 0, dzAsmStretches(p.g, p.bends).length - 1), dzAsmStretches(p.g, p.bends).map((q, i) => [i, 'Stretch ' + (i + 1), r2(q.w) + ' × ' + r2(q.h) + ' mm of flat'])) : '')
         + pad('Slide it from the middle', ['sx', 'Across', c.sx, -200, 200], ['sz', 'Back', c.sz, -200, 200]).replace('data-asmr="sx,sz"', 'data-asmr="sx,sz,sy"')
         + `<div class="dz-apstp dz-apz" data-tip="Raise it above the part it sits on (+), or sink it (-), with everything joined to it. Shift moves 10 mm"><span>Up</span>${dzAp.btn('systep', '-1', 'fwd', 'Down')}<span class="dz-apv"><input class="in" inputmode="decimal" data-asn="sy" value="${+A.cards[p.id]?.sy || 0}" aria-label="Up"></span>${dzAp.btn('systep', '1', 'bwd', 'Up')}<i></i></div>`; }
     { const sl = A.cards[p.id]?.slots || [], k = Math.min(S.asmUI.slot || 0, sl.length - 1), raw = S._asmGeo?.get(p.o) || p.g, s = sl[k];
