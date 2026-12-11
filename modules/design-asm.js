@@ -939,6 +939,18 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
     for (const H of L) { if (H.mg || H.lidg || H.type === 'door' || H.type === 'handle' || H === D || Math.abs(H.ec.dot(D.ec)) > 0.9) continue;
       H.E3.forEach((E, i) => { if (Math.abs(E.dir.dot(Ed.dir)) < 0.99 || E.L < Ed.L * 0.3) return; const t = Math.max(0, Math.min(E.L, md.clone().sub(E.a).dot(E.dir))), k = E.a.clone().addScaledVector(E.dir, t).distanceTo(md); if (!best || k < best.k) best = { k, H, i }; }); }
     if (best && best.k < Math.max(40, T * 8)) links.push({ a: [best.H.id, best.i], b: [D.id, de], ang: 90 }); }
+  /* Dividers that cross: each pair slots together by its notches, as by hand. The notches are found in each shape
+     (Find the slots) and the two that lie on the same line where the parts cross are belted notch to notch, so the
+     grid holds itself together; only one of them is then stood on the Bottom below. */
+  { const D = L.filter(P => P.type === 'divider' && !P.mg), ln = (P, z) => { const a = (+z.a || 0) * Math.PI / 180, h = (+z.L || 0) / 2, c = V3(z.x, z.y, T / 2).applyMatrix4(P.m);
+      const A = V3(z.x - Math.cos(a) * h, z.y - Math.sin(a) * h, T / 2).applyMatrix4(P.m), B = V3(z.x + Math.cos(a) * h, z.y + Math.sin(a) * h, T / 2).applyMatrix4(P.m); return { c, dir: B.clone().sub(A).normalize(), L: +z.L || 0 }; };
+    const N = new Map(D.map(P => [P.id, dzAsmFindSlots(P.g, T).filter(z => z.kind === 'notch')]));
+    const add = (P, z) => { P.g0 ||= P.g; const sl = P.slots ||= []; let k = sl.findIndex(q => Math.hypot(q.x - z.x, q.y - z.y) < 0.5); if (k < 0) { sl.push({ ...z, side: 'out' }); k = sl.length - 1; } P.g = dzAsmSlotted(P.g0, sl); return P.g0.edges.length + k; };
+    for (let i = 0; i < D.length; i++) for (let j = i + 1; j < D.length; j++) { const I = D[i], J = D[j]; if (Math.abs(I.ec.dot(J.ec)) > 0.3) continue; let best = null;
+      for (const zi of N.get(I.id)) { const li = ln(I, zi); for (const zj of N.get(J.id)) { const lj = ln(J, zj); if (Math.abs(li.dir.dot(lj.dir)) < 0.98) continue;
+        const v = lj.c.clone().sub(li.c), off = v.clone().addScaledVector(li.dir, -v.dot(li.dir)).length(), al = Math.abs(v.dot(li.dir)); if (off > T || al > (li.L + lj.L) / 2 + T) continue;
+        const k = off + al * 0.01; if (!best || k < best.k) best = { k, zi, zj }; } }
+      if (best) links.push({ a: [I.id, add(I, best.zi)], b: [J.id, add(J, best.zj)], ang: 90 }); } }
   /* Inside parts (shelves, dividers, a partition): each stood on the face of a part already in the box, by a slot line
      drawn on that face where its edge meets it, and a belt from that line to its edge. The face picked is the one its
      longest flat edge rests on (the Back only if nothing else will do), lowest first, so a partition stands on the
@@ -954,11 +966,11 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
     const base = new Map(), pend = inner.filter(P => !shell.has(P.id)); let go = true;
     while (go && pend.length) { go = false;
       for (const I of pend.slice()) { if (shell.has(I.id)) continue; let best = null;
-        for (const H of L) { if (H === I || !shell.has(H.id) || H.mg || H.type === 'door' || Math.abs(H.ec.dot(I.ec)) > 0.3) continue; const inv = H.m.clone().invert(), hb = base.get(H.id) || H.g;
+        for (const H of L) { if (H === I || !shell.has(H.id) || H.mg || H.type === 'door' || Math.abs(H.ec.dot(I.ec)) > 0.3) continue; const inv = H.m.clone().invert(), hb = base.get(H.id) || H.g0 || H.g;
           I.E3.forEach((E, e) => { const a = E.a.clone().addScaledVector(I.ec, T / 2).applyMatrix4(inv), b = E.b.clone().addScaledVector(I.ec, T / 2).applyMatrix4(inv), on = (z) => Math.abs(z) < 0.6 || Math.abs(z - T) < 0.6, inn = (q) => q.x > -1 && q.y > -1 && q.x < hb.w + 1 && q.y < hb.h + 1;
             if (!on(a.z) || Math.abs(a.z - b.z) > 0.3 || !inn(a) || !inn(b) || E.L < 5) return; const k = E.L * (/^Back$/.test(H.name) ? 0.01 : 1) - H.m.elements[13] * 1e-4;
             if (!best || k > best.k) best = { k, H, e, a, b }; }); }
-        if (!best) continue; const { H, e, a, b } = best; if (!base.has(H.id)) base.set(H.id, H.g);
+        if (!best) continue; const { H, e, a, b } = best; if (!base.has(H.id)) base.set(H.id, H.g0 || H.g);
         const sl = H.slots ||= [], n0 = base.get(H.id).edges.length;
         sl.push({ x: r2((a.x + b.x) / 2), y: r2((a.y + b.y) / 2), a: r2(((Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI) + 360) % 180), L: r2(Math.hypot(b.x - a.x, b.y - a.y)), side: 'in' });
         H.g = dzAsmSlotted(base.get(H.id), sl); links.push({ a: [H.id, n0 + sl.length - 1], b: [I.id, e], ang: 90 });
