@@ -1437,7 +1437,9 @@ function dzAsmJoined(S, ids) { const A = dzAsmDoc(S), seen = new Set(ids), q = [
     for (const o of nb) if (!seen.has(o)) { seen.add(o); q.push(o); } }
   const ok = new Set(dzAsmParts(S).map(p => p.id)); return [...seen].filter(id => ok.has(id)); }
 function dzAsmProps(S) { const box = S._asmEl && $('#dz-asmprops', S._asmEl), sel = S.asmUI.sel || {}, k = sel.link != null ? 'l' + sel.link : sel.card ? 'c' + sel.card : '', top = box?.scrollTop || 0;
-  dzAsmProps0(S); dzAsmIsoDraw(S); if (box) box.scrollTop = k === S.asmUI.pk ? top : 0; S.asmUI.pk = k; }
+  dzAsmProps0(S);
+  if (box && sel.card && sel.link == null && dzAsmMulti(S).length < 2 && dzAsmParts(S).some(p => p.id === sel.card)) { const LY = dzAsmLayers(S, [sel.card], false);
+    box.insertAdjacentHTML('afterbegin', dzAp.card('layer', LY.title, 'The picked part. Its hide and take-the-belts-off buttons are on its row', LY.rows)); } dzAsmIsoDraw(S); if (box) box.scrollTop = k === S.asmUI.pk ? top : 0; S.asmUI.pk = k; }
 /* Top left of the 3D view, for the picked part: the little box to click its place on, and Y to lift it. */
 function dzAsmIsoDraw(S) { const ov = S._asmEl, el = ov && $('#dz-asmiso', ov); if (!el) return; const A = dzAsmDoc(S), id = S.asmUI.sel?.card, p = id && dzAsmParts(S).find(x => x.id === id);
   if (!p) { el.hidden = true; el.innerHTML = ''; return; }
@@ -1505,13 +1507,28 @@ function dzAsmStrip(S) { const ov = S._asmEl, el = ov && $('#dz-asmstrip', ov); 
   const l = sel.link != null && A.links?.[sel.link], c = sel.card && A.cards?.[sel.card];
   if (l) h += `<span class="dz-asmstripd"></span>` + b('unlink', '1', 'trash', 'Remove the link (Delete). Undo brings it back');
   else if (sel.card) h += `<span class="dz-asmstripd"></span>` + (c?.sit ? b('sit', '', 'unsit', 'Stop it sitting on the other part') : '')
-    + b('hide', c?.hide ? '0' : '1', c?.hide ? 'eyeoff' : 'eye', c?.hide ? 'Hidden in 3D: show this part again' : 'Hide this part in 3D, to see what is behind it. It stays joined', c?.hide ? 'on' : '')
-    + ((A.links || []).some(l => l.a[0] === sel.card || l.b[0] === sel.card) ? b('cdetach', '1', 'detach', 'Take every belt off this card. It leaves the 3D view until a belt joins it again') : '')
     + b('msjoin', '1', 'fit', 'Pick this part and every part joined to it, to move or turn a whole section at once');
   el.innerHTML = h; }
+/* THE LAYER LIST: the picked parts one row each, under the stack's name when they make one. A row picks its card;
+   double-click picks that card alone. Each row has the part's hide and take-the-belts-off buttons, and in a group a
+   button to take it out of the pick. */
+function dzAsmLayers(S, ids, multi) { const A = dzAsmDoc(S), P = dzAsmParts(S), by = new Map(P.map(p => [p.id, p])), cur = S.asmUI.sel?.card, b = dzAp.btn, key = [...ids].sort().join();
+  const st = (A.stacks || []).find(t => multi ? [...t.ids].sort().join() === key : t.ids.includes(ids[0]));
+  const rows = ids.map(id => { const p = by.get(id); if (!p) return ''; const c = A.cards?.[id], belts = (A.links || []).some(l => l.a[0] === id || l.b[0] === id);
+    return `<div class="dz-aplr ${id === cur ? 'on' : ''}" data-asrow="${id}" data-tip="${multi ? 'Click to pick this card, double-click to pick it alone' : 'This part'}"><span>${esc(dzAsmName(S, p.o, p.i))}</span>`
+      + b('rhide', id, c?.hide ? 'eyeoff' : 'eye', c?.hide ? 'Hidden in 3D: show this part again' : 'Hide this part in 3D, to see what is behind it. It stays joined', c?.hide ? 'on' : '')
+      + (belts ? b('rdetach', id, 'detach', 'Take every belt off this card. It leaves the 3D view, and its stack, until a belt joins it again') : '<i class="dz-aplrx"></i>')
+      + (multi ? b('msdrop', id, 'minus', 'Take it out of the pick') : '') + `</div>`; }).join('');
+  return { title: st ? st.name : multi ? `${ids.length} parts picked` : 'Layer', rows: `<div class="dz-aplrs">${rows}</div>` }; }
+/* take a card out of every stack it is in: out of the pile too, set beside everything else */
+function dzAsmUnstack(S, A, id) { const P = dzAsmParts(S); let was = false;
+  for (const t of A.stacks || []) if (t.ids.includes(id)) { was ||= !!t.piled; t.ids = t.ids.filter(x => x !== id); if (t.was) delete t.was[id]; }
+  A.stacks = (A.stacks || []).filter(t => t.ids.length > 1);
+  if (was) { const xs = P.filter(p => p.id !== id).map(p => dzAsmCard(A, p).x); const c = A.cards[id] ||= {}; c.x = Math.max(10, ...xs) + DZ_ASM_CW + 60; c.y = 10; } }
 function dzAsmProps0(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S), by = new Map(P.map(p => [p.id, p])), sel = S.asmUI.sel || {}, box = $('#dz-asmprops', ov), { seg, hd, stp, pad, card } = dzAp;
   { const ms = dzAsmMulti(S); if (ms.length > 1 && box) { const tb = (k, ic, tip) => dzAp.btn(k, '1', ic, tip);
-    box.innerHTML = card('msel', `${ms.length} parts picked`, 'Shift-click or hold a card or a part to add it or take it out. Drag a picked card to move them all on the map; in 3D the gimbal moves or turns them all together. Esc clears', `<div class="dz-apmsl">${ms.map(id => { const p = by.get(id); return p ? `<span class="dz-apmsi">${esc(dzAsmName(S, p.o, p.i))}${dzAp.btn('msdrop', id, 'minus', 'Take this one out')}</span>` : ''; }).join('')}</div>`
+    const LY = dzAsmLayers(S, ms, true);
+    box.innerHTML = card('msel', LY.title, 'Shift-click or hold a card or a part to add it or take it out. Drag a picked card to move them all on the map; in 3D the gimbal moves or turns them all together. Esc clears', LY.rows
       + `<div class="dz-apmsb">${tb('msstack', 'stack', 'Make stack: save these cards as a named stack, left where they are. A tag on the left of the map picks them all again with one click')}${dzAp.btn('msstack', 'pile', 'pile', 'Make stack and pile: save them as a named stack and pile the cards on top of each other. The tag spreads them out again')}${tb('msjoin', 'joined', 'Add joined: every part belted to these, however far along: a whole section of the build')}${tb('msall', 'selall', 'Select all (Ctrl+A)')}${tb('msclear', 'selnone', 'Clear the pick (Esc, or click empty map)')}</div>`); return; } }
   dzAsmStrip(S);
   const T = stp('T', 'Thick', +A.T || 3, 'The sheet thickness every part is made from', 1, 12, 0.5, 3);
@@ -1644,16 +1661,22 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
       if (k === 'msjoin') { const L = dzAsmMulti(S); return dzAsmMultiSet(S, dzAsmJoined(S, L.length ? L : sel.card ? [sel.card] : [])); }
       if (k === 'msclear') return dzAsmMultiSet(S, sel.card ? [] : []);
       if (k === 'msdrop') return dzAsmMultiSet(S, dzAsmMulti(S).filter(x => x !== v));
+      if (k === 'rhide') return dzAsmMut(S, (A) => { if (A.cards[v]?.hide) delete A.cards[v].hide; else dzAsmCardSet(S, A, v, 'hide', 1); });
+      if (k === 'rdetach') { const id = v, n = (dzAsmDoc(S).links || []).filter(l => l.a[0] === id || l.b[0] === id).length;
+        return (async () => { if (!await ask(`${n === 1 ? 'Take the belt' : `Take all ${n} belts`} off this card? It leaves the 3D view and its stack until a belt joins it again. Undo brings them back.`)) return;
+          dzAsmMut(S, (A) => { A.links = A.links.filter(l => l.a[0] !== id && l.b[0] !== id); dzAsmUnstack(S, A, id); }); if (dzAsmMulti(S).includes(id)) dzAsmMultiSet(S, dzAsmMulti(S).filter(x => x !== id)); })(); }
       if (k === 'unlink') { dzAsmMut(S, (A) => A.links.splice(sel.link, 1)); U().sel = null; return dzAsmDraw(S); }
       if (k === 'hide') return dzAsmMut(S, (A) => { if (v === '1') dzAsmCardSet(S, A, sel.card, 'hide', 1); else if (A.cards[sel.card]) delete A.cards[sel.card].hide; });
       if (k === 'cdetach') { const id = sel.card, n = (dzAsmDoc(S).links || []).filter(l => l.a[0] === id || l.b[0] === id).length;
         return (async () => { if (!await ask(`${n === 1 ? 'Take the belt' : `Take all ${n} belts`} off this card? It leaves the 3D view until a belt joins it again. Undo brings them back.`)) return;
-          dzAsmMut(S, (A) => { A.links = A.links.filter(l => l.a[0] !== id && l.b[0] !== id); }); })(); }
+          dzAsmMut(S, (A) => { A.links = A.links.filter(l => l.a[0] !== id && l.b[0] !== id); dzAsmUnstack(S, A, id); }); })(); }
       if (k === 'clearall') { const n = (dzAsmDoc(S).links || []).length;
         return (async () => { if (!await ask(`Take all ${n} belts off every card, to start the build again? Only the Floor stays in the 3D view. Undo brings them back.`)) return;
           /* every part comes off, belted or not, and nothing sits on anything: lid attachments and knobs go with their part */
           dzAsmMut(S, (A) => { A.links = []; const P = dzAsmParts(S), anc = P.slice().sort((a, b) => dzAsmRank(A, dzAsmCard(A, b), 0) - dzAsmRank(A, dzAsmCard(A, a), 0))[0]?.id;
-            for (const p of P) { const c = A.cards[p.id]; if (c) { delete c.sit; delete c.sitAuto; } const t = dzAsmCard(A, p).type; if (p.id !== anc && t !== 'handle' && t !== 'lidpart') dzAsmCardSet(S, A, p.id, 'off', 1); } }); U().sel = null; dzAsmDraw(S); })(); }
+            for (const p of P) { const c = A.cards[p.id]; if (c) { delete c.sit; delete c.sitAuto; } const t = dzAsmCard(A, p).type; if (p.id !== anc && t !== 'handle' && t !== 'lidpart') dzAsmCardSet(S, A, p.id, 'off', 1); }
+            /* a fresh start: every stack goes and the cards are laid out in rows, nothing piled */
+            delete A.stacks; dzAsmSort(S, A); }); S.asmUI.multi = []; U().sel = null; dzAsmDraw(S); dzAsmFitView(S); })(); }
       if (k === 'flip') return dzAsmMut(S, (A) => { A.links[sel.link].flip = v === '1'; });
       if (k === 'swap') { if (!v) return; return dzAsmMut(S, (A) => dzAsmSwap(S, A, sel.card, v)); }
       if (k === 'lostclear') return dzAsmMut(S, (A) => { delete A.cards[sel.card]?.lost; });
@@ -1809,6 +1832,9 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
     const o = S.doc.objs.find(x => x.id === cd.dataset.card), p = dzAsmParts(S).find(x => x.id === cd.dataset.card); if (!o || !p) return;
     const n = await ask('Name this part', o.name || dzAsmName(S, p.o, p.i)); if (n == null) return; dzPush(S); const v = String(n).trim().slice(0, 40); if (v) o.name = v; else delete o.name;
     dzChanged(S, false); dzAsmDraw(S, 'map'); dzAsmProps(S); });
+  ov.addEventListener('click', (e) => { const r = e.target.closest('[data-asrow]'); if (!r || e.target.closest('button')) return; const id = r.dataset.asrow;
+    if (dzAsmMulti(S).length > 1) { S.asmUI.sel = { card: id }; dzAsmMapDraw(S); dzAsmProps(S); } });
+  ov.addEventListener('dblclick', (e) => { const r = e.target.closest('[data-asrow]'); if (!r || e.target.closest('button')) return; dzAsmMultiSet(S, [r.dataset.asrow]); });
   const strip = $('#dz-asmsel', ov), stripOn = () => strip.querySelectorAll('[data-mt]').forEach(b => b.classList.toggle('on', b.dataset.mt === S.asmUI.mtool));
   strip.addEventListener('click', (e) => { const b = e.target.closest('[data-mt]'); if (!b) return; S.asmUI.mtool = S.asmUI.mtool === b.dataset.mt ? null : b.dataset.mt; stripOn(); }); stripOn();
   svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', () => { $('#dz-asmmq', svg)?.remove(); d = null; $('#dz-asmrub', svg)?.setAttribute('d', ''); });
