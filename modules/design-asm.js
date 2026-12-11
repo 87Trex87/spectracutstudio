@@ -11,11 +11,11 @@
    j: { edge: joint } } }, links: [{ a: [id, edge], b: [id, edge], ang, ox, oy, oz, flip }] }. */
 const DZ_ASM_TYPES = [['floor', 'Floor', 'Lies flat: the walls stand up off its edges'], ['wall', 'Wall', 'Stands up off the edge it is linked to'],
   ['lid', 'Lid', 'Closes the top, and opens in the 3D view'], ['support', 'Top support', 'A fixed top across the walls, under the lid, often with a hole'], ['handle', 'Handle', 'A handle or knob on a lid, door, wall or floor: it can move with a lid or door'], ['lidpart', 'Lid attachment', 'Rides on a lid: it lifts, slides or swings with the lid you choose'], ['door', 'Door', 'Swings open on the edge it is linked to'],
-  ['divider', 'Divider', 'An inside wall, often pushed into slots'], ['flex', 'Flex bend', 'A part that bends round a curve on a flex cut (living hinge)'], ['other', 'Other', 'Any other part']];
+  ['divider', 'Divider', 'An inside wall, often pushed into slots'], ['flex', 'Flex bend', 'A part that bends round a curve on a flex cut (living hinge)'], ['slotted', 'Slotted', 'Slots into other parts, like a 3D puzzle: its notches and slots are set in its Slots window'], ['other', 'Other', 'Any other part']];
 const DZ_ASM_JOINTS = [['fingers', 'Fingers', 'Finger joint: the parts meet at their outside faces'], ['slots', 'Slots', 'The other part goes into the slots beside this edge'],
   ['tabs', 'Tabs', 'Tabs that push into slots in the other part'], ['plain', 'Plain', 'A flat edge: the other part stands on top of it']];
 const DZ_ASM_OPENS = [['hinged', 'Hinged', 'Swings up on the edge it is linked to'], ['lift', 'Lift-off', 'Lifts straight off'], ['slide', 'Slide', 'Slides out, away from the edge it is linked to']];
-const DZ_ASM_COL = { floor: '#3f7cac', wall: '#e89a45', lid: '#1fb5a8', support: '#6f9a3c', lidpart: '#5fc9bf', handle: '#d4b44a', door: '#b8473a', divider: '#8e6bbf', flex: '#c46a9b', other: '#8a8f94' };
+const DZ_ASM_COL = { floor: '#3f7cac', wall: '#e89a45', lid: '#1fb5a8', support: '#6f9a3c', lidpart: '#5fc9bf', handle: '#d4b44a', door: '#b8473a', divider: '#8e6bbf', flex: '#c46a9b', slotted: '#9a74d0', other: '#8a8f94' };
 const DZ_ASM_JCOL = { fingers: '#e89a45', slots: '#3f7cac', tabs: '#8e6bbf', plain: '#c9ccd0' };
 const DZ_ASM_LIDUP = -1;
 const DZ_ASM_HON = [['lid', 'Lid', 'On a lid'], ['door', 'Door', 'On a door'], ['wall', 'Wall', 'On a wall'], ['floor', 'Floor', 'On a floor']];
@@ -92,7 +92,7 @@ const dzAsmBendsUnXf = (bends, w, h, rot, flip) => flip ? dzAsmBendsXf(bends, w,
    middle, at its angle. Stored flat, as drawn on the board, so they turn with the card. */
 function dzAsmSlotted(g, sl) { if (!sl?.length) return g;
   return { ...g, edges: [...g.edges, ...sl.map((s, k) => { const a = (+s.a || 0) * Math.PI / 180, L = Math.max(2, +s.L || 20), dx = Math.cos(a) * L / 2, dy = Math.sin(a) * L / 2;
-    return { a: { x: s.x - dx, y: s.y - dy }, b: { x: s.x + dx, y: s.y + dy }, L, slot: k, side: s.side === 'in' ? 'in' : 'out' }; })] }; }
+    return { a: { x: s.x - dx, y: s.y - dy }, b: { x: s.x + dx, y: s.y + dy }, L, slot: k, side: s.side === 'in' ? 'in' : 'out', ...(s.kind === 'notch' ? { notch: 1 } : {}) }; })] }; }
 const dzAsmNewSlot = (g) => ({ x: r2(g.w / 2), y: r2(g.h / 2), a: 0, L: r2(Math.max(5, Math.min(g.w, g.h) * 0.3)), side: 'out' });
 /* The parts the map shows: every object with a closed outline, in board order, turned the way its card is. */
 /* Edges as they were. Each card keeps its part's edge list (middle as a fraction of the size, the angle and length),
@@ -238,6 +238,80 @@ function dzAsmBendWin(S, id) { const p = dzAsmParts(S).find(x => x.id === id); i
   w.addEventListener('change', (e) => { const t = e.target, k = t.dataset.bzn; if (!k) return; const v = matNum(t.value); if (v == null) return; const L = get(), z = L[+t.dataset.bzi]; if (!z) return;
     z[k] = k === 'ang' || k === 'open' ? Math.max(-360, Math.min(360, v)) : Math.max(k === 'len' ? 0.5 : 0, v); put(L); });
   draw(); }
+/* Slots and notches found in a shape as drawn. A notch is a cut in from the outline, two sides facing each other a
+   board's thickness or so apart with a short bottom between them, the way parts slot halfway into each other (a
+   cross-halving, like a 3D puzzle animal). A slot is a long thin hole right through. Each comes back as a slot line:
+   its middle, angle and length (a notch's runs from its mouth to its bottom). */
+function dzAsmFindSlots(g, T) { const out = [], lo = 0.4 * T, hi = Math.max(2.5 * T, T + 3);
+  const clean = (r) => { const q = r.filter((a, i) => { const b = r[(i + 1) % r.length]; return Math.hypot(b.x - a.x, b.y - a.y) > 0.05; });
+    return q.filter((b, i) => { const a = q[(i + q.length - 1) % q.length], c = q[(i + 1) % q.length]; return Math.abs((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)) > 1e-3 * Math.hypot(b.x - a.x, b.y - a.y) * Math.hypot(c.x - b.x, c.y - b.y); }); };
+  const inside = (pt) => { let c = false; for (const r of g.rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+  const line = (A, B, kind) => { const x = (A.x + B.x) / 2, y = (A.y + B.y) / 2; let a = Math.atan2(B.y - A.y, B.x - A.x) * 180 / Math.PI; a = ((a % 180) + 180) % 180;
+    out.push({ x: r2(x), y: r2(y), a: r2(a), L: r2(Math.hypot(B.x - A.x, B.y - A.y)), side: 'out', kind }); };
+  g.rings.forEach((r0, ri) => { const r = clean(r0), n = r.length; if (n < 4) return;
+    if (ri > 0 && n === 4) { const s1 = Math.hypot(r[1].x - r[0].x, r[1].y - r[0].y), s2 = Math.hypot(r[2].x - r[1].x, r[2].y - r[1].y), w = Math.min(s1, s2), L = Math.max(s1, s2);
+      if (w >= lo && w <= hi && L >= 1.5 * w) { const k = s1 >= s2 ? 0 : 1, A = { x: (r[k].x + r[(k + 3) % 4].x) / 2, y: (r[k].y + r[(k + 3) % 4].y) / 2 }, B = { x: (r[k + 1].x + r[k + 2].x) / 2, y: (r[k + 1].y + r[k + 2].y) / 2 }; line(A, B, 'slot'); } return; }
+    for (let i = 0; i < n; i++) { const p0 = r[i], p1 = r[(i + 1) % n], p2 = r[(i + 2) % n], p3 = r[(i + 3) % n];
+      const u = (a, b) => { const L = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: (b.x - a.x) / L, y: (b.y - a.y) / L, L }; }, e1 = u(p0, p1), e2 = u(p1, p2), e3 = u(p2, p3);
+      if (e2.L < lo || e2.L > hi || e1.L < Math.max(2, 0.8 * e2.L) || e3.L < Math.max(2, 0.8 * e2.L)) continue;
+      if (e1.x * e3.x + e1.y * e3.y > -0.98 || Math.abs(e1.x * e2.x + e1.y * e2.y) > 0.2) continue;
+      const d = Math.min(e1.L, e3.L), B = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }, A = { x: B.x - e1.x * d, y: B.y - e1.y * d };
+      /* the gap between the two sides is outside the shape for a notch (inside, it is a tab) */
+      if (inside({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 })) continue; line(A, B, 'notch'); } });
+  return out; }
+/* The Slots window: the part as drawn on the board, its notches and slots on it. Drag a slot's middle to move it, an
+   end to change its length and angle (the other end stays put). Find the slots takes them from the shape. */
+function dzAsmSlotWin(S, id) { const p = dzAsmParts(S).find(x => x.id === id); if (!p) return; const g = S._asmGeo?.get(p.o) || p.g, n0 = g.edges.length, pad = Math.max(g.w, g.h) * 0.08;
+  const T = +dzAsmDoc(S).T || 3, get = () => JSON.parse(JSON.stringify(dzAsmDoc(S).cards?.[id]?.slots || []));
+  const put = (list, gone = []) => { dzAsmMut(S, (A) => { const c = A.cards[id] || (dzAsmCardSet(S, A, id, 'x', dzAsmCard(A, p).x), A.cards[id]);
+    /* links on a slot that goes are taken away, and those on later slots move down */
+    for (const i of gone.slice().sort((a, b) => b - a)) { A.links = A.links.filter(l => !(l.a[0] === id && l.a[1] === n0 + i) && !(l.b[0] === id && l.b[1] === n0 + i));
+      for (const l of A.links) for (const e of [l.a, l.b]) if (e[0] === id && e[1] > n0 + i) e[1]--; }
+    if (list.length) c.slots = list; else delete c.slots; if (S.asmUI.sel?.edge >= n0) S.asmUI.sel = { card: id }; }); draw(); };
+  const d = dialog(`<div class="dz-bzwin"><div class="dz-wzhd"><b>Slots: ${esc(dzAsmName(S, p.o, p.i))}</b><span class="muted tiny">${r2(g.w)} × ${r2(g.h)} mm · drag a slot to move it, or an end to change its length and angle. Shift for 5 mm and 15° steps</span></div>
+    <svg class="dz-bzsvg" id="dz-slsvg" viewBox="${r2(-pad)} ${r2(-pad)} ${r2(g.w + 2 * pad)} ${r2(g.h + 2 * pad)}" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="row dz-bzadd"><button type="button" class="btn small" data-sw="find" data-tip="Finds the notches cut in from the edge, where another part slots halfway in, and the long thin slots cut right through. Ones already set stay, moved onto what was found">Find the slots</button><button type="button" class="btn small" data-sw="add-notch" data-tip="A notch cut in from the edge: another part with its own notch slides into it, halfway each">+ Notch</button><button type="button" class="btn small" data-sw="add-slot" data-tip="A slot through the middle of the face: a tab or the edge of another part pushes into it">+ Slot</button></div>
+    <div id="dz-sllist" class="dz-bzlist"></div><div class="row" style="justify-content:flex-end"><button type="button" class="btn primary" data-sw="done">Done</button></div></div>`, { wide: true });
+  const w = d.el, svg = $('#dz-slsvg', w), ends = (z) => { const a = (+z.a || 0) * Math.PI / 180, h = (+z.L || 0) / 2; return [{ x: z.x - Math.cos(a) * h, y: z.y - Math.sin(a) * h }, { x: z.x + Math.cos(a) * h, y: z.y + Math.sin(a) * h }]; };
+  const draw = (Lw) => { const L = Lw || get(), ring = (r) => 'M' + r.map(q => r2(q.x) + ' ' + r2(q.y)).join('L') + 'Z', fs = Math.max(g.w, g.h) / 20, hr = Math.max(g.w, g.h) / 45;
+    svg.innerHTML = `<path d="${g.rings.map(ring).join('')}" fill="#d9b98c" stroke="#5c4128" stroke-width="${r2(pad * 0.04)}" fill-rule="evenodd"/>`
+      + L.map((z, i) => { const [A, B] = ends(z), c = z.kind === 'notch' ? '#9a74d0' : '#c77dff', a = +z.a || 0;
+        return `<g transform="translate(${r2(z.x)} ${r2(z.y)}) rotate(${r2(a)})"><rect x="${r2(-(+z.L || 0) / 2)}" y="${r2(-T / 2)}" width="${r2(+z.L || 0)}" height="${r2(T)}" fill="${c}" fill-opacity=".45" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke" data-swd="${i}:m" style="cursor:move"/></g>`
+          + [A, B].map((q, k) => `<circle cx="${r2(q.x)}" cy="${r2(q.y)}" r="${r2(hr)}" fill="#fff" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke" data-swd="${i}:${k ? 'b' : 'a'}" style="cursor:crosshair"/>`).join('')
+          + `<text pointer-events="none" x="${r2(z.x)}" y="${r2(z.y - T - fs * 0.3)}" font-size="${r2(fs)}" text-anchor="middle" fill="#111">${i + 1}</text>`; }).join('');
+    if (Lw) return;
+    const seg = (i, k, v, opts) => `<span class="dz-seg">${opts.map(([id, l, t]) => `<button type="button" class="dz-tb ${String(v) === String(id) ? 'on' : ''}" data-swi="${i}" data-swk="${k}" data-v="${id}" data-tip="${esc(t)}">${l}</button>`).join('')}</span>`;
+    const num = (i, k, l, v, tip, u = 'mm') => `<label class="dz-bznum" data-tip="${esc(tip)}"><span>${l}</span><input class="in" inputmode="decimal" data-swi="${i}" data-swn="${k}" value="${r2(+v || 0)}"><em>${u}</em></label>`;
+    $('#dz-sllist', w).innerHTML = L.length ? L.map((z, i) => `<div class="dz-bzrow"><b class="dz-bzno" style="background:${z.kind === 'notch' ? '#9a74d0' : '#c77dff'}">${i + 1}</b>`
+      + seg(i, 'kind', z.kind === 'notch' ? 'notch' : 'slot', [['notch', 'Notch', 'Cut in from the edge: parts slot halfway into each other'], ['slot', 'Slot', 'Cut through the middle of the face']])
+      + num(i, 'x', 'Across', z.x, 'Where its middle is, from the left of the part as drawn') + num(i, 'y', 'Down', z.y, 'Where its middle is, from the top of the part as drawn')
+      + num(i, 'a', 'Angle', z.a, 'Which way it lies: 0 runs left to right, 90 top to bottom', '°') + num(i, 'L', 'Length', z.L, z.kind === 'notch' ? 'How deep the notch is, from its mouth to its bottom' : 'How long the slot is')
+      + seg(i, 'side', z.side === 'in' ? 'in' : 'out', [['out', 'Outside', 'What goes in it stands out of the outside face'], ['in', 'Inside', 'What goes in it stands into the inside']])
+      + `<button type="button" class="dz-tb" data-swi="${i}" data-sw="del" data-tip="Remove this slot, and any belt on it">Remove</button></div>`).join('')
+      : '<p class="muted tiny">No slots yet. Find the slots takes them from the shape, or add a notch or a slot and drag it into place.</p>'; };
+  w.addEventListener('click', (e) => { const b = e.target.closest('[data-sw],[data-swk]'); if (!b) return; const L = get(), i = +b.dataset.swi, a = b.dataset.sw;
+    if (a === 'done') return d.close(true);
+    if (a === 'add-notch' || a === 'add-slot') { L.push({ ...dzAsmNewSlot(g), kind: a.slice(4) }); return put(L); }
+    if (a === 'find') { const F = dzAsmFindSlots(g, T); if (!F.length) return toast('No notches or slots found: none of this shape\'s cuts is about a board thick.', 3500);
+      let add = 0; for (const q of F) { const old = L.find(z => Math.hypot(z.x - q.x, z.y - q.y) < Math.max(2, T)); if (old) Object.assign(old, { x: q.x, y: q.y, a: q.a, L: q.L, kind: q.kind }); else { L.push(q); add++; } }
+      toast(`Found ${F.length} (${F.filter(q => q.kind === 'notch').length} notch${F.filter(q => q.kind === 'notch').length === 1 ? '' : 'es'}, ${F.filter(q => q.kind === 'slot').length} slot${F.filter(q => q.kind === 'slot').length === 1 ? '' : 's'}): ${add} new`, 3000); return put(L); }
+    if (!L[i]) return;
+    if (a === 'del') { L.splice(i, 1); return put(L, [i]); }
+    if (b.dataset.swk) L[i][b.dataset.swk] = b.dataset.v; put(L); });
+  w.addEventListener('change', (e) => { const t = e.target, k = t.dataset.swn; if (!k) return; const v = matNum(t.value); if (v == null) return; const L = get(), z = L[+t.dataset.swi]; if (!z) return;
+    z[k] = k === 'L' ? Math.max(2, v) : k === 'a' ? ((v % 180) + 180) % 180 : v; put(L); });
+  svg.addEventListener('pointerdown', (e) => { const h = e.target.closest('[data-swd]'); if (!h) return; e.preventDefault(); try { svg.setPointerCapture(e.pointerId); } catch {}
+    const [i, part] = h.dataset.swd.split(':'), L = get(), z = L[+i], M = svg.getScreenCTM().inverse(), at = (ev) => new DOMPoint(ev.clientX, ev.clientY).matrixTransform(M), q0 = at(e), z0 = { ...z }, [A0, B0] = ends(z0);
+    const mv = (ev) => { const q = at(ev);
+      if (part === 'm') { let dx = q.x - q0.x, dy = q.y - q0.y; if (ev.shiftKey) { dx = Math.round(dx / 5) * 5; dy = Math.round(dy / 5) * 5; } z.x = r2(z0.x + dx); z.y = r2(z0.y + dy); }
+      else { const P = part === 'a' ? B0 : A0; let a = Math.atan2(q.y - P.y, q.x - P.x), L2 = Math.max(2, Math.hypot(q.x - P.x, q.y - P.y)); if (part === 'a') a += Math.PI;
+        if (ev.shiftKey) { a = Math.round(a / (Math.PI / 12)) * (Math.PI / 12); L2 = Math.max(5, Math.round(L2 / 5) * 5); }
+        const s = part === 'a' ? -1 : 1; z.L = r2(L2); z.a = r2(((a * 180 / Math.PI % 180) + 180) % 180); const ua = (+z.a) * Math.PI / 180, dir = Math.cos(ua) * Math.cos(a) + Math.sin(ua) * Math.sin(a) >= 0 ? 1 : -1;
+        z.x = r2(P.x + s * dir * Math.cos(ua) * L2 / 2); z.y = r2(P.y + s * dir * Math.sin(ua) * L2 / 2); }
+      draw(L); };
+    const up = () => { svg.removeEventListener('pointermove', mv); svg.removeEventListener('pointerup', up); svg.removeEventListener('pointercancel', up); if (JSON.stringify(z) !== JSON.stringify(z0)) put(L); else draw(); };
+    svg.addEventListener('pointermove', mv); svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up); });
+  draw(); }
 /* the Flex cut paths lying over a shape on the board: each one is a bend */
 function dzAsmFlexCuts(S, o) { const b = dzBoxOf([o]); if (!b) return 0;
   return (S.doc.objs || []).filter(q => q !== o && q.t === 'path' && /^Flex cut/.test(q.name || '')).filter(q => { const c = dzBoxOf([q]); if (!c) return false; const x = c.x + c.w / 2, y = c.y + c.h / 2; return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }).length; }
@@ -322,8 +396,9 @@ function dzAsmFoldFrom(A, parts) { const ids = new Set(parts.map(p => p.id)), L 
    parent, and O0, where the child's edge goes before any nudge (set in to the slots, or up onto a Plain edge). */
 function dzAsmHinge(pp, pg, pe, pj, T) { const tf = (q) => new THREE.Vector3(q.x, q.y, 0).applyMatrix4(pp.m), Ep = pg.edges[pe], P1 = tf(Ep.a), P2 = tf(Ep.b), M = P1.clone().add(P2).multiplyScalar(0.5);
   const e = P2.clone().sub(P1).normalize();
+  /* a part in a slot stands out of one face; parts notched into each other cross at the middle of the board */
   if (Ep.slot != null) { const n0 = pp.n.clone(), out = Ep.side !== 'in', w = n0.clone().cross(e).normalize();
-    return { M, e, n: out ? n0.clone().negate() : n0, w, O0: M.clone().addScaledVector(n0, out ? T : 0).addScaledVector(w, -T / 2), slot: T, L: P1.distanceTo(P2) }; }
+    return { M, e, n: out ? n0.clone().negate() : n0, w, O0: M.clone().addScaledVector(n0, Ep.notch ? T / 2 : out ? T : 0).addScaledVector(w, -T / 2), slot: T, L: P1.distanceTo(P2) }; }
   const n = pp.n.clone(), w = tf(pg.c).sub(M); w.addScaledVector(e, -w.dot(e)).addScaledVector(n, -w.dot(n)).normalize();
   const O0 = M.clone().addScaledVector(w, pj === 'slots' ? dzAsmSlotInset(pg, pe, T) : 0).addScaledVector(n, pj === 'plain' ? T : 0);
   return { M, e, n, w, O0, L: P1.distanceTo(P2) }; }
@@ -967,7 +1042,7 @@ function dzAsmIsoDraw(S) { const ov = S._asmEl, el = ov && $('#dz-asmiso', ov); 
 const DZ_ASM_SIC = {
   'type:floor': '<path d="M3 15l6-4h12l-6 4z"/>', 'type:wall': '<rect x="8" y="4" width="8" height="16"/>', 'type:lid': '<path d="M4 13h16v7H4z"/><path d="M4 9l15-4" />',
   'type:support': '<path d="M3 8h18M6 8v12M18 8v12"/>', 'type:lidpart': '<path d="M3 11h18v4H3z"/><rect x="8" y="5" width="8" height="5"/>', 'type:handle': '<path d="M5 17V12a7 7 0 0 1 14 0v5"/><path d="M3 17h4M17 17h4"/>',
-  'type:door': '<rect x="6" y="3" width="12" height="18"/><circle cx="15" cy="12" r="1"/>', 'type:divider': '<rect x="3" y="5" width="18" height="14"/><path d="M12 5v14"/>', 'type:other': '<path d="M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.5V14M12 17.5v.5"/>',
+  'type:slotted': '<rect x="3" y="10" width="18" height="4"/><rect x="10" y="3" width="4" height="18"/>', 'type:door': '<rect x="6" y="3" width="12" height="18"/><circle cx="15" cy="12" r="1"/>', 'type:divider': '<rect x="3" y="5" width="18" height="14"/><path d="M12 5v14"/>', 'type:other': '<path d="M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.5V14M12 17.5v.5"/>',
   'opens:hinged': '<path d="M4 20h16"/><path d="M4 20L16 8"/><path d="M14 17a10 10 0 0 0-3-6"/>', 'opens:lift': '<path d="M4 20h16M6 12h12"/><path d="M12 9V3M9 6l3-3 3 3"/>', 'opens:slide': '<path d="M3 16h18M3 12h10"/><path d="M15 12h6M18 9l3 3-3 3"/>',
   'flip:0': '<path d="M5 18L12 6l7 12z"/>', 'flip:1': '<path d="M5 6l7 12 7-12z"/>',
   'sitauto:1': '<path d="M4 7h16"/><path d="M6 10v10M18 10v10M6 20h12"/>', 'sitauto:0': '<path d="M4 16h16"/><path d="M4 20h16"/>',
@@ -1054,14 +1129,9 @@ function dzAsmProps0(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S
         + (c.type === 'flex' && A.cards[p.id]?.bends?.length ? hd('Lies on it by', 'Which flat stretch, between the bends, lies face to face on that part. Numbered left to right, then top to bottom') + seg('sitseg', Math.min(+A.cards[p.id]?.sitSeg || 0, dzAsmStretches(p.g, p.bends).length - 1), dzAsmStretches(p.g, p.bends).map((q, i) => [i, 'Stretch ' + (i + 1), r2(q.w) + ' × ' + r2(q.h) + ' mm of flat'])) : '')
         + pad('Slide it from the middle', ['sx', 'Across', c.sx, -200, 200], ['sz', 'Back', c.sz, -200, 200]).replace('data-asmr="sx,sz"', 'data-asmr="sx,sz,sy"')
         + `<div class="dz-apstp dz-apz" data-tip="Raise it above the part it sits on (+), or sink it (-), with everything joined to it. Shift moves 10 mm"><span>Up</span>${dzAp.btn('systep', '-1', 'fwd', 'Down')}<span class="dz-apv"><input class="in" inputmode="decimal" data-asn="sy" value="${+A.cards[p.id]?.sy || 0}" aria-label="Up"></span>${dzAp.btn('systep', '1', 'bwd', 'Up')}<i></i></div>`; }
-    { const sl = A.cards[p.id]?.slots || [], k = Math.min(S.asmUI.slot || 0, sl.length - 1), raw = S._asmGeo?.get(p.o) || p.g, s = sl[k];
-      R += `<div class="dz-asmslots">` + seg('hasslots', sl.length ? '1' : '0', [['0', 'No slots', 'No slots cut in this part'], ['1', 'Slots', 'This part has slots']]);
-      if (s) R += sl.map((_, i) => `<button type="button" class="dz-tb dz-apchip ${i === k ? 'on' : ''}" data-as="slotpick" data-v="${i}" data-tip="Slot ${i + 1}">${i + 1}</button>`).join('') + dzAp.btn('slotadd', '1', 'slotadd', 'Add another slot') + dzAp.btn('slotdel', k, 'trash', 'Take this slot away, and anything joined to it');
-      R += `</div>`;
-      if (s) R += pad('Where the middle of the slot is on the part as drawn', ['slx', 'Across', s.x, 0, r2(raw.w)], ['sly', 'Down', s.y, 0, r2(raw.h), true]).replace(/data-asmr="slx,sly" data-v="0" data-tip="Back to the middle"/, `data-asmr="slx,sly" data-v="${r2(raw.w / 2)},${r2(raw.h / 2)}" data-tip="Back to the middle of the part"`)
-        + stp('sla', 'Angle', +s.a || 0, 'Which way the slot lies: 0 runs left to right, 90 top to bottom', 0, 180, 15, 0, '°')
-        + stp('sll', 'Length', +s.L || 20, 'How long the slot is', 2, r2(Math.max(raw.w, raw.h)), 1, dzAsmNewSlot(raw).L)
-        + seg('slside', s.side === 'in' ? 'in' : 'out', [['out', 'Outside', 'What goes in it stands out of the outside face'], ['in', 'Inside', 'What goes in it stands into the inside']]); }
+    { const sl = A.cards[p.id]?.slots || [], nn = sl.filter(z => z.kind === 'notch').length;
+      R += `<div class="dz-asmslots"><p class="muted tiny dz-aphint">${sl.length ? `${nn} notch${nn === 1 ? '' : 'es'} and ${sl.length - nn} slot${sl.length - nn === 1 ? '' : 's'} set. Drag from one on the card to the edge or notch of the part that goes in it.` : c.type === 'slotted' ? 'No notches or slots set yet: open Set slots and use Find the slots.' : 'No slots cut in this part.'}</p>`
+        + `<button type="button" class="btn small" data-as="slotwin" data-v="1" data-tip="Open a window with the shape, to find its notches and slots or set them by hand">Set slots</button></div>`; }
     if (sel.edge != null && p.g.edges[sel.edge]?.slot != null) { et = `Slot ${p.g.edges[sel.edge].slot + 1}`; etip = 'Drag from it to the edge of the part that goes in it'; }
     else if (sel.edge != null && p.g.edges[sel.edge]) { et = `Edge ${sel.edge + 1} · ${r2(p.g.edges[sel.edge].L)} mm`; etip = 'How this edge is cut where it joins'; E = seg('joint', c.j[sel.edge] || 'fingers', DZ_ASM_JOINTS); }
     else E = `<p class="muted tiny">Click an edge on the card</p>`;
@@ -1165,6 +1235,7 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
       if (k === 'hride') return dzAsmMut(S, (A) => { dzAsmCardSet(S, A, sel.card, 'ride', v === '1'); if (v === '1') delete A.cards[sel.card].ride; });
       if (k === 'lidto') return dzAsmMut(S, (A) => dzAsmCardSet(S, A, sel.card, 'to', v));
       if (k === 'bendwin') return dzAsmBendWin(S, sel.card);
+      if (k === 'slotwin') return dzAsmSlotWin(S, sel.card);
       if (k === 'type' || k === 'opens') return dzAsmMut(S, (A) => { dzAsmCardSet(S, A, sel.card, k, v); if (k === 'opens' && A.cards[sel.card]?.pos === 'top') dzAsmPlaceLinks(S, A); });
       if (k === 'akind') return dzAsmMut(S, (A) => { if (A.kind === v) return; A.kind = v; if (v === 'poly') A.sides ||= 6; for (const c of Object.values(A.cards)) delete c.pos; });
       if (k === 'posnext') return dzAsmMut(S, (A) => { const L = dzAsmPlaces(A), i = L.findIndex(x => x[0] === A.cards[sel.card]?.pos); dzAsmPlace(S, A, sel.card, L[(i + 1) % L.length][0]); });
