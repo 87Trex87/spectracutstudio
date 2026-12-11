@@ -16,7 +16,7 @@
    move to whichever half now holds that edge. */
 const DZ_SP_STYLES = [['dovetail', 'Dovetail', 'A flared key, wider at its end than its root: locks in the plane of the part'], ['jigsaw', 'Jigsaw', 'A round knob on a narrow neck, like a jigsaw piece'],
   ['finger', 'Finger', 'Square fingers across the cut, every other one the other way, like a finger joint'], ['plain', 'Flat', 'A straight cut with no keys: to be glued or held by something else']];
-const dzSpOpt = (S) => { S.doc.board ||= {}; return S.doc.board.split = { style: 'dovetail', size: '', count: '', fit: 0.1, alt: true, flip: false, ...(S.doc.board.split || {}) }; };
+const dzSpOpt = (S) => { S.doc.board ||= {}; return S.doc.board.split = { style: 'dovetail', size: '', count: '', fit: 0, alt: true, flip: false, ...(S.doc.board.split || {}) }; };
 const dzSpT = (S) => +S.doc.asm?.T || 3;
 const dzSpDims = (o, T) => { const s = +o.size > 0 ? +o.size : Math.max(8, Math.min(20, 3 * (+T || 3))); return { s, r: s / 2, neck: s * 0.55, depth: s * 1.05, flare: Math.tan(14 * Math.PI / 180) * s * 0.9 }; };
 /* one key, as [t along the line, depth into its side], root to root */
@@ -83,6 +83,15 @@ async function dzSpApply(S) { if (!S.splitLine) return toast('Drag a line across
   if (!n) { S.undo.pop(); return toast('That split would leave nothing on one side.'); }
   S.splitLine = null; S.sel = []; dzChanged(S); dzSpDraw(S);
   toast(`${n} shape${n === 1 ? "" : "s"} split in two. In Assemble each stays one part, shown split on its card.`, 4000); }
+/* Re-join: the pieces of each split shape picked (or, with nothing picked, every split shape) joined back into one
+   whole, fit gap closed, keeping the first piece's id so its Assemble card and belts stay as they are. */
+function dzSpJoin(S) { const sel = new Set(S.sel || []), grp = new Map();
+  for (const o of S.doc.objs) if (o.sp && o.t === 'path' && (!sel.size || sel.has(o.id))) grp.set(o.sp, 1);
+  const todo = [...grp.keys()].map(k => S.doc.objs.filter(o => o.sp === k)).filter(L => L.length > 1); if (!todo.length) return toast(sel.size ? 'Pick a piece of a split shape to re-join.' : 'There is no split shape to re-join.');
+  dzPush(S); for (const L of todo) { const vo = dzAsmSplitObj(S, L), w = { ...L[0], name: vo.name }; delete w.sp; dzSetSubs(w, vo.subs);
+    const i = S.doc.objs.indexOf(L[0]); S.doc.objs = S.doc.objs.filter(o => !L.includes(o) || o === L[0]); S.doc.objs[S.doc.objs.indexOf(L[0])] = w;
+    if (S.doc.asm?.cards) for (const q of L.slice(1)) delete S.doc.asm.cards[q.id]; }
+  S.sel = []; S._asmGeo = new WeakMap(); dzChanged(S); dzSpDraw(S); dzPanel(S); toast(`${todo.length} split shape${todo.length === 1 ? '' : 's'} re-joined.`); }
 /* Pointer: drag a line; drag its ends to move them. Shift keeps it to 15 degree steps. */
 function dzSpDown(S, e, p) { const L = S.splitLine, t = 9 * dzPx(S);
   if (L) for (const [k, x, y] of [['0', L.x0, L.y0], ['1', L.x1, L.y1]]) if (Math.hypot(p.x - x, p.y - y) <= t) return { split: true, p0: p, end: k };
@@ -98,9 +107,9 @@ function dzSpBar(S) { const O = dzSpOpt(S), b = (a, l, on, tip) => `<button type
     ${O.style === 'plain' ? '' : num('size', 'Size', O.size, 'How big each key is, in mm. Empty: three sheets thick, 8 to 20 mm', r2(dm.s)) + num('count', 'Keys', O.count, 'How many keys along each stretch of the cut. Empty: spaced by their size', 'auto')}
     ${num('fit', 'Fit', O.fit, 'The clearance between the halves, in mm: split between them')}
     ${O.style === 'plain' || O.style === 'finger' ? '' : b('sp-alt', 'Alternate', O.alt, 'Turn every other key the other way, so the halves cannot be pulled apart either way')}${O.style === 'plain' ? '' : b('sp-flip', 'Flip', O.flip, 'Turn the keys to the other side of the line')}<span class="dz-div"></span>
-    ${b('sp-apply', 'Split', true, 'Cut the shapes the line crosses in two (Enter)')}${S.splitLine ? b('sp-clear', 'Clear', false, 'Take the line away (Esc)') : ''}<span class="dz-div"></span><span class="dz-hint" id="sp-stat">${esc(dzSpStat(S))}</span>`; }
+    ${b('sp-apply', 'Split', true, 'Cut the shapes the line crosses in two (Enter)')}${b('sp-join', 'Re-join', false, 'Join the pieces of the split shape picked back into one (all split shapes if none is picked). Undo also works')}${S.splitLine ? b('sp-clear', 'Clear', false, 'Take the line away (Esc)') : ''}<span class="dz-div"></span><span class="dz-hint" id="sp-stat">${esc(dzSpStat(S))}</span>`; }
 function dzSpClick(S, a) { const O = dzSpOpt(S), k = a.slice(3);
-  if (k === 'apply') return dzSpApply(S); if (k === 'clear') S.splitLine = null; else if (k === 'alt') O.alt = !O.alt; else if (k === 'flip') O.flip = !O.flip; else if (k.startsWith('s-')) O.style = k.slice(2);
+  if (k === 'apply') return dzSpApply(S); if (k === 'join') return dzSpJoin(S); if (k === 'clear') S.splitLine = null; else if (k === 'alt') O.alt = !O.alt; else if (k === 'flip') O.flip = !O.flip; else if (k.startsWith('s-')) O.style = k.slice(2);
   dzSave(S); dzPanel(S); dzSpDraw(S); }
 function dzSpInput(S, el) { const k = el.id.slice(3), raw = String(el.value).trim(), v = matNum(raw); const O = dzSpOpt(S);
   if (k === 'fit') { if (v >= 0) O.fit = v; } else O[k] = raw === '' ? '' : v > 0 ? v : O[k]; dzSave(S); dzSpDraw(S); }
