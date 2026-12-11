@@ -336,7 +336,7 @@ function dzWire(S) {
     if (ptrs.size > 2) return;
     S._snapPts = null; const raw = dzPt(S, e), h = e.target.closest('[data-h]'), nd = e.target.closest('[data-n]'), g0 = e.target.closest('.dz-o'), g = g0 && pickable(g0.dataset.id) ? g0 : null;
     const p = ['select', 'node', 'corner'].includes(S.tool) ? raw : dzSnapPt(S, raw, null, e);
-    if (e.button === 1 || e.button === 2) { drag = { pan: true, sx: e.clientX, sy: e.clientY, v: { ...S.view } }; return; }
+    if (e.button === 1 || e.button === 2 || S._spacePan) { drag = { pan: true, sx: e.clientX, sy: e.clientY, v: { ...S.view } }; return; }
     if (ro) { if (g) select(dzGroupIds(S, g.dataset.id)); drag = { pan: true, sx: e.clientX, sy: e.clientY, v: { ...S.view } }; return; }
     if (S.tool === 'pen') { drag = dzPenDown(S, e, p, raw); return; }
     if (S.tool === 'node') { drag = dzNodeDown(S, e, raw, { g, select }); return; }
@@ -414,13 +414,14 @@ function dzWire(S) {
   svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
   svg.addEventListener('dblclick', () => { if (S.tool === 'pen' && S.pen) dzPenFinish(S, false); });
   svg.addEventListener('contextmenu', (e) => e.preventDefault());
-  const keyup = (e) => { if (!document.body.contains(svg)) return removeEventListener('keyup', keyup); if (e.key === ' ') S._space = false; };
+  const keyup = (e) => { if (!document.body.contains(svg)) return removeEventListener('keyup', keyup); if (e.key === ' ') { S._space = false; S._spacePan = false; svg.classList.remove('dz-spacepan'); } };
   addEventListener('keyup', keyup);
   /* Keys (FormaThing's): V select, P pen, A node, O contour, Shift+H / Shift+V flip, Ctrl+G group. */
   const key = (e) => { if (!document.body.contains(svg)) return removeEventListener('keydown', key); if (e.target.matches?.('input, textarea, select') || DlgStack.length) return;
     const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), any = S.sel.length > 0;
     if (!c || !['z', 'y'].includes(k)) if (dzNodeKey(S, e, k)) { e.preventDefault(); return; }
-    if (k === ' ' && S.tool === 'pen') { S._space = true; e.preventDefault(); return; }
+    /* Space held: drag to pan, in any tool. In the pen mid-stroke it still moves the node being placed */
+    if (k === ' ') { e.preventDefault(); if (S.tool === 'pen') S._space = true; if (!e.repeat) { S._spacePan = true; svg.classList.add('dz-spacepan'); } return; }
     if (dzPenKey(S, e, k) || dzCnKeyDown(S, e, k) || dzCtKey(S, e, k)) { e.preventDefault(); return; }
     if (c && k === 'z') { e.preventDefault(); act(e.shiftKey ? 'redo' : 'undo'); } else if (c && k === 'y') { e.preventDefault(); act('redo'); }
     else if (c && k === 'd') { e.preventDefault(); act('dup'); }

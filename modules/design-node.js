@@ -60,7 +60,7 @@ function dzNodeDown(S, e, p, ctx) {
   }
   S.nsel ||= new Set(); const h = dzNodeHit(S, o, p);
   if (!h) { if (ctx.g && ctx.g.dataset.id !== o.id) { const t = S.doc.objs.find(x => x.id === ctx.g.dataset.id); ctx.select([t.id]); return null; }
-    return { nbox: true, p0: p, add, sub: dzMod(S, e, 'alt') }; }
+    return { nbox: true, p0: p, add, sub: dzMod(S, e, 'alt'), empty: !ctx.g, select: ctx.select }; }
   const o0 = JSON.parse(JSON.stringify(o)), snap = JSON.stringify(S.doc);
   if (h.kind === 'h') return { nh: h, p0: p, o0, snap };
   if (h.kind === 'n') { const key = dzNK(h.si, h.ni), now = Date.now();
@@ -142,6 +142,8 @@ function dzNodeMove(S, e, p, d) {
 function dzNodeUp(S, d) {
   const o = dzOne(S);
   if (d.nbox) { const b = S.nbox; S.nbox = null; if (!o || o.t !== 'path') { dzHandles(S); return; }
+    /* a plain tap on empty space lets go of the path */
+    if (d.empty && !d.moved && !d.add && !d.sub) { S.nsel = new Set(); return d.select([]); }
     if (!d.add && !d.sub) S.nsel = new Set();
     if (b && d.moved) { const x0 = Math.min(b.a.x, b.b.x), x1 = Math.max(b.a.x, b.b.x), y0 = Math.min(b.a.y, b.b.y), y1 = Math.max(b.a.y, b.b.y);
       o.subs.forEach((s, si) => s.p.forEach((n, ni) => { if (n[0] >= x0 && n[0] <= x1 && n[1] >= y0 && n[1] <= y1) d.sub ? S.nsel.delete(dzNK(si, ni)) : S.nsel.add(dzNK(si, ni)); })); }
