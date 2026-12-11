@@ -124,7 +124,7 @@ function dz3dBuild(V, model) { $('.dz-3dmsg', V.box).hidden = true;
     const geo = new THREE.ExtrudeGeometry(shapes, { depth: p.t, bevelEnabled: false, curveSegments: 8 }), mesh = new THREE.Mesh(geo, mat);
     if (p.bends?.length) geo.userData.flat = geo.attributes.position.array.slice();
     mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), line)); mesh.matrixAutoUpdate = false; mesh.matrix.copy(p.m); g.add(mesh);
-    V.parts.push({ ...p, mesh, base: p.m.clone() }); }
+    V.parts.push({ ...p, mesh, base: p.m.clone() }); if (p.bends?.length) dz3dBendPose(V.parts[V.parts.length - 1], 0); }
   if (model.key) dz3dKey(V, model.key, mat, line);
   /* set down on the grid, in the middle */
   g.updateMatrixWorld(true); const bb = dz3dBox(g), c = bb.getCenter(new THREE.Vector3());

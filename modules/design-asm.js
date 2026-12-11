@@ -473,6 +473,9 @@ function dzAsmModel(S) { if (S.doc.asm && !S.doc.asm.v) dzAsmMigrate(S); const A
     for (const it of out.slice(first)) it.root = r.id;
     /* the next group starts past this one */
     if (!fm) { let mx = -Infinity; for (const pt of out.slice(first)) for (const q2 of pt.rings[0]) mx = Math.max(mx, tf(pt.m, q2).x, tf(pt.m, q2).x + pt.m.elements[8] * T); x0 = mx + 40; } }
+  /* a part the app placed and carried with another (a rounded box's wall, with its Bottom) counts as in that part's
+     group, so a lid sitting On the walls rests on it */
+  for (const it of out) { const w = A.cards[it.id]?.with, B = w && out.find(o => o.id === w); if (B) it.root = B.root; }
   /* Sits on: a part laid over another, centred on it and turned the same way, its underside on the top of everything
      in that part's group (Auto) or on the part itself. Its own group comes with it. */
   for (const it of out) { const cd = dzAsmCard(A, parts.find(p => p.id === it.id)); if (!cd.sit || cd.sit === it.id) continue; const B = out.find(o => o.id === cd.sit); if (!B || B.root === it.root) continue;
@@ -537,6 +540,17 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
     /* parts that move together: each drawer or door with its own pieces (named after it), or the still ones */
     const mg = p.role ? (o.name.match(/^(Drawer|Door) [\d.]+/)?.[0] || p.role) : '';
     L.push({ id: o.id, name: o.name, g, m, ec, type, anim, E3, lidg: p.role === 'lid', mg }); }
+  /* A rounded box's wall: one strip bent round the base, which the 3D view only draws in flat pieces. It comes as a
+     Flex bend part, a corner bend at each curve where the box maker bends it, placed by its first straight where the
+     box maker stands it. Its bends are turned the way that closes the strip into its loop. */
+  { const e = model.src?.[0]?.e, o = objs.find(q => q.name === 'Wall'), g = o && dzAsmGeo(o);
+    if (e?.shape === 'round' && g) { try { const pl = DZ_BOX.plan(e), pn = DZ_BOX.panels(pl, Math.max(0, +e.fit || 0)).find(q => q.name === 'Wall' && q.asm?.kind === 'bend');
+      if (pn) { const R = DZ_BOX.rings(pn, 0, 0, false), xs = R.flatMap(r => r.map(q => q.x)), ys = R.flatMap(r => r.map(q => q.y)), x0 = Math.min(...xs), y0 = Math.min(...ys), { A: a, ea, eh, ec } = pn.asm;
+        const m = new THREE.Matrix4().set(ea.x, -eh.x, ec.x, a.x, ea.y, -eh.y, ec.y, a.y, ea.z, -eh.z, ec.z, a.z, 0, 0, 0, 1).multiply(new THREE.Matrix4().makeTranslation(x0, y0, 0));
+        let bends = (pn.bend || []).map(z => ({ kind: 'corner', axis: 'w', at: r2(z.start - x0), len: r2(z.length), ang: r2(z.length / Math.max(0.5, z.open_radius) * 180 / Math.PI), dir: z.dir === -1 ? -1 : 1 }));
+        const gap = (B) => { const f = dz3dBendXf(B, T, 0), s = f(0, g.h / 2, 0), t = f(g.w, g.h / 2, 0); return Math.hypot(s[0] - t[0], s[2] - t[2]); }, flip = bends.map(z => ({ ...z, dir: -z.dir }));
+        if (gap(flip) < gap(bends)) bends = flip;
+        L.push({ id: o.id, name: o.name, g, m, ec: V3(0, 0, 0).setFromMatrixColumn(m, 2).normalize(), type: 'flex', bends, anim: null, E3: [], lidg: false, mg: '', withFloor: true }); } } catch (err) { console.warn(err); } } }
   /* the other pieces that come off with a lift-off or sliding lid ride on it as Lid attachments */
   const mainLid = L.find(P => P.type === 'lid'); if (mainLid) for (const P of L) if (P.lidg && P !== mainLid && P.type !== 'door') { P.type = 'lidpart'; P.to = mainLid.id; }
   /* edges that lie along each other, nearest first; an edge joins one other */
@@ -592,7 +606,7 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
         H.g = dzAsmSlotted(base.get(H.id), sl); links.push({ a: [H.id, n0 + sl.length - 1], b: [I.id, e], ang: 90 }); shell.add(I.id); pend.splice(pend.indexOf(I), 1); go = true; } } }
   /* joined up as if by hand: each card turned over or not, each belt's fold fitted to the app's place */
   const by = new Map(L.map(P => [P.id, P])), cards = {};
-  for (const P of L) cards[P.id] = { type: P.type, m: P.m.toArray().map(x => Math.round(x * 1e5) / 1e5), ...(P.anim ? { anim: P.anim } : {}), ...(P.to ? { to: P.to } : {}), ...(P.on ? { on: P.on } : {}), ...(P.slots ? { slots: P.slots } : {}) };
+  for (const P of L) cards[P.id] = { type: P.type, m: P.m.toArray().map(x => Math.round(x * 1e5) / 1e5), ...(P.anim ? { anim: P.anim } : {}), ...(P.to ? { to: P.to } : {}), ...(P.on ? { on: P.on } : {}), ...(P.slots ? { slots: P.slots } : {}), ...(P.bends ? { bends: P.bends } : {}), ...(P.withFloor && L.find(Q => Q.type === 'floor') ? { with: L.find(Q => Q.type === 'floor').id } : {}) };
   const AV = { T, cards, links }; const W = dzAsmFitV2(AV, new Map(L.map(P => [P.id, P.g])), new Map(L.map(P => [P.id, P.m])));
   const { order, depth, grpOf, grp } = W, placed = W.placed;
   /* laid out as a tree: each group in its own band, a part one row below the part it hangs off */

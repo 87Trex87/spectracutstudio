@@ -1,6 +1,10 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 108, when: '2026-12-11', added: [
+    'Assemble: a Rounded box from the Box maker now arrives assembled. Its wall comes as a Flex bend part with a corner bend at each curve, wrapped round the Bottom, and the lift-off lid sits on top of it.',
+    'Assemble: a Flex bend part now shows bent in 3D straight away, not only once it starts to open.',
+  ], test: 'Make a Rounded box in the Box maker, send it to a design and open Assemble.' },
   { build: 107, when: '2026-12-11', added: [
     'Assemble: a Flex bend part can lie face to face on another part. Set Sits on to that part, then pick under Lies on it by which flat stretch between the bends lies on it. That stretch goes flat on the face and the bends carry the rest round.',
   ], test: 'Give a Flex bend part two corner bends, set Sits on to the Floor and Lies on it by to Stretch 2, and look at it in 3D.' },
