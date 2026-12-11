@@ -77,11 +77,11 @@ function dz3dBendFrame(bends, t, k, x, y) { const f = dz3dBendXf(bends, t, k), P
   const ex = d(f(x + 1, y, 0)), ey = d(f(x, y + 1, 0)), ez = d(f(x, y, 1)), m = new THREE.Matrix4().makeBasis(ex, ey, ez), o = new THREE.Vector3(x, y, 0).applyMatrix4(m);
   return m.setPosition(P[0] - o.x, P[1] - o.y, P[2] - o.z); }
 /* bend a part's mesh to Open k (0 shut, 1 open), from the flat points kept when it was made */
-function dz3dBendPose(p, k, line) { const g = p.mesh.geometry, flat = g.userData.flat; if (!flat || p.bk === k) return; p.bk = k;
+function dz3dBendPose(p, k, line) { const g = p.mesh.geometry, flat = g.userData.flat; if (!flat || p.bk === k) return false; p.bk = k;
   const f = dz3dBendXf(p.bends, p.t, k), arr = g.attributes.position.array;
   for (let j = 0; j < flat.length; j += 3) { const q = f(flat[j], flat[j + 1], flat[j + 2]); arr[j] = q[0]; arr[j + 1] = q[1]; arr[j + 2] = q[2]; }
   g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
-  const e = p.mesh.children.find(c => c.isLineSegments); if (e) { e.geometry.dispose(); e.geometry = new THREE.EdgesGeometry(g, 25); } }
+  const e = p.mesh.children.find(c => c.isLineSegments); if (e) { e.geometry.dispose(); e.geometry = new THREE.EdgesGeometry(g, 25); } return true; }
 /* The view itself, made once per app screen and rebuilt into whenever the settings change. */
 /* every 3D view made; one whose page has gone is let go of when the next is made */
 const DZ_3D_LIVE = new Set();
@@ -137,18 +137,24 @@ function dz3dBuild(V, model) { $('.dz-3dmsg', V.box).hidden = true;
 function dz3dHi(V, id) { if (!V) return; V.hiId = id; if (!V.parts || !window.THREE) return;
   const hi = V.matHi ||= new THREE.MeshStandardMaterial({ color: '#e89a45', emissive: 0x3a2000, roughness: 0.7, metalness: 0, side: THREE.DoubleSide });
   for (const p of V.parts) if (p.mesh && V.mat) p.mesh.material = id && p.id === id ? hi : V.mat;
-  /* the picked part's edges, each a solid bar in its edge colour on both faces, so it shows which way the part faces */
   if (V.hiG) { V.hiG.parent?.remove(V.hiG); V.hiG.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); V.hiG = null; }
-  const P = id && V.parts.find(p => p.id === id), E = P?.mesh && V.hiEdges?.(id);
-  if (E?.length) { const G = V.hiG = new THREE.Group(), t = P.t || 3, c = E.reduce((s, e) => s.add(new THREE.Vector2(e.a.x + e.b.x, e.a.y + e.b.y)), new THREE.Vector2()).multiplyScalar(0.5 / E.length);
-    const span = Math.max(...E.map(e => Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y))), w = Math.max(2, Math.min(8, span * 0.035)), h = 0.4;
-    /* a strip on each face, its outer side on the edge (past the finger tips), the inside of the part being toward its middle */
-    for (const e of E) { const a = new THREE.Vector2(e.a.x, e.a.y), b = new THREE.Vector2(e.b.x, e.b.y), L = a.distanceTo(b); if (L < 0.5) continue; const mat = new THREE.MeshBasicMaterial({ color: e.col });
-      const d = b.clone().sub(a).normalize(), n = new THREE.Vector2(-d.y, d.x), mid = a.clone().add(b).multiplyScalar(0.5); if (c.clone().sub(mid).dot(n) < 0) n.negate();
-      const at = mid.clone().addScaledVector(n, w / 2 + t);
-      for (const z of [-h / 2, t + h / 2]) { const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(1, L - 2 * t - 2), w, h), mat); m.position.set(at.x, at.y, z); m.rotation.z = Math.atan2(d.y, d.x); G.add(m); } }
-    P.mesh.add(G); }
+  const P = id && V.parts.find(p => p.id === id); if (P?.mesh) dz3dHiEdges(V, P);
   V.draw?.(); }
+/* The picked part's edges, each a solid strip in its edge colour on both faces, just inside the edge, so it shows
+   which way the part faces. On a bent part the strips are built in short lengths that follow the bend as it is now,
+   and are built again as it opens and closes. */
+function dz3dHiEdges(V, P) { if (V.hiG) { V.hiG.parent?.remove(V.hiG); V.hiG.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); V.hiG = null; }
+  const E = V.hiEdges?.(P.id); if (!E?.length) return; const G = V.hiG = new THREE.Group(), t = P.t || 3, c = E.reduce((s, e) => s.add(new THREE.Vector2(e.a.x + e.b.x, e.a.y + e.b.y)), new THREE.Vector2()).multiplyScalar(0.5 / E.length);
+  const span = Math.max(...E.map(e => Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y))), w = Math.max(2, Math.min(8, span * 0.035)), h = 0.4, bent = P.bends?.length ? dz3dBendXf(P.bends, t, P.bk || 0) : null;
+  const at = (x, y, z) => bent ? new THREE.Vector3(...bent(x, y, z)) : new THREE.Vector3(x, y, z);
+  for (const e of E) { const a = new THREE.Vector2(e.a.x, e.a.y), b = new THREE.Vector2(e.b.x, e.b.y), L = a.distanceTo(b); if (L < 0.5) continue; const mat = new THREE.MeshBasicMaterial({ color: e.col });
+    const d = b.clone().sub(a).normalize(), n = new THREE.Vector2(-d.y, d.x), mid = a.clone().add(b).multiplyScalar(0.5); if (c.clone().sub(mid).dot(n) < 0) n.negate();
+    const s0 = a.clone().addScaledVector(d, t + 1).addScaledVector(n, w / 2 + t), len = Math.max(1, L - 2 * t - 2), steps = bent ? Math.max(1, Math.ceil(len / 4)) : 1;
+    for (const z of [-h / 2, t + h / 2]) for (let k = 0; k < steps; k++) { const p0 = s0.clone().addScaledVector(d, len * k / steps), p1 = s0.clone().addScaledVector(d, len * (k + 1) / steps);
+      const A3 = at(p0.x, p0.y, z), B3 = at(p1.x, p1.y, z), W3 = at(p0.x + n.x, p0.y + n.y, z), X = B3.clone().sub(A3), l = X.length(); if (l < 1e-6) continue; X.normalize();
+      const Y = W3.sub(A3); Y.addScaledVector(X, -Y.dot(X)).normalize(); const Z = X.clone().cross(Y);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(l, w, h), mat); m.matrixAutoUpdate = false; m.matrix.makeBasis(X, Y, Z).setPosition(A3.clone().add(B3).multiplyScalar(0.5)); G.add(m); } }
+  P.mesh.add(G); }
 /* What moves when it opens, and how: a part's role and, for turning ones, its axis. */
 function dz3dRoles(V, pl, model) { if (model.parts) return; const P = V.parts, wb = (p) => new THREE.Box3().setFromObject(p.mesh), Z = pl.Z || V.size.z, Y = pl.Y || V.size.y;
   const lid = P.filter(p => /^Lid( |$)/.test(p.name) || p.name === 'Key handle'), lidKind = model.lid || pl.lid;
@@ -168,7 +174,7 @@ function dz3dRoles(V, pl, model) { if (model.parts) return; const P = V.parts, w
       for (const h of P) if (h.handleOf === p.name) { h.role = 'door'; h.turn = p.turn; } } } }
 /* Every part at its place for how far open (0 to 1) and how far the tray is lifted. */
 function dz3dPose(V) {
-  for (const p of V.parts) { const k = p.role === 'tray' ? V.trayT : p.role ? V.openT : 0; let m = p.base.clone(); if (p.bends?.length) dz3dBendPose(p, k);
+  for (const p of V.parts) { const k = p.role === 'tray' ? V.trayT : p.role ? V.openT : 0; let m = p.base.clone(); if (p.bends?.length && dz3dBendPose(p, k) && V.hiG && V.hiG.parent === p.mesh) dz3dHiEdges(V, p);
     if (k && p.turn) { const { o, ax, a } = p.turn, R = new THREE.Matrix4().makeRotationAxis(ax, a * k * Math.PI / 180);
       m = new THREE.Matrix4().makeTranslation(o.x, o.y, o.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-o.x, -o.y, -o.z)).multiply(m); }
     /* a lid that lifts and tilts has both: it turns, then the whole lifts */

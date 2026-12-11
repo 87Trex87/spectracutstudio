@@ -93,13 +93,19 @@ function dzAsmSplitFix(S, old, a, b, plan, pre) { const ga = dzAsmGeo(a), gb = d
 function dzAsmSplitMerge(S) { const A = S.doc.asm, by = (id) => S.doc.objs.find(o => o.id === id);
   for (const o of S.doc.objs) if (o.splitOf?.link) { const a = by(o.splitOf.link.a[0]); if (a) a.sp = o.sp = a.sp || a.id; delete o.splitOf; }
   const sl = (A.links || []).filter(l => l.split); if (!sl.length) return;
-  const old = new Map(); for (const l of sl) for (const id of [l.a[0], l.b[0]]) { const o = by(id); if (o && !old.has(id)) old.set(id, dzAsmGeo(o)); }
+  /* each part's edges (bend stretches and all, as belts number them) back on the board, its card's turn undone */
+  const onBoard = (p) => { const raw = dzAsmGeo(p.o); if (!raw) return null; const X = p.g.X, c = A.cards?.[p.id] || {};
+    const back = (q) => { let x = q.x, y = q.y; if (X) { x += X.x0; y += X.y0; const dx = x - X.cx, dy = y - X.cy; x = X.cx + dx * X.cs + dy * X.sn; y = X.cy - dx * X.sn + dy * X.cs; } if (c.flip) x = raw.w - x; return { x: x + raw.ox, y: y + raw.oy }; };
+    return p.g.edges.map(E => ({ a: back(E.a), b: back(E.b) })); };
+  const before = new Map(dzAsmParts(S).map(p => [p.id, p])), old = new Map(); for (const l of sl) for (const id of [l.a[0], l.b[0]]) { const p = before.get(id); if (p && !old.has(id)) old.set(id, onBoard(p)); }
   for (const l of sl) { const a = by(l.a[0]), b = by(l.b[0]); if (!a || !b) continue; const k = a.sp || b.sp || a.id, oa = a.sp, ob = b.sp; for (const o of S.doc.objs) if (o.sp && (o.sp === oa || o.sp === ob)) o.sp = k; a.sp = b.sp = k; }
   A.links = A.links.filter(l => !l.split); S._asmGeo = new WeakMap(); const parts = dzAsmParts(S), own = (id) => parts.find(p => p.pieces && p.o._pieces.some(q => q.id === id));
-  for (const l of A.links) for (const end of [l.a, l.b]) { const go = old.get(end[0]), P = own(end[0]); if (!go || !P) continue; const E = go.edges[end[1]]; if (!E) continue; const gm = dzAsmGeo(P.o);
-    const M = { x: go.ox + (E.a.x + E.b.x) / 2, y: go.oy + (E.a.y + E.b.y) / 2 }, L = Math.hypot(E.b.x - E.a.x, E.b.y - E.a.y) || 1, u = { x: (E.b.x - E.a.x) / L, y: (E.b.y - E.a.y) / L }; let best = null;
-    gm.edges.forEach((F, i) => { const Lf = Math.hypot(F.b.x - F.a.x, F.b.y - F.a.y) || 1, v = { x: (F.b.x - F.a.x) / Lf, y: (F.b.y - F.a.y) / Lf }; if (Math.abs(u.x * v.x + u.y * v.y) < 0.95) return;
-      const Nm = { x: gm.ox + (F.a.x + F.b.x) / 2, y: gm.oy + (F.a.y + F.b.y) / 2 }, k = Math.abs((Nm.x - M.x) * -u.y + (Nm.y - M.y) * u.x); if (!best || k < best.k) best = { k, i }; });
+  const nowE = new Map(); for (const l of A.links) for (const end of [l.a, l.b]) { const go = old.get(end[0]), P = own(end[0]); if (!go || !P) continue; const E = go[end[1]]; if (!E) continue;
+    if (!nowE.has(P.id)) nowE.set(P.id, onBoard(P)); const gm = nowE.get(P.id); if (!gm) continue;
+    const M = { x: (E.a.x + E.b.x) / 2, y: (E.a.y + E.b.y) / 2 }, L = Math.hypot(E.b.x - E.a.x, E.b.y - E.a.y) || 1, u = { x: (E.b.x - E.a.x) / L, y: (E.b.y - E.a.y) / L }; let best = null;
+    /* the stretch of the whole that runs the same way, on the same line, and holds this one's middle */
+    gm.forEach((F, i) => { const Lf = Math.hypot(F.b.x - F.a.x, F.b.y - F.a.y) || 1, v = { x: (F.b.x - F.a.x) / Lf, y: (F.b.y - F.a.y) / Lf }; if (Math.abs(u.x * v.x + u.y * v.y) < 0.95) return;
+      const perp = Math.abs((F.a.x - M.x) * -v.y + (F.a.y - M.y) * v.x), t = (M.x - F.a.x) * v.x + (M.y - F.a.y) * v.y, gap = t < 0 ? -t : t > Lf ? t - Lf : 0, k = perp + gap; if (!best || k < best.k) best = { k, i }; });
     if (best) { if (end[0] !== P.id) delete l.ox; end[0] = P.id; end[1] = best.i; } }
   for (const id of old.keys()) { const P = own(id); if (P && P.id !== id) delete A.cards[id]; else if (P) delete A.cards[id]?.esig; } }
 /* the first time Assemble opens after a split made before it was set up */
@@ -213,7 +219,8 @@ function dzAsmParts(S) { const W = S._asmGeo ||= new WeakMap(), A = dzAsmDoc(S),
     const c = A.cards?.[o.id]; let gx = dzAsmXf(dzAsmEdgeCut(dzAsmSlotted(g, c?.slots), c?.type === 'flex' ? null : c?.ecut), c?.rot, c?.flip), bends = null;
     if (c?.type === 'flex' && c.bends?.length) { bends = dzAsmBendsXf(c.bends, g.w, g.h, c.rot, c.flip); gx = dzAsmBendSplit(gx, bends); }
     /* the pieces in the part's frame, turned with it */
-    let pieces = null; if (pcs) { const pr = pcs.map(q => (dzAsmGeo(q)?.rings || []).map(r => r.map(({ x, y }) => ({ x: x + (dzAsmGeo(q).ox - g.ox), y: y + (dzAsmGeo(q).oy - g.oy) })))), n = pr.map(r => r.length);
+    let pieces = null; if (pcs) { const gq = (q) => { let v = W.get(q); if (v === undefined) { v = dzAsmGeo(q); W.set(q, v); } return v; };
+      const pr = pcs.map(q => { const G = gq(q); if (!G) return []; const dx = G.ox - g.ox, dy = G.oy - g.oy; return G.rings.map(r => r.map(({ x, y }) => ({ x: x + dx, y: y + dy }))); }), n = pr.map(r => r.length);
       const t = (c?.rot || c?.flip) ? dzAsmXf({ ...g, rings: [g.rings[0], ...pr.flat()] }, c?.rot, c?.flip).rings.slice(1) : pr.flat(); pieces = []; let k = 0; for (const m of n) { pieces.push(t.slice(k, k + m)); k += m; } }
     out.push({ o, g: gx, id: o.id, i: out.length, bends, ...(pieces ? { pieces } : {}) }); });
   return out; }
