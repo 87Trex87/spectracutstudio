@@ -752,3 +752,9 @@ svg.dz-live * { pointer-events: none; }
 /* the map tools in the bottom strip, after Box and Lasso, behind a thin divider */
 .dz-asmmapb { display:contents; } .dz-asmseld { width:1px; align-self:stretch; background:var(--line2); margin:2px 3px; }
 .dz-asmsel .dz-ib.on { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 16%, transparent); } .dz-asmsel .dz-ib svg { width:16px; height:16px; }
+
+/* Assemble Type section: the slots, edges and bends windows as a row of labelled icon buttons over the type icons */
+.dz-aptools { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; margin-bottom:6px; }
+.dz-aptool { display:flex; align-items:center; justify-content:center; gap:5px; height:30px; font-size:11px; }
+.dz-aptool svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+.dz .dz-tb.dz-aptool.on { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, transparent); } .dz-aptyn { color:var(--accent); text-transform:none; letter-spacing:0; }
