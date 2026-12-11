@@ -484,6 +484,8 @@ body[data-view="design-edit"] #topbar { display: none; }
 #dz-asmsvg text { stroke: none; font-family: inherit; }
 .dz-asmnm { fill: var(--ink); font-size: 11px; font-weight: 500; letter-spacing: .01em; } .dz-asmty { fill: var(--ink2); font-size: 9.5px; font-weight: 400; }
 [data-link].dim .dz-asmlink { opacity: .18; } [data-link].dim .dz-asmldot { opacity: .2; } .dz-asmtoplink { pointer-events: none; }
+.dz-plug { cursor: crosshair; } .dz-plug.snap rect { stroke: var(--accent); stroke-width: 3; } .dz-plug:hover rect { stroke-width: 2.5; filter: brightness(1.25); } .dz-plugt { font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; font-family: inherit; }
+.dz-beltbead { stroke: #0b1413; stroke-width: 1.5; pointer-events: none; } [data-link].dim .dz-beltbead { opacity: .3; }
 .dz-asmelab { pointer-events: none; } .dz-asmelab rect { fill: var(--accent); } .dz-asmelab text { fill: var(--accent-ink); font-size: 10px; font-weight: 600; }
 .dz-asmshape { fill: #c8a165; fill-opacity: .35; stroke: var(--ink2); stroke-width: .8; }
 .dz-asmedge { stroke-linecap: round; pointer-events: none; } .dz-asmehit { stroke: transparent; stroke-width: 14; stroke-linecap: round; cursor: crosshair; }

@@ -321,12 +321,41 @@ function dzAsmSlotWin(S, id) { const p = dzAsmParts(S).find(x => x.id === id); i
 function dzAsmFlexCuts(S, o) { const b = dzBoxOf([o]); if (!b) return 0;
   return (S.doc.objs || []).filter(q => q !== o && q.t === 'path' && /^Flex cut/.test(q.name || '')).filter(q => { const c = dzBoxOf([q]); if (!c) return false; const x = c.x + c.w / 2, y = c.y + c.h / 2; return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }).length; }
 function dzAsmCard(A, p) { const c = A.cards?.[p.id] || {}; return { x: c.x ?? (p.i % 4) * 180 + 10, y: c.y ?? Math.floor(p.i / 4) * 160 + 10, type: c.type || 'other', opens: c.opens || 'hinged', j: c.j || {}, rot: c.rot || 0, flip: !!c.flip, m: c.m, anim: c.anim, to: c.to, on: c.on, ride: c.ride, sit: c.sit, sitAuto: c.sitAuto !== false, sx: +c.sx || 0, sz: +c.sz || 0, nx: +c.nx || 0, nz: +c.nz || 0, lift: +c.lift || 0, over: !!c.over }; }
-/* Where a card draws its outline: the scale and the corner of the drawing inside the card. */
-function dzAsmFit(g) { const k = Math.min((DZ_ASM_CW - 16) / (g.w || 1), (DZ_ASM_CH - 36) / (g.h || 1)); return { k, ox: 8 + (DZ_ASM_CW - 16 - g.w * k) / 2, oy: 28 + (DZ_ASM_CH - 36 - g.h * k) / 2 }; }
-function dzAsmEdgePt(A, p, e) { const c = dzAsmCard(A, p), f = dzAsmFit(p.g), E = p.g.edges[e]; if (!E) return null;
-  const mx = (E.a.x + E.b.x) / 2, my = (E.a.y + E.b.y) / 2, L = E.L || 1; let nx = (E.b.y - E.a.y) / L, ny = -(E.b.x - E.a.x) / L;
-  if ((p.g.c.x - mx) * nx + (p.g.c.y - my) * ny > 0) { nx = -nx; ny = -ny; }
-  return { x: c.x + f.ox + mx * f.k, y: c.y + f.oy + my * f.k, nx, ny }; }
+
+/* ---------- The card as a plugboard ----------
+   Every edge of the outline has a plug along the bottom of its card, every notch and slot a plug down its sides, and
+   belts run plug to plug. Each plug has its own colour, drawn on its edge or slot on the shape too. A four-sided part
+   always has the same four: Top blue, Right red, Bottom green, Left yellow. Other shapes take the resistor colour
+   code in order; notches and slots their own run of colours, so even twenty on one part are told apart. */
+const DZ_PLUG_SIDE = { t: ['#2f6fd6', 'blue', 'Top'], r: ['#d63a2f', 'red', 'Right'], b: ['#2f9e4f', 'green', 'Bottom'], l: ['#e3c21c', 'yellow', 'Left'] };
+const DZ_PLUG_RES = [['#8b5a2b', 'brown'], ['#d63a2f', 'red'], ['#f08c1a', 'orange'], ['#e3c21c', 'yellow'], ['#2f9e4f', 'green'], ['#2f6fd6', 'blue'], ['#8e44ad', 'violet'], ['#8a8f94', 'grey'], ['#f2f2f2', 'white'], ['#1b1b1b', 'black']];
+const DZ_PLUG_SLOT = [['#f08c1a', 'orange'], ['#8e44ad', 'violet'], ['#8b5a2b', 'brown'], ['#e86aa6', 'pink'], ['#29c4d6', 'cyan'], ['#f2f2f2', 'white'], ['#8a8f94', 'grey'], ['#9bd42a', 'lime'], ['#3949ab', 'navy'], ['#a0304e', 'maroon'],
+  ['#9a9a2a', 'olive'], ['#1fb5a8', 'teal'], ['#d4af37', 'gold'], ['#fa8072', 'salmon'], ['#b39ddb', 'lavender'], ['#7fe0b0', 'mint'], ['#ff7f50', 'coral'], ['#87ceeb', 'sky'], ['#d2b48c', 'tan'], ['#1b1b1b', 'black']];
+const dzPlugInk = (hex) => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.55 ? '#111' : '#fff'; };
+/* the shape as the card shows it: turned over if the card is, never turned round (the map no longer turns cards) */
+function dzAsmCardG(A, p) { const rot = +A.cards?.[p.id]?.rot || 0, g = p.g; if (!rot) return g;
+  const a = -rot * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a), cx = g.w / 2, cy = g.h / 2, f = (q) => ({ x: cx + (q.x - cx) * cs - (q.y - cy) * sn, y: cy + (q.x - cx) * sn + (q.y - cy) * cs });
+  const rings = g.rings.map(r => r.map(f)); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of rings[0] || []) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
+  const t = (q) => { const v = f(q); return { x: v.x - x0, y: v.y - y0 }; };
+  return { ...g, w: x1 - x0, h: y1 - y0, c: t(g.c), rings: g.rings.map(r => r.map(t)), edges: g.edges.map(E => ({ ...E, a: t(E.a), b: t(E.b) })) }; }
+/* Where a card draws its outline: the scale and the corner of the drawing, inside the plugs. */
+function dzAsmFit(g) { const k = Math.min((DZ_ASM_CW - 44) / (g.w || 1), (DZ_ASM_CH - 52) / (g.h || 1)); return { k, ox: 22 + (DZ_ASM_CW - 44 - g.w * k) / 2, oy: 26 + (DZ_ASM_CH - 52 - g.h * k) / 2 }; }
+/* every plug of a card: where it sits on the card, where a belt meets it and which way the belt leaves, its colour and label */
+function dzAsmPlugs(A, p) { const g = dzAsmCardG(A, p), W = DZ_ASM_CW, H = DZ_ASM_CH, out = [], sl = A.cards?.[p.id]?.slots || [];
+  const ol = g.edges.map((E, i) => i).filter(i => g.edges[i].slot == null), sx = g.edges.map((E, i) => i).filter(i => g.edges[i].slot != null);
+  /* a four-sided part: each edge named by the side it faces */
+  let side = null; if (ol.length === 4) { const sd = ol.map(i => { const E = g.edges[i], mx = (E.a.x + E.b.x) / 2, my = (E.a.y + E.b.y) / 2, L = E.L || 1; let nx = (E.b.y - E.a.y) / L, ny = -(E.b.x - E.a.x) / L;
+      if ((g.c.x - mx) * nx + (g.c.y - my) * ny > 0) { nx = -nx; ny = -ny; } return ny < -0.7 ? 't' : ny > 0.7 ? 'b' : nx > 0.7 ? 'r' : nx < -0.7 ? 'l' : ''; });
+    if (new Set(sd).size === 4 && !sd.includes('')) side = sd; }
+  const n = ol.length, pitch = (W - 16) / Math.max(1, n), pw = Math.max(6, Math.min(24, pitch - 3)), at = side ? (k) => 'trbl'.indexOf(side[k]) : (k) => k;
+  ol.forEach((i, k) => { const cx = 8 + pitch * (at(k) + 0.5), [col, cn, sn] = side ? DZ_PLUG_SIDE[side[k]] : DZ_PLUG_RES[k % DZ_PLUG_RES.length];
+    out[i] = { i, x: cx - pw / 2, y: H - 18, w: pw, h: 13, ax: cx, ay: H, nx: 0, ny: 1, col, cn, lab: side ? side[k].toUpperCase() : 'E' + (k + 1), what: (sn ? sn + ' edge' : 'Edge ' + (k + 1)) }; });
+  const m = sx.length, nr = m > 5 ? Math.ceil(m / 2) : m, top = 26, room = H - 22 - top;
+  sx.forEach((i, k) => { const right = k < nr, kk = right ? k : k - nr, cnt = right ? nr : m - nr, step = Math.min(15, room / Math.max(1, cnt)), ph = Math.max(5, Math.min(11, step - 2)), cy = top + step * (kk + 0.5);
+    const s0 = sl[g.edges[i].slot] || {}, notch = s0.kind === 'notch', [col, cn] = DZ_PLUG_SLOT[k % DZ_PLUG_SLOT.length], no = g.edges[i].slot + 1;
+    out[i] = { i, x: right ? W - 19 : 3, y: cy - ph / 2, w: 16, h: ph, ax: right ? W : 0, ay: cy, nx: right ? 1 : -1, ny: 0, col, cn, lab: (notch ? 'N' : 'S') + no, what: (notch ? 'Notch ' : 'Slot ') + no, slot: 1 }; });
+  return out; }
+function dzAsmEdgePt(A, p, e) { const c = dzAsmCard(A, p), q = dzAsmPlugs(A, p)[e]; if (!q) return null; return { x: c.x + q.ax, y: c.y + q.ay, nx: q.nx, ny: q.ny }; }
 
 /* ---------- Belts: a grid round the cards, and paths along it ---------- */
 const DZ_BELT_G = 12;
@@ -1004,7 +1033,8 @@ function dzAsmMapDraw(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(
   const links = (A.links || []).map((l, i) => { const pa = by.get(l.a[0]), pb = by.get(l.b[0]); const a = pa && dzAsmEdgePt(A, pa, l.a[1]), b = pb && dzAsmEdgePt(A, pb, l.b[1]); if (!a || !b) return '';
     const { pts, br } = lay(a.x, a.y, dirOf(a.nx, a.ny), b.x, b.y, dirOf(b.nx, b.ny)), d = dOf(pts);
     const mt = pa.g.edges[l.a[1]]?.slot != null || pb.g.edges[l.b[1]]?.slot != null, ht = dzAsmCard(A, pa).type === 'door' || dzAsmCard(A, pb).type === 'door';
-    return `<g data-link="${i}" class="dz-beltj ${mt ? 'dz-beltm' : ''} ${ht ? 'dz-belth' : ''} ${SL ? sel.link === i ? 'top' : 'dim' : ''}"><path class="dz-asmlhit" d="${d}"/>${belt(pts, br, '', sel.link === i, fromB[i])}</g>`; }).join('');
+    const qa = dzAsmPlugs(A, pa)[l.a[1]], qb = dzAsmPlugs(A, pb)[l.b[1]], bead = (q, P) => q ? `<rect class="dz-beltbead" x="${r2(P.x + P.nx * 7 - 4)}" y="${r2(P.y + P.ny * 7 - 4)}" width="8" height="8" rx="2" fill="${q.col}"/>` : '';
+    return `<g data-link="${i}" class="dz-beltj ${mt ? 'dz-beltm' : ''} ${ht ? 'dz-belth' : ''} ${SL ? sel.link === i ? 'top' : 'dim' : ''}"><path class="dz-asmlhit" d="${d}"/>${belt(pts, br, '', sel.link === i, fromB[i])}${bead(qa, a)}${bead(qb, b)}</g>`; }).join('');
   /* a handle: a gold belt from the handle's card to the part it is on */
   const grips = P.map(p => { const c = dzAsmCard(A, p); if (c.type !== 'handle') return ''; const hid = dzAsmHost(A, P, c); if (!hid || hid === p.id || !rc.get(hid)) return '';
     const [ax, ay, ad, bx, by2, bd] = sides(rc.get(p.id), rc.get(hid)), { pts, br } = lay(ax, ay, ad, bx, by2, bd);
@@ -1019,22 +1049,23 @@ function dzAsmMapDraw(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(
     const [ax, ay, ad, bx, by2, bd] = sides(rc.get(p.id), rc.get(c.sit)), { pts } = lay(ax, ay, ad, bx, by2, bd, false), q = pts[pts.length - 2] || pts[0], L = Math.hypot(bx - q.x, by2 - q.y) || 1, ux = (bx - q.x) / L, uy = (by2 - q.y) / L;
     const tip = `M${r2(bx)} ${r2(by2)}L${r2(bx - ux * 11 - uy * 6)} ${r2(by2 - uy * 11 + ux * 6)}L${r2(bx - ux * 11 + uy * 6)} ${r2(by2 - uy * 11 - ux * 6)}Z`, ln = dOf([...pts.slice(0, -1), { x: bx - ux * 9, y: by2 - uy * 9 }]);
     return `<path class="dz-asmsitA" d="${ln}"/><path class="dz-asmsitB" d="${ln}"/><path class="dz-asmsittip" d="${tip}"/>`; }).join('');
-  const cards = P.map(p => { const c = dzAsmCard(A, p), f = dzAsmFit(p.g), on = sel.card === p.id, X = (q) => r2(f.ox + q.x * f.k), Y = (q) => r2(f.oy + q.y * f.k);
-    const d = p.g.rings.map(r => 'M' + r.map(q => X(q) + ' ' + Y(q)).join('L') + 'Z').join('');
-    const edges = p.g.edges.map((E, i) => { const key = p.id + ':' + i, j = c.j[i], isOn = (on && sel.edge === i) || ends.has(key), col = isOn ? 'var(--accent)' : linked.has(key) ? '#1fb5a8' : j ? DZ_ASM_JCOL[j] : 'var(--ink3)';
-      const ln = `x1="${X(E.a)}" y1="${Y(E.a)}" x2="${X(E.b)}" y2="${Y(E.b)}"`;
-      if (E.slot != null) return `<line class="dz-asmedge dz-asmslot" ${ln} stroke="${isOn ? 'var(--accent)' : linked.has(key) ? '#1fb5a8' : '#c77dff'}" stroke-width="${isOn || linked.has(key) ? 5 : 4}"/><line class="dz-asmehit" data-edge="${key}" ${ln}><title>${esc(dzAsmName(S, p.o, p.i))}, slot ${E.slot + 1}. Drag to another part's edge to put that part in this slot</title></line>`;
-      if (A.cards[p.id]?.lost?.includes(i) && !linked.has(key)) return `<line class="dz-asmedge dz-asmlost" ${ln}/><line class="dz-asmehit" data-edge="${key}" ${ln}><title>${esc(dzAsmName(S, p.o, p.i))}, edge ${i + 1}: the part joined here was deleted. Join something else to it, or clear the mark in its Edge joints</title></line>`;
-      return `<line class="dz-asmedge" ${ln} stroke="${col}" stroke-width="${isOn || linked.has(key) ? 4 : j ? 3 : 2}"/><line class="dz-asmehit" data-edge="${key}" ${ln}><title>${esc(dzAsmName(S, p.o, p.i))}, edge ${i + 1}${j ? ': ' + DZ_ASM_JOINTS.find(x => x[0] === j)[1] : ''}. Drag to another part's edge to join them, click to set its joint</title></line>`; }).join('')
-      + p.g.edges.map((E, i) => { if (!ends.has(p.id + ':' + i)) return ''; const mx = (+X(E.a) + +X(E.b)) / 2, my = (+Y(E.a) + +Y(E.b)) / 2;
-        /* set in off the edge, towards the middle of the part, so the belt coming in does not cover it */
-        let ux = +X(p.g.c) - mx, uy = +Y(p.g.c) - my; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul; const lx = Math.max(26, Math.min(DZ_ASM_CW - 26, mx + ux * 17)), ly = Math.max(30, Math.min(DZ_ASM_CH - 12, my + uy * 17));
-        return `<g class="dz-asmelab" transform="translate(${r2(lx)} ${r2(ly)})"><rect x="-23" y="-9" width="46" height="18" rx="9"/><text y="0" text-anchor="middle" dominant-baseline="central">Edge ${i + 1}</text></g>`; }).join('');
+  const cards = P.map(p => { const c = dzAsmCard(A, p), g = dzAsmCardG(A, p), f = dzAsmFit(g), on = sel.card === p.id, X = (q) => r2(f.ox + q.x * f.k), Y = (q) => r2(f.oy + q.y * f.k), PL = dzAsmPlugs(A, p), pn = dzAsmName(S, p.o, p.i);
+    const d = g.rings.map(r => 'M' + r.map(q => X(q) + ' ' + Y(q)).join('L') + 'Z').join('');
+    /* on the shape: each edge and slot in its plug's colour */
+    const edges = g.edges.map((E, i) => { const key = p.id + ':' + i, j = c.j[i], q = PL[i], isOn = (on && sel.edge === i) || ends.has(key), lk = linked.has(key), ln = `x1="${X(E.a)}" y1="${Y(E.a)}" x2="${X(E.b)}" y2="${Y(E.b)}"`;
+      const tip = `${esc(pn)}, ${q ? q.lab + ' · ' + q.what + ' · ' + q.cn : 'edge ' + (i + 1)}${j && E.slot == null ? ': ' + DZ_ASM_JOINTS.find(x => x[0] === j)[1] : ''}. Drag from it, or its plug, to another part's to join them`;
+      if (A.cards[p.id]?.lost?.includes(i) && !lk) return `<line class="dz-asmedge dz-asmlost" ${ln}/><line class="dz-asmehit" data-edge="${key}" ${ln}><title>${esc(pn)}, ${q?.lab || 'edge ' + (i + 1)}: the part joined here was deleted. Join something else to it, or clear the mark in its Edge joints</title></line>`;
+      return (isOn ? `<line class="dz-asmedge" ${ln} stroke="var(--accent)" stroke-width="7"/>` : '') + `<line class="dz-asmedge ${E.slot != null ? 'dz-asmslot' : ''}" ${ln} stroke="${q?.col || 'var(--ink3)'}" stroke-width="${E.slot != null ? 4 : lk ? 4 : 3}"/><line class="dz-asmehit" data-edge="${key}" ${ln}><title>${tip}</title></line>`; }).join('');
+    /* the plugs: filled once something is plugged in, hollow while free, ringed when its belt or edge is picked */
+    const plugs = PL.map((q, i) => { if (!q) return ''; const key = p.id + ':' + i, lk = linked.has(key), isOn = (on && sel.edge === i) || ends.has(key), j = c.j[i], fs = Math.min(8.5, q.h - 3);
+      const lab = q.w >= 10 && q.h >= 8 ? `<text class="dz-plugt" x="${r2(q.x + q.w / 2)}" y="${r2(q.y + q.h / 2)}" font-size="${r2(fs)}" fill="${lk ? dzPlugInk(q.col) : q.col}">${q.w >= 20 || q.lab.length < 3 ? q.lab : q.lab.slice(1)}</text>` : '';
+      return `<g class="dz-plug ${lk ? 'in' : ''} ${isOn ? 'on' : ''}" data-edge="${key}"><title>${esc(q.lab + ' · ' + q.what + ' · ' + q.cn + (j && !q.slot ? ' · ' + DZ_ASM_JOINTS.find(x => x[0] === j)[1] : '') + (lk ? ' · plugged in' : ' · free') + '. Drag it to another part\'s plug to join them')}</title>`
+        + `<rect x="${r2(q.x)}" y="${r2(q.y)}" width="${r2(q.w)}" height="${r2(q.h)}" rx="3" fill="${lk ? q.col : '#1a1612'}" stroke="${isOn ? 'var(--accent)' : q.col}" stroke-width="${isOn ? 2.5 : 1.5}"/>${lab}</g>`; }).join('');
     const nm = dzAsmName(S, p.o, p.i);
     return `<g class="dz-asmcard ${on ? 'on' : ''} ${A.cards[p.id]?.hide ? 'hid' : ''} ${A.cards[p.id]?.off ? 'off' : ''}" data-card="${p.id}" transform="translate(${r2(c.x)} ${r2(c.y)})"><rect class="dz-asmbg" width="${DZ_ASM_CW}" height="${DZ_ASM_CH}" rx="8" stroke="${DZ_ASM_COL[c.type]}"/>
-      <rect x="1" y="1" width="${DZ_ASM_CW - 2}" height="20" rx="7" fill="${DZ_ASM_COL[c.type]}" opacity=".22"/><text x="8" y="15" class="dz-asmnm">${esc(nm.length > 16 ? nm.slice(0, 15) + '…' : nm)}</text><text x="${DZ_ASM_CW - 8}" y="15" text-anchor="end" class="dz-asmty">${c.flip ? 'Over · ' : ''}${c.rot ? c.rot + '° · ' : ''}${DZ_ASM_TYPES.find(t => t[0] === c.type)[1]}</text>
-      <path class="dz-asmshape" d="${d}" fill-rule="evenodd"/>${edges}
-      ${on ? `<g transform="translate(${DZ_ASM_CW - 58} -30)"><g class="dz-asmtool" data-cardrot="${p.id}"><title>Turn it 15°. Drag to turn it round in 15° steps, Shift-click to turn it back</title><rect width="26" height="24" rx="5"/><path d="M8.5 15.5a5.5 5.5 0 1 0 1.6-6.4"/><path d="M8.5 5.5v4h4"/></g>
+      <rect x="1" y="1" width="${DZ_ASM_CW - 2}" height="20" rx="7" fill="${DZ_ASM_COL[c.type]}" opacity=".22"/><text x="8" y="15" class="dz-asmnm">${esc(nm.length > 16 ? nm.slice(0, 15) + '…' : nm)}</text><text x="${DZ_ASM_CW - 8}" y="15" text-anchor="end" class="dz-asmty">${c.flip ? 'Over · ' : ''}${DZ_ASM_TYPES.find(t => t[0] === c.type)[1]}</text>
+      <path class="dz-asmshape" d="${d}" fill-rule="evenodd"/>${edges}${plugs}
+      ${on ? `<g transform="translate(${DZ_ASM_CW - 58} -30)">
         <g class="dz-asmtool ${c.sit ? 'on' : ''}" data-cardsit="${p.id}" transform="translate(-32 0)"><title>${c.sit ? 'Sits on another part: drag onto a different card to change it, click to stop it sitting' : 'Sit it on another part: drag onto that card, like a lid onto the Bottom'}</title><rect width="26" height="24" rx="5"/><path d="M6 7h14"/><path d="M13 9.5v7"/><path d="M10 13.5l3 3 3-3"/><path d="M6 19h14"/></g>
         <g class="dz-asmtool ${c.flip ? 'on' : ''}" data-cardflip="${p.id}" transform="translate(32 0)"><title>Turn it over, so the other side faces out</title><rect width="26" height="24" rx="5"/><path d="M13 4v16"/><path d="M10 8l-5 4 5 4zM16 8l5 4-5 4z"/></g></g>` : ''}</g>`; }).join('');
   svg.innerHTML = `<g>${links}${grips}${rides}${sits}</g>${cards}${SL ? `<g class="dz-asmtoplink">${links.match(/<g data-link="\d+" class="dz-beltj top">.*?<\/g>/)?.[0] || ''}</g>` : ''}<path id="dz-asmrub" class="dz-asmlink dz-asmrub" d=""/>`; }
@@ -1103,7 +1134,7 @@ function dzAsmStrip(S) { const ov = S._asmEl, el = ov && $('#dz-asmstrip', ov); 
     + (A.links?.length ? b('clearall', '1', 'wipe', 'Take every belt off every card, to start the build again. Undo brings them back') : '');
   const l = sel.link != null && A.links?.[sel.link], c = sel.card && A.cards?.[sel.card];
   if (l) h += `<span class="dz-asmstripd"></span>` + b('unlink', '1', 'trash', 'Remove the link (Delete). Undo brings it back');
-  else if (sel.card) h += `<span class="dz-asmstripd"></span>` + b('crot', '-15', 'turnl', 'Turn the card 15° left on the map (nothing moves in 3D)') + b('crot', '15', 'turnr', 'Turn the card 15° right on the map (nothing moves in 3D)') + (c?.sit ? b('sit', '', 'unsit', 'Stop it sitting on the other part') : '')
+  else if (sel.card) h += `<span class="dz-asmstripd"></span>` + (c?.sit ? b('sit', '', 'unsit', 'Stop it sitting on the other part') : '')
     + b('hide', c?.hide ? '0' : '1', c?.hide ? 'eyeoff' : 'eye', c?.hide ? 'Hidden in 3D: show this part again' : 'Hide this part in 3D, to see what is behind it. It stays joined', c?.hide ? 'on' : '')
     + ((A.links || []).some(l => l.a[0] === sel.card || l.b[0] === sel.card) ? b('cdetach', '1', 'detach', 'Take every belt off this card. It leaves the 3D view until a belt joins it again') : '');
   el.innerHTML = h; }
@@ -1111,7 +1142,7 @@ function dzAsmProps0(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S
   dzAsmStrip(S);
   const T = stp('T', 'Thick', +A.T || 3, 'The sheet thickness every part is made from', 1, 12, 0.5, 3);
   if (sel.link != null && A.links?.[sel.link]) { const l = A.links[sel.link], pa = by.get(l.a[0]), pb = by.get(l.b[0]);
-    const nm = (p, e) => p ? `${esc(dzAsmName(S, p.o, p.i))} ${e + 1}` : '?';
+    const nm = (p, e) => p ? `${esc(dzAsmName(S, p.o, p.i))} ${esc(dzAsmPlugs(A, p)[e]?.lab || 'edge ' + (e + 1))}` : '?';
     box.innerHTML = `<div class="dz-asmhd"><b>Link</b><span class="muted tiny" data-tip="From this part and edge to that one">${nm(pa, l.a[1])} → ${nm(pb, l.b[1])}</span></div>`
       + card('lfold', 'Fold', 'How far the second part folds up off the first: 90 stands it square, 0 lays it flat beside it. Everything joined on past it folds with it', stp('ang', 'Angle', l.ang ?? 90, 'The fold angle', 0, 180, 15, 90, '°')
         + hd('Line up', 'Where along the first edge the second edge sits, when they are not the same length') + seg('lal', l.al || '', [['', 'Middles', 'The middles of the two edges together'], ['a', 'Start', 'Flush at the start of the first edge'], ['b', 'End', 'Flush at the end of the first edge']])
@@ -1306,9 +1337,9 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
     if (d.kind === 'edge') { const A = dzAsmDoc(S), part = dzAsmParts(S).find(x => x.id === d.id), a = part && dzAsmEdgePt(A, part, d.e); if (!a) return;
       $('#dz-asmrub', svg).setAttribute('d', `M${r2(a.x)} ${r2(a.y)}C${r2(a.x + a.nx * 50)} ${r2(a.y + a.ny * 50)} ${r2(p.x)} ${r2(p.y)} ${r2(p.x)} ${r2(p.y)}`);
       /* the edge it would join if let go here lights up */
-      const hit = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.dataset?.edge && !x.dataset.edge.startsWith(d.id + ':')), key = hit?.dataset.edge || null;
-      if (key !== d.snapK) { svg.querySelectorAll('.dz-asmedge.snap').forEach(x => x.classList.remove('snap')); svg.querySelectorAll('.dz-asmcard.snapto').forEach(x => x.classList.remove('snapto'));
-        if (hit) { hit.previousElementSibling?.classList.add('snap'); hit.closest('[data-card]')?.classList.add('snapto'); } d.snapK = key; } } });
+      const hit = document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest?.('[data-edge]')).find(x => x && !x.dataset.edge.startsWith(d.id + ':')), key = hit?.dataset.edge || null;
+      if (key !== d.snapK) { svg.querySelectorAll('.dz-asmedge.snap,.dz-plug.snap').forEach(x => x.classList.remove('snap')); svg.querySelectorAll('.dz-asmcard.snapto').forEach(x => x.classList.remove('snapto'));
+        if (hit) { (hit.matches('.dz-plug') ? hit : hit.previousElementSibling)?.classList.add('snap'); hit.closest('[data-card]')?.classList.add('snapto'); } d.snapK = key; } } });
   const up = (e) => { const g = d; d = null; if (!g) return;
     if (g.kind === 'pan') { if (!g.moved) { U().sel = null; dzAsmDraw(S); } return; }
     if (g.kind === 'sit') { $('#dz-asmrub', svg)?.setAttribute('d', '');
@@ -1322,9 +1353,9 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
     if (g.kind === 'card') { if (g.moved) { S.undo.push(g.snap); if (S.undo.length > 100) S.undo.shift(); S.redo = []; dzSave(S); U().fast = false; dzAsmMapDraw(S); }
       else { U().sel = { card: g.id }; dzAsmMapDraw(S); dzAsmProps(S); dz3dHi(ov._3d, g.id); }
       $('[data-a="asm-undo"]', ov).disabled = !S.undo.length; return; }
-    if (g.kind === 'edge') { $('#dz-asmrub', svg)?.setAttribute('d', ''); svg.querySelectorAll('.dz-asmedge.snap').forEach(x => x.classList.remove('snap')); svg.querySelectorAll('.dz-asmcard.snapto').forEach(x => x.classList.remove('snapto'));
+    if (g.kind === 'edge') { $('#dz-asmrub', svg)?.setAttribute('d', ''); svg.querySelectorAll('.dz-asmedge.snap,.dz-plug.snap').forEach(x => x.classList.remove('snap')); svg.querySelectorAll('.dz-asmcard.snapto').forEach(x => x.classList.remove('snapto'));
       if (!g.moved) { U().sel = { card: g.id, edge: g.e }; dzAsmMapDraw(S); dzAsmProps(S); dz3dHi(ov._3d, g.id); return; }
-      const hit = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.dataset?.edge && !x.dataset.edge.startsWith(g.id + ':')); if (!hit) return;
+      const hit = document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest?.('[data-edge]')).find(x => x && !x.dataset.edge.startsWith(g.id + ':')); if (!hit) return;
       const [id2, i2] = hit.dataset.edge.split(':'), a = [g.id, g.e], b = [id2, +i2], same = (x, y) => x[0] === y[0] && x[1] === y[1];
       /* an edge joins one other edge: a new link from it takes the place of an old one */
       const M0 = window.THREE ? dzAsmModel(S) : null;
