@@ -1,6 +1,7 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 115, when: '2026-12-11', added: ['Book box: arrives on the Assemble map laid out as Sort lays it, so the Cover and Spine wall belts sit beside their cards instead of running off the edge of the view'], test: 'Send a Book box and open Assemble. The Cover should sit beside the Fore-edge wall with purple belts to it and to the Spine wall, all in view.' },
   { build: 114, when: '2026-12-11', added: ['Book box: the 3D view in New box and its step by step window now draws it, the cover bent round its walls'], test: 'Open New box, pick the Book box template and check the 3D view shows the book. Change its width and check the 3D follows.' },
   { build: 113, when: '2026-12-11', added: ['Assemble: a belt taken off a template and drawn again between the same edges goes back where it was', 'Assemble: belts use edge joints and a new Line up setting (Middles, Start, End) instead of hidden shifts', 'Assemble: any shift a belt still needs shows in its Nudge pad'], test: 'Send a box or cabinet to the map, take a belt off and draw it again between the same two edges. The part should land exactly where it was.' },
   { build: 112, when: '2026-12-11', added: [

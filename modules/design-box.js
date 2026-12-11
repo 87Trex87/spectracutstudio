@@ -2662,6 +2662,8 @@ async function dzBoxSend(el, s) { const P = el._box; if (!P || P.error) return;
   const name = `${kind} ${r2(s.w)}×${r2(s.h)}${s.kind === 'poly' ? '' : '×' + r2(s.d)}`;
   /* the parts arrive joined up on Assemble's map, as the app's 3D view has them */
   let asm = null; try { asm = await dzAsmFromModel(objs, (s.kind || 'box') === 'box' && s.lid === 'book' && !P.error ? { src: [{ e: P.e }] } : dzBox3dModel(s, P), (s.kind || 'box') === 'poly' ? { kind: 'poly', sides: Math.max(3, Math.min(12, +s.sides || 6)) } : (s.kind || 'box') === 'box' && s.lid !== 'book' ? { kind: 'cube' } : {}); } catch (err) { console.warn(err); }
+  /* a book box's parts in a grid leave the cover's belts running far round the map: it arrives laid out as Sort lays it */
+  if (asm && kind === 'Book box') try { dzAsmSort({ doc: { objs, asm } }, asm); } catch (err) { console.warn(err); }
   const id = await Rec.insert('designs', { name, sheet_w: W, sheet_h: H, machine_id: m?.id || null, doc: JSON.stringify(asm ? { objs, asm } : { objs }) });
   toast(`${name}: ${objs.length} parts sent to a new design.${W > (+m?.bed_w || 400) || H > (+m?.bed_h || 400) ? ' The sheet was made bigger than your bed to fit them all.' : ''}`, 3200);
   location.hash = '#design-edit/' + id; }
