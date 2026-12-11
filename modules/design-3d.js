@@ -239,6 +239,8 @@ function dz3dWire(el, V) { const box = V.box; let drag = null;
   box.addEventListener('click', (e) => { const b = e.target.closest('[data-3d],[data-3dc]'); if (!b) return;
     if (b.dataset['3dc']) { localStorage.setItem('scs_3d_col', b.dataset['3dc']); V.mat?.color.set(b.dataset['3dc']); return V.draw?.(); }
     const a = b.dataset['3d'];
+    /* opening, closing or resetting lets go of the picked part first: its edge strips would be rebuilt on every frame */
+    if ((a === 'open' || a === 'tray' || a === 'reset') && V.hiId) V.onPick ? V.onPick(null) : dz3dHi(V, null);
     if (a === 'open') V.open = V.open ? 0 : 1; if (a === 'tray') V.tray = V.tray ? 0 : 1;
     if (a === 'reset') { V.open = 0; V.tray = 0; if (V.scene) dz3dFit(V); }
     $('[data-3d="open"]', box).textContent = V.open ? 'Close' : 'Open'; $('[data-3d="tray"]', box).textContent = V.tray ? 'Tray back' : 'Tray'; V.draw?.(); }); }
