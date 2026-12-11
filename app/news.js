@@ -1,6 +1,15 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 110, when: '2026-12-11', added: [
+    'Assemble: every Box maker and Cabinet maker template now arrives joined the way you would join it by hand, with belts and Sits on, so taking the app placing away gives the same build.',
+    'Assemble: hinged and sliding lids arrive belted to the wall they hinge or slide from.',
+    'Assemble: a lift-off lid rim Sits on its lid, under it. Each drawer Sits on the part under it in the carcass, slid into its opening, and an overlay drawer face is belted to its drawer.',
+    'Assemble: a Rounded box wall is belted to the Bottom by its first straight stretch.',
+    'Assemble: a Book box now arrives assembled. Its cover is a Flex bend part with a hinge bend at the spine, so Open opens the book, and its walls stand on the cover.',
+    'Assemble: a part that Sits on another can now be raised or sunk with Up, along with everything joined to it.',
+    'Assemble: a part held only by Sits on lies inside down, or inside up when its card is Turned over.',
+  ], test: 'Send a Book box, a Rounded box and a Dresser to designs and open Assemble on each. Press Open in 3D.' },
   { build: 109, when: '2026-12-11', added: [
     'Assemble: Find the bends in the Set bends window finds the bends for you. Each run of living hinge slits cut in the shape, and each Flex cut drawn over it, becomes a bend that covers it exactly, replacing any bend already sitting there.',
     'Assemble: a new hinge or corner bend now goes in the middle of the widest free stretch, so it no longer lands on top of the others.',
