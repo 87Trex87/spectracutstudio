@@ -704,6 +704,16 @@ function dzAsmAutoClose(S, A, ids) { if (!window.THREE) return 0; let M; try { M
         const mid = b.a.clone().add(b.b).multiplyScalar(0.5).sub(a.a), dist = mid.clone().addScaledVector(a.dir, -mid.dot(a.dir)).length(); if (dist > T * 1.6) return;
         const t1 = b.a.clone().sub(a.a).dot(a.dir), t2 = b.b.clone().sub(a.a).dot(a.dir), ov = Math.min(Math.max(t1, t2), a.L) - Math.max(Math.min(t1, t2), 0);
         if (ov >= 0.5 * Math.min(a.L, b.L)) cand.push({ a: [id, x], b: [q.id, y], dist }); }); }); } }
+  /* notches too: a notch of a part on the new belt that now lies on the same line as a free notch of a crossing part
+     (the two halves of one cross-halving joint, end to end or overlapping) is belted to it, so belting one divider
+     into a grid joins its other crossings */
+  const nl = (id) => { const p = by.get(id), pl = M.placed.get(id); if (!p || !pl || p.bends?.length || moving(id)) return []; const m = pl.m;
+    return p.g.edges.map((E, i) => { if (E.slot == null || busy.has(id + ':' + i)) return null; const a = V3(E.a.x, E.a.y, 0).applyMatrix4(m), b = V3(E.b.x, E.b.y, 0).applyMatrix4(m), L = a.distanceTo(b); return L < 1 ? null : { i, a, b, c: a.clone().add(b).multiplyScalar(0.5), dir: b.clone().sub(a).normalize(), L }; }).filter(Boolean); };
+  const ecOf = (id) => V3(0, 0, 0).setFromMatrixColumn(M.placed.get(id).m, 2).normalize();
+  for (const id of new Set(ids)) { const Na = nl(id); if (!Na.length) continue;
+    for (const q of P) { if (q.id === id) continue; const Nb = nl(q.id); if (!Nb.length || Math.abs(ecOf(id).dot(ecOf(q.id))) > 0.3) continue;
+      for (const a of Na) for (const b of Nb) { if (Math.abs(a.dir.dot(b.dir)) < 0.98) continue; const v = b.c.clone().sub(a.c), off = v.clone().addScaledVector(a.dir, -v.dot(a.dir)).length(), al = Math.abs(v.dot(a.dir));
+        if (off <= T * 1.6 && al <= (a.L + b.L) / 2 + T) cand.push({ a: [id, a.i], b: [q.id, b.i], dist: off + al * 0.01 }); } } }
   cand.sort((u, v) => u.dist - v.dist); const used = new Set(); let n = 0;
   for (const c of cand) { const ka = c.a.join(':'), kb = c.b.join(':'); if (used.has(ka) || used.has(kb)) continue; used.add(ka); used.add(kb); A.links.push({ a: c.a, b: c.b, ang: 90, auto: 1 }); n++; }
   return n; }
