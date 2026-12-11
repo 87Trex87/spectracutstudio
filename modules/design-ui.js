@@ -79,7 +79,7 @@ function dzCtx(S) {
   if (S.tool === 'joint') tool = dzJointBar(S);
   if (S.tool === 'corner') tool = dzCnBar(S);
   if (S.tool === 'contour') tool = dzCtBar(S);
-  if (S.tool === 'node' && o?.t === 'path') tool = `<span class="dz-lbl">Nodes</span>${dzB('n-corner', 'nCorner', 'Corner: the handles move on their own')}${dzB('n-smooth', 'nSmooth', 'Smooth: the handles stay in line')}${dzB('n-even', 'nEven', 'Even: in line and the same length')}
+  if (S.tool === 'node' && dzNodeObj(S)?.t === 'path') tool = `<span class="dz-lbl">Nodes</span>${dzB('n-corner', 'nCorner', 'Corner: the handles move on their own')}${dzB('n-smooth', 'nSmooth', 'Smooth: the handles stay in line')}${dzB('n-even', 'nEven', 'Even: in line and the same length')}
     ${dzB('n-line', 'nLine', 'Straight: no handles')}${dzB('n-all', 'nAll', 'Pick every node (Ctrl+A)')}${sep}${dzB('n-add', 'nAdd', 'Add a node in the middle of the next segment')}${dzB('n-del', 'nDel', 'Delete the node (Del)')}
     ${dzB('n-simp', 'nSimp', 'Simplify: fewer nodes, the same shape (tap again for simpler)')}${dzB('n-break', 'nBreak', 'Break the path at this node')}${dzB('n-close', 'nClose', 'Close the path (K)')}
     ${dzB('n-rev', 'nRev', 'Reverse the direction')}${dzB('n-join', 'nJoin', 'Join this end to the nearest other end')}${sep}${dzB('n-snap', 'nSnap', 'Snap nodes: a dragged node catches on nodes and paths (Alt drags free)', dzNSnap().on ? 'on' : '')}${dzB('n-snapo', 'nSnapO', 'What nodes snap to')}`;

@@ -116,7 +116,7 @@ function dzHandles(S) {
   const h = $('#dz-h', S.el); if (!h) return; const L = dzObjs(S); if (!L.length) { h.innerHTML = ''; h.removeAttribute('transform'); return; }
   const k = dzPx(S), hs = 7 * k, one = L.length === 1 && L[0].t !== 'path' ? L[0] : null;
   if (S.tool === 'corner') { h.removeAttribute('transform'); h.innerHTML = dzCnHandles(S, k); dzCnDraw(S); return; }
-  if (S.tool === 'node' && L.length === 1 && L[0].t === 'path') { h.removeAttribute('transform'); h.innerHTML = dzNodeHandles(S, L[0], k); return; }
+  if (S.tool === 'node' && L.every(o => o.t === 'path')) { h.removeAttribute('transform'); h.innerHTML = dzNodeHandles(S, dzNodeObj(S), k); return; }
   const b = one ? { x: 0, y: 0, w: one.w, h: one.h } : dzBoxOf(L);
   if (one) h.setAttribute('transform', dzTf(one)); else h.removeAttribute('transform');
   const groups = !one ? L.map(dzBounds).map(q => `<rect class="dz-sel thin" x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}"/>`).join('') : '';
