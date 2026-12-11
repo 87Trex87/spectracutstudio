@@ -965,31 +965,41 @@ function dzAsmOpen(S) { if ($('#dz-asm', S.el)) return;
   $('#dz', S.el).append(ov); S._asmEl = ov;
   dzAsmWire(S, ov); dzAsmFitView(S); dzAsmDraw(S);
   if (!S.doc.asm?.kind && !S.doc.asm?.links?.length) dzAsmKindAsk(S); }
-/* Sort: every group laid out as an unfolded net. A part goes beside the edge it hangs off, turned (in 15° steps) so
-   its own edge faces that one; where that spot is taken it moves on outwards. Groups side by side, loose parts below.
-   Turning a card is for the map only, so nothing moves in 3D. */
+/* Sort: every group laid out so its belts run short and straight, plug to plug. Starting from the part with most
+   joins (a Floor first), each part joined to what is placed goes to the spot, all round what is placed, where its
+   belts would be shortest, and where no belt has to leave its plug backwards to go round a card. Side plugs are
+   lined up level where they can be, so a notch to notch belt runs straight across. Groups side by side, loose parts
+   below. Nothing moves in 3D. */
 function dzAsmSort(S, A) { const parts = dzAsmParts(S), by = new Map(parts.map(p => [p.id, p])), links = (A.links || []).filter(l => by.get(l.a[0])?.g.edges[l.a[1]] && by.get(l.b[0])?.g.edges[l.b[1]] && l.a[0] !== l.b[0]);
-  const gS = (p) => dzAsmSlotted(S._asmGeo.get(p.o), A.cards[p.id]?.slots), base = (p) => dzAsmXf(gS(p), 0, !!A.cards[p.id]?.flip), W = DZ_ASM_CW, Hc = Math.max(DZ_ASM_CH, ...parts.map(dzAsmCH)), gap = 84;
+  const W = DZ_ASM_CW, gap = 60, Hof = new Map(parts.map(p => [p.id, dzAsmCH(p)])), Hc = Math.max(DZ_ASM_CH, ...Hof.values()), PL = new Map(parts.map(p => [p.id, dzAsmPlugs(A, p)]));
   const deg = (id) => links.filter(l => l.a[0] === id || l.b[0] === id).length, rank = (p) => (dzAsmCard(A, p).type === 'floor' ? 1000 : 0) + deg(p.id);
   const done = new Set(); let gx = 10; const loose = [];
-  const outN = (g, e) => { const E = g.edges[e], mx = (E.a.x + E.b.x) / 2, my = (E.a.y + E.b.y) / 2, L = E.L || 1; let nx = (E.b.y - E.a.y) / L, ny = -(E.b.x - E.a.x) / L;
-    if ((g.c.x - mx) * nx + (g.c.y - my) * ny > 0) { nx = -nx; ny = -ny; } return { nx, ny }; };
   for (const r of parts.slice().sort((a, b) => rank(b) - rank(a))) { if (done.has(r.id)) continue;
     if (!deg(r.id)) { loose.push(r); done.add(r.id); continue; }
-    const pos = new Map([[r.id, { x: 0, y: 0, rot: A.cards[r.id]?.rot || 0 }]]); done.add(r.id); const q = [r.id];
-    const hit = (x, y) => [...pos.values()].some(p => Math.abs(p.x - x) < W + 10 && Math.abs(p.y - y) < Hc + 10);
-    while (q.length) { const id = q.shift(), pp = pos.get(id), pg = dzAsmXf(gS(by.get(id)), pp.rot, !!A.cards[id]?.flip);
+    const pos = new Map([[r.id, { x: 0, y: 0 }]]); done.add(r.id); const q = [r.id];
+    const hit = (x, y, h) => [...pos].some(([id, p]) => x < p.x + W + 24 && p.x < x + W + 24 && y < p.y + Hof.get(id) + 24 && p.y < y + h + 24);
+    /* a belt's likely length from a plug at P1 leaving along n1 to one at P2 leaving along n2, dear when either has to go backwards */
+    const run = (id1, e1, x1, y1, id2, e2, x2, y2) => { const a = PL.get(id1)[e1], b = PL.get(id2)[e2]; if (!a || !b) return 0;
+      const ax = x1 + a.ax, ay = y1 + a.ay, bx = x2 + b.ax, by2 = y2 + b.ay, vx = bx - ax, vy = by2 - ay;
+      let c = Math.abs(vx) + Math.abs(vy); if (vx * a.nx + vy * a.ny < 0) c += 2 * (W + Hc); if (-vx * b.nx - vy * b.ny < 0) c += 2 * (W + Hc); return c; };
+    while (q.length) { const id = q.shift();
       for (const l of links) { const mine = l.a[0] === id ? [l.a, l.b] : l.b[0] === id ? [l.b, l.a] : null; if (!mine || done.has(mine[1][0])) continue;
-        const ch = by.get(mine[1][0]), n = outN(pg, mine[0][1]), cn = outN(base(ch), mine[1][1]);
-        /* turn the child so its edge's outward side points back at the parent */
-        let rot = (Math.atan2(-n.ny, -n.nx) - Math.atan2(cn.ny, cn.nx)) * 180 / Math.PI; rot = ((Math.round(rot / 15) * 15) % 360 + 360) % 360;
-        const ax = Math.abs(n.nx) > Math.abs(n.ny) ? Math.sign(n.nx) : 0, ay = ax ? 0 : Math.sign(n.ny), sx = ax * (W + gap), sy = ay * (Hc + gap);
-        let x = pp.x + sx, y = pp.y + sy; for (let k = 0; k < 12 && hit(x, y); k++) { if (ax) y += (k % 2 ? -1 : 1) * (k + 1) * (Hc + gap) * 0.5; else x += (k % 2 ? -1 : 1) * (k + 1) * (W + gap) * 0.5; if (!hit(x, y)) break; }
-        pos.set(ch.id, { x, y, rot }); done.add(ch.id); q.push(ch.id); } }
+        const ch = mine[1][0], h = Hof.get(ch), pp = pos.get(id), cands = [];
+        for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (i || j) cands.push([pp.x + i * (W + gap), pp.y + j * (Hc + gap) / 2]);
+        /* side plugs level with each other, card beside card */
+        for (const L of links) { const m2 = L.a[0] === ch ? [L.a, L.b] : L.b[0] === ch ? [L.b, L.a] : null; if (!m2 || !pos.has(m2[1][0])) continue; const o = pos.get(m2[1][0]), qa = PL.get(m2[1][0])[m2[1][1]], qc = PL.get(ch)[m2[0][1]];
+          if (qa && qc && qa.nx && qc.nx) for (const k of [-1, 1]) cands.push([o.x + k * (W + gap), o.y + qa.ay - qc.ay]); }
+        let best = null, bs = Infinity;
+        for (const [x, y] of cands) { if (hit(x, y, h)) continue; let sc = 0.15 * (Math.abs(x - pp.x) + Math.abs(y - pp.y));
+          for (const L of links) { const m2 = L.a[0] === ch ? [L.a, L.b] : L.b[0] === ch ? [L.b, L.a] : null; if (!m2 || !pos.has(m2[1][0])) continue; const o = pos.get(m2[1][0]);
+            sc += run(ch, m2[0][1], x, y, m2[1][0], m2[1][1], o.x, o.y); }
+          if (sc < bs) { bs = sc; best = [x, y]; } }
+        if (!best) { let x = pp.x + W + gap; while (hit(x, pp.y, h)) x += W + gap; best = [x, pp.y]; }
+        pos.set(ch, { x: best[0], y: best[1] }); done.add(ch); q.push(ch); } }
     const xs = [...pos.values()].map(p => p.x), ys = [...pos.values()].map(p => p.y), x0 = Math.min(...xs), y0 = Math.min(...ys);
-    for (const [id, p] of pos) { const c = A.cards[id] ||= {}; c.x = Math.round((gx + p.x - x0) / 10) * 10; c.y = Math.round((10 + p.y - y0) / 10) * 10; if (p.rot) c.rot = p.rot; else delete c.rot; }
+    for (const [id, p] of pos) { const c = A.cards[id] ||= {}; c.x = r2(gx + p.x - x0); c.y = r2(10 + p.y - y0); }
     gx += Math.max(...xs) - x0 + W + 80; }
-  const ly = Math.max(10, ...parts.filter(p => !loose.includes(p)).map(p => (A.cards[p.id]?.y ?? 0) + Hc + 60));
+  const ly = Math.max(10, ...parts.filter(p => !loose.includes(p)).map(p => (A.cards[p.id]?.y ?? 0) + Hof.get(p.id) + 60));
   loose.forEach((p, k) => { const c = A.cards[p.id] ||= {}; c.x = 10 + (k % 6) * (W + 30); c.y = ly + Math.floor(k / 6) * (Hc + 30); }); }
 function dzAsmSplit(ov, r) { r = Math.max(0.15, Math.min(0.85, r || 0.5)); ov._split = Math.round(r * 1000) / 1000; ov.style.setProperty('--asm-a', r + 'fr'); ov.style.setProperty('--asm-b', (1 - r) + 'fr'); ov._3d?.draw?.(); }
 function dzAsmClose(S) { const ov = S._asmEl; if (ov) { (ov._off || []).forEach(f => { try { f(); } catch {} }); dz3dFree(ov); ov.remove(); } S._asmEl = null; S.asmUI = null; }
