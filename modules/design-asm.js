@@ -386,7 +386,7 @@ function dzAsmRouter(rects) { const G = DZ_BELT_G, M = 120, DX = [1, 0, -1, 0], 
         if (block[nc] && nc !== b.c) continue; const u = used[nc], hz = nd % 2 === 0;
         /* beside a belt running the same way: dearer too, so they spread out */
         const s1 = hz ? (nj > 0 ? used[nc - W] : 0) | (nj < H - 1 ? used[nc + W] : 0) : (ni > 0 ? used[nc - 1] : 0) | (ni < W - 1 ? used[nc + 1] : 0), side = s1 & (hz ? 1 : 2);
-        const ng = g0 + 1 + (nd !== d ? 3 : 0) + ((u & (hz ? 1 : 2)) ? 25 : 0) + ((u & (hz ? 2 : 1)) ? 4 : 0) + (near[nc] ? 1.5 : 0) + (side ? 1.5 : 0), nk = nc * 4 + nd;
+        const ng = g0 + 1 + (nd !== d ? 3 : 0) + ((u & (hz ? 1 : 2)) ? 9 : 0) + ((u & (hz ? 2 : 1)) ? 4 : 0) + (near[nc] ? 1.5 : 0) + (side ? 1.5 : 0), nk = nc * 4 + nd;
         if (ng < g[nk]) { g[nk] = ng; from[nk] = k; push(ng + h(nc), nk); } } }
     if (end < 0) return null; const cells = []; for (let k = end; k >= 0; k = from[k]) cells.push(k >> 2); return cells.reverse(); }
   /* a belt from (ax, ay) leaving along ad to (bx, by) arriving from bd: its corner points, and a bridge wherever it
@@ -1032,8 +1032,12 @@ function dzAsmMapDraw(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(
     return `<path class="dz-belt-base" d="${d}"/><path class="dz-belt-top ${on ? 'on' : ''}" d="${d}"/>${arrows(rev ? pts.slice().reverse() : pts)}` + br.map(q => { const L = DZ_BELT_G * 1.3, W = DZ_BELT_G * 1.1, seg = q.hz ? `M${r2(q.x - W)} ${r2(q.y)}L${r2(q.x + W)} ${r2(q.y)}` : `M${r2(q.x)} ${r2(q.y - W)}L${r2(q.x)} ${r2(q.y + W)}`;
       return `<path class="dz-bridge-gap" d="${seg}"/><path class="dz-belt-base" d="${seg}"/><path class="dz-belt-top ${on ? 'on' : ''}" d="${seg}"/>`; }).join(''); };
   const fromB = dzAsmFoldFrom(A, P);
-  const links = (A.links || []).map((l, i) => { const pa = by.get(l.a[0]), pb = by.get(l.b[0]); const a = pa && dzAsmEdgePt(A, pa, l.a[1]), b = pb && dzAsmEdgePt(A, pb, l.b[1]); if (!a || !b) return '';
-    const { pts, br } = lay(a.x, a.y, dirOf(a.nx, a.ny), b.x, b.y, dirOf(b.nx, b.ny)), d = dOf(pts);
+  /* the shortest belts are laid first, so they take the straight lanes and only the long ones go round */
+  const BE = (A.links || []).map(l => { const pa = by.get(l.a[0]), pb = by.get(l.b[0]); return [pa && dzAsmEdgePt(A, pa, l.a[1]), pb && dzAsmEdgePt(A, pb, l.b[1])]; }), LR = [];
+  BE.map((e, i) => [i, e[0] && e[1] ? Math.abs(e[0].x - e[1].x) + Math.abs(e[0].y - e[1].y) : Infinity]).sort((x, y) => x[1] - y[1] || x[0] - y[0])
+    .forEach(([i]) => { const [a, b] = BE[i]; if (a && b) LR[i] = lay(a.x, a.y, dirOf(a.nx, a.ny), b.x, b.y, dirOf(b.nx, b.ny)); });
+  const links = (A.links || []).map((l, i) => { const pa = by.get(l.a[0]), pb = by.get(l.b[0]), [a, b] = BE[i]; if (!a || !b || !LR[i]) return '';
+    const { pts, br } = LR[i], d = dOf(pts);
     const mt = pa.g.edges[l.a[1]]?.slot != null || pb.g.edges[l.b[1]]?.slot != null, ht = dzAsmCard(A, pa).type === 'door' || dzAsmCard(A, pb).type === 'door';
     const qa = dzAsmPlugs(A, pa)[l.a[1]], qb = dzAsmPlugs(A, pb)[l.b[1]], bead = (q, P) => q ? `<rect class="dz-beltbead" x="${r2(P.x + P.nx * 7 - 4)}" y="${r2(P.y + P.ny * 7 - 4)}" width="8" height="8" rx="2" fill="${q.col}"/>` : '';
     /* sleeves: each end of the belt in its plug's colour, like a wiring loom, so a cable can be followed by colour */
