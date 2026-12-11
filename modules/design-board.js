@@ -298,6 +298,7 @@ function dzWire(S) {
     if (/^pcl-/.test(e.target.id)) { const k = e.target.id.slice(4); dzPenOptSet(k, k === 'close' ? e.target.checked : +e.target.value); return; }
     if (/^jt-/.test(e.target.id)) { const J = dzJoint(S), k = e.target.id.slice(3), v = matNum(e.target.value);
       if (v != null && (v > 0 || ((k === 'fit' || k === 'inset') && v >= 0))) J[k] = v; else e.target.value = J[k]; S.jhover = null; dzJtDraw(S); return dzSave(S); }
+    if (e.target.dataset.nv && !ro) return dzNodeVal(S, e.target.dataset.nv, matNum(e.target.value));
     const hb = e.target.dataset.hb; if (hb && !ro && S.sel.length > 1) { const v = matNum(e.target.value), L = dzObjs(S), B = dzBoxOf(L); if (v == null) return; dzPush(S);
       const byId = new Map(snapL().map(x => [x.id, x]));
       if (hb === 'x' || hb === 'y') for (const o of L) dzMoveObj(o, byId.get(o.id), hb === 'x' ? v - B.x : 0, hb === 'y' ? v - B.y : 0);
@@ -375,7 +376,7 @@ function dzWire(S) {
     if (drag.pencil) return dzPclMove(S, e, p, drag);
     if (drag.pen) return dzPenMove(S, e, p, drag);
     if (drag.make || drag.box === true) { drag.cur = drag.make ? dzSnapPt(S, p, null, e) : p; dzGhost(S, drag); return; }
-    if (drag.nbox || drag.nn || drag.nh || drag.nseg) return dzNodeMove(S, e, p, drag);
+    if (drag.nbox || drag.nn || drag.nh || drag.nseg || drag.nt) return dzNodeMove(S, e, p, drag);
     const L = dzObjs(S), byId = new Map(drag.L0.map(x => [x.id, x]));
     if (drag.move) { let dx = p.x - drag.p0.x, dy = p.y - drag.p0.y; if (dzMod(S, e, 'shift')) Math.abs(dx) > Math.abs(dy) ? dy = 0 : dx = 0; else { S._snapPts = null; [dx, dy] = dzSnapMove(S, drag.L0, dx, dy, e); } for (const o of L) dzMoveObj(o, byId.get(o.id), dx, dy); }
     else if (drag.h === 'rot') { const b = drag.box || dzBounds(drag.L0[0]), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
@@ -403,7 +404,7 @@ function dzWire(S) {
     if (d.corner) return dzCnUp(S, d);
     if (d.contour) return dzCtUp(S, d);
     if (d.meas) { dzPanel(S); return; }
-    if (d.nbox || d.nn || d.nh || d.nseg) return dzNodeUp(S, d);
+    if (d.nbox || d.nn || d.nh || d.nseg || d.nt) return dzNodeUp(S, d);
     if (d.pencil) return dzPclUp(S, d);
     if (d.make) { $('#dz-ghost', svg)?.remove(); dzMake(S, d.make, d.p0, d.moved ? d.cur : null); setTool('select'); return; }
     if (d.box === true) { $('#dz-ghost', svg)?.remove(); if (!d.moved) return; const x0 = Math.min(d.p0.x, d.cur.x), x1 = Math.max(d.p0.x, d.cur.x), y0 = Math.min(d.p0.y, d.cur.y), y1 = Math.max(d.p0.y, d.cur.y);

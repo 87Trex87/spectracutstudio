@@ -32,6 +32,7 @@ const DZ_IC = {
   nLine: '<path d="M4 18L20 6"/><rect x="10" y="10" width="4" height="4"/>', nAll: '<rect x="4" y="4" width="4" height="4"/><rect x="16" y="4" width="4" height="4"/><rect x="4" y="16" width="4" height="4"/><rect x="16" y="16" width="4" height="4"/>',
   nSimp: '<path d="M3 17c2-6 4 2 6-4s3 3 5-3 3 4 7-3"/><path d="M3 21h18"/>', nBreak: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8 8l12 12M8 16L20 4"/>',
   nSnap: '<path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 7h4M14 7h4"/>', nSnapO: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+  nTx: '<rect x="5" y="5" width="14" height="14" stroke-dasharray="3 2"/><rect x="3" y="3" width="4" height="4"/><rect x="17" y="17" width="4" height="4"/>',
   nClose: '<circle cx="12" cy="12" r="8"/>', nRev: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', nJoin: '<path d="M4 12h6M14 12h6"/><circle cx="12" cy="12" r="2"/>',
   nAdd: '<path d="M4 18C8 6 16 18 20 6"/><path d="M12 3v6M9 6h6"/>', nDel: '<path d="M4 18C8 6 16 18 20 6"/><path d="M9 4l6 6M15 4l-6 6"/>'
 };
@@ -79,10 +80,10 @@ function dzCtx(S) {
   if (S.tool === 'joint') tool = dzJointBar(S);
   if (S.tool === 'corner') tool = dzCnBar(S);
   if (S.tool === 'contour') tool = dzCtBar(S);
-  if (S.tool === 'node' && dzNodeObj(S)?.t === 'path') tool = `<span class="dz-lbl">Nodes</span>${dzB('n-corner', 'nCorner', 'Corner: the handles move on their own')}${dzB('n-smooth', 'nSmooth', 'Smooth: the handles stay in line')}${dzB('n-even', 'nEven', 'Even: in line and the same length')}
+  if (S.tool === 'node' && dzNodeObj(S)?.t === 'path') tool = `<span class="dz-lbl" data-tip="Shift or Ctrl + tap a node: add it. Shift + tap another path: edit it too. Tab: next node. Ctrl+I: invert. Ctrl+Shift+A: all on these paths. Space: pan. Alt: no snapping. Shift while dragging: angle steps">Nodes</span>${dzB('n-corner', 'nCorner', 'Corner: the handles move on their own')}${dzB('n-smooth', 'nSmooth', 'Smooth: the handles stay in line')}${dzB('n-even', 'nEven', 'Even: in line and the same length')}
     ${dzB('n-line', 'nLine', 'Straight: no handles')}${dzB('n-all', 'nAll', 'Pick every node (Ctrl+A)')}${sep}${dzB('n-add', 'nAdd', 'Add a node in the middle of the next segment')}${dzB('n-del', 'nDel', 'Delete the node (Del)')}
     ${dzB('n-simp', 'nSimp', 'Simplify: fewer nodes, the same shape (tap again for simpler)')}${dzB('n-break', 'nBreak', 'Break the path at this node')}${dzB('n-close', 'nClose', 'Close the path (K)')}
-    ${dzB('n-rev', 'nRev', 'Reverse the direction')}${dzB('n-join', 'nJoin', 'Join this end to the nearest other end')}${sep}${dzB('n-snap', 'nSnap', 'Snap nodes: a dragged node catches on nodes and paths (Alt drags free)', dzNSnap().on ? 'on' : '')}${dzB('n-snapo', 'nSnapO', 'What nodes snap to')}`;
+    ${dzB('n-rev', 'nRev', 'Reverse the direction')}${dzB('n-join', 'nJoin', 'Join this end to the nearest other end')}${sep}${dzB('n-snap', 'nSnap', 'Snap nodes: a dragged node catches on nodes and paths (Alt drags free)', dzNSnap().on ? 'on' : '')}${dzB('n-snapo', 'nSnapO', 'What nodes snap to')}${dzB('n-tx', 'nTx', 'Transform box: scale or turn the picked nodes (Shift keeps proportions, or steps the angle)', dzNSnap().tx ? 'on' : '')}${(S.nsel?.size || 0) > 1 ? sep + [['l', 'al', 'Left'], ['c', 'ac', 'Centre'], ['r', 'ar', 'Right'], ['t', 'at', 'Top'], ['m', 'am', 'Middle'], ['b', 'ab', 'Bottom']].map(([q, ic, l]) => dzB('n-al-' + q, ic, 'Line the picked nodes up: ' + l)).join('') + ((S.nsel?.size || 0) > 2 ? dzB('n-dx', 'sx', 'Space the picked nodes evenly across') + dzB('n-dy', 'sy', 'Space the picked nodes evenly down') : '') : ''}`;
   if (!L.length || ro) { c.innerHTML = tool || `<span class="dz-hint">${ro ? 'Read-only.' : 'Select something to see its tools here. Pick a tool on the left to draw.'}</span>`; return; }
   const al = [['l', 'al', 'Left'], ['c', 'ac', 'Centre'], ['r', 'ar', 'Right'], ['t', 'at', 'Top'], ['m', 'am', 'Middle'], ['b', 'ab', 'Bottom']].map(([k, ic, l]) => `<button type="button" class="dz-ib" data-al="${k}" data-tip="Align: ${l}${many ? '' : ' of the sheet'}">${dzI(ic)}</button>`).join('');
   const parts = `<details class="dz-menu"><summary class="dz-tb" data-tip="Laser part tools">${dzI('laser')}<span>Laser</span>${dzI('menu')}</summary><div class="dz-pop">${DZ_PARTS.filter(([k]) => k !== 'p-split' || many).map(([k, l, t]) => `<button type="button" data-a="${k}" data-tip="${esc(t)}">${l}</button>`).join('')}</div></details>`;
@@ -144,6 +145,8 @@ function dzHud(S) {
   const h = $('#dz-hud', S.el), L = dzObjs(S); if (!h) return;
   const pc = $('#dz-pct', S.el); if (pc && S.view) pc.textContent = Math.round(100 / dzPx(S) / (96 / 25.4)) + '%';
   if (!L.length) { h.innerHTML = `<span class="dz-hint">${S.rec.sheet_w} × ${S.rec.sheet_h} mm sheet</span>`; return; }
+  if (S.tool === 'node' && S.nsel?.size) { const B = dzNodeBox(dzNodeObj(S), S); if (B) { const g = (k, v, t) => `<label class="dz-num" data-tip="${t}"><span>${k.toUpperCase()}</span><input inputmode="decimal" data-nv="${k}" value="${r2(v)}"></label>`;
+    h.innerHTML = (B.n === 1 ? g('x', B.x, 'The node: across from the left') + g('y', B.y, 'The node: down from the top') : g('x', B.x, 'Picked nodes: left edge') + g('y', B.y, 'Picked nodes: top edge') + g('w', B.w, 'Picked nodes: width, stretched from the left') + g('h', B.h, 'Picked nodes: height, stretched from the top')) + `<span class="dz-u">mm · ${B.n} node${B.n > 1 ? 's' : ''}</span>`; return; } }
   const b = dzBoxOf(L), f = (k, v, t, dis) => `<label class="dz-num" data-tip="${t}"><span>${k.toUpperCase()}</span><input inputmode="decimal" data-hb="${k}" value="${r2(v)}" ${dis ? 'disabled' : ''}></label>`;
   h.innerHTML = f('x', b.x, 'Across from the left of the sheet') + f('y', b.y, 'Down from the top of the sheet') + f('w', b.w, 'Width') + f('h', b.h, 'Height') + '<span class="dz-u">mm</span>';
 }

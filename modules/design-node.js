@@ -32,6 +32,10 @@ function dzNodeHandles(S, o, k) {
     if (!corner && on) for (const [hi, hx, hy] of [[1, n[2], n[3]], [2, n[4], n[5]]]) if (hx !== n[0] || hy !== n[1]) out += `<line class="dz-hl" x1="${n[0]}" y1="${n[1]}" x2="${hx}" y2="${hy}"/><circle class="dz-hd hnd" data-n="${si},${ni},${hi}" cx="${hx}" cy="${hy}" r="${hs * 0.55}"/>`;
     out += n[6] ? `<circle class="dz-hd node ${on ? 'on' : ''}" data-n="${si},${ni},0" cx="${n[0]}" cy="${n[1]}" r="${hs * 0.58}"/>` : `<rect class="dz-hd node ${on ? 'on' : ''}" data-n="${si},${ni},0" x="${n[0] - hs / 2}" y="${n[1] - hs / 2}" width="${hs}" height="${hs}"/>`;
     if (!s.z && (ni === 0 || ni === s.p.length - 1)) out += `<circle class="dz-end" cx="${n[0]}" cy="${n[1]}" r="${hs * 1.05}"/>`; }));
+  const B = !corner && S.tool === 'node' && dzNSnap().tx ? dzNodeBox(o, S) : null;
+  if (B && B.n > 1 && (B.w > 0.01 || B.h > 0.01)) { const m = 6 * k, x0 = B.x - m, y0 = B.y - m, x1 = B.x + B.w + m, y1 = B.y + B.h + m, cx = (x0 + x1) / 2;
+    out += `<rect class="dz-sel thin" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}"/><line class="dz-sel" x1="${cx}" y1="${y0}" x2="${cx}" y2="${y0 - 20 * k}"/><circle class="dz-hd" data-nt="rot" cx="${cx}" cy="${y0 - 20 * k}" r="${hs * 0.75}"/>`
+      + [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => `<rect class="dz-hd side" data-nt="${i}${j}" x="${(i ? x1 : x0) - hs * 0.45}" y="${(j ? y1 : y0) - hs * 0.45}" width="${hs * 0.9}" height="${hs * 0.9}"/>`).join(''); }
   if (S.nbox) { const b = S.nbox; out += `<rect class="dz-marq" x="${Math.min(b.a.x, b.b.x)}" y="${Math.min(b.a.y, b.b.y)}" width="${Math.abs(b.b.x - b.a.x)}" height="${Math.abs(b.b.y - b.a.y)}"/>`; }
   return out;
 }
@@ -58,16 +62,22 @@ function dzSplitSeg(s, i, j, t) {
   const curved = dzHasH(a, 'o') || dzHasH(b, 'i'); a[4] = r2(A[0]); a[5] = r2(A[1]); b[2] = r2(C[0]); b[3] = r2(C[1]);
   s.p.splice(i + 1, 0, [r2(M[0]), r2(M[1]), r2(D[0]), r2(D[1]), r2(E[0]), r2(E[1]), curved ? 1 : 0]); return i + 1;
 }
-const dz45 = (dx, dy) => { const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4, r = Math.hypot(dx, dy); return [r * Math.cos(a), r * Math.sin(a)]; };
+const dz45 = (dx, dy, deg = 45) => { const st = deg * Math.PI / 180, a = Math.round(Math.atan2(dy, dx) / st) * st, r = Math.hypot(dx, dy); return [r * Math.cos(a), r * Math.sin(a)]; };
 
 /* Pointer down in the node tool. Returns the drag to keep, or null. */
-function dzNodeDown(S, e, p, ctx) {
+function dzNodeDown(S, e, p, ctx) { /* ctx may be swapped below for a near miss on another path */
   const o = dzNodeObj(S), add = dzMod(S, e, 'shift') || dzMod(S, e, 'ctrl');
   if (!o || o.t !== 'path') {
     if (ctx.g) { const t = S.doc.objs.find(x => x.id === ctx.g.dataset.id); ctx.select([t.id]); if (t.t !== 'path') toast('Tap Edit nodes in the bar above to turn it into nodes.', 2500); return null; }
     return { nbox: true, p0: p, add: false, sub: false };
   }
-  S.nsel ||= new Set(); const h = dzNodeHit(S, o, p);
+  S.nsel ||= new Set(); const nt = e.target.closest?.('[data-nt]');
+  if (nt) { const B = dzNodeBox(o, S); return { nt: nt.dataset.nt, p0: p, o0: JSON.parse(JSON.stringify(o)), snap: JSON.stringify(S.doc), B }; }
+  const h = dzNodeHit(S, o, p);
+  /* the outline of another path is thin when zoomed out: a tap within a few pixels of it counts */
+  if (!h && !ctx.g) { const k = dzPx(S), ids = new Set(o.ids || [o.id]); let best = null, bd = 9 * k;
+    for (const ob of S.doc.objs) { if (ids.has(ob.id) || ob.t !== 'path' || ob.lock) continue; for (const s of ob.subs || []) { if (s.p.length > 600) continue; for (const [i, j] of dzSegs(s)) for (let t = 0; t <= 1; t += 0.05) { const q = dzBezAt(s.p[i], s.p[j], t), dd = Math.hypot(q.x - p.x, q.y - p.y); if (dd < bd) { bd = dd; best = ob; } } } }
+    if (best) ctx = { ...ctx, g: { dataset: { id: best.id } } }; }
   if (!h) { const ids = o.ids || [o.id];
     if (ctx.g && add) { const id = ctx.g.dataset.id, t = S.doc.objs.find(x => x.id === id); if (t?.t !== 'path') { toast('Only paths can join the node edit. Tap Edit nodes on it first.', 2500); return null; }
       ctx.select(ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]); return null; }
@@ -84,6 +94,16 @@ function dzNodeDown(S, e, p, ctx) {
     return S.nsel.has(key) ? { nn: h, p0: p, o0, snap } : null; }
   return { nseg: h, p0: p, o0, snap, ctrl: dzMod(S, e, 'ctrl') };
 }
+/* The box round the picked nodes (their points, not handles); n: how many */
+function dzNodeBox(o, S) { const P = dzNPicks(S).map(([si, ni]) => o?.subs[si]?.p[ni]).filter(Boolean); if (!P.length) return null;
+  const xs = P.map(n => n[0]), ys = P.map(n => n[1]), x = Math.min(...xs), y = Math.min(...ys); return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y, n: P.length }; }
+/* A position or size typed for the picked nodes: X and Y move them (one node: to there; several: their box's left
+   and top), W and H stretch them from the box's left or top */
+function dzNodeVal(S, k, v) { const o = dzNodeObj(S), B = dzNodeBox(o, S); if (!B || v == null) return dzHud(S); dzPush(S);
+  for (const [si, ni] of dzNPicks(S)) { const n = o.subs[si]?.p[ni]; if (!n) continue;
+    for (const j of [0, 2, 4]) { if (k === 'x') n[j] = r2(n[j] + v - B.x); else if (k === 'y') n[j + 1] = r2(n[j + 1] + v - B.y);
+      else if (k === 'w' && B.w > 0.01) n[j] = r2(B.x + (n[j] - B.x) * Math.max(0.01, v) / B.w); else if (k === 'h' && B.h > 0.01) n[j + 1] = r2(B.y + (n[j + 1] - B.y) * Math.max(0.01, v) / B.h); } }
+  dzNodeSet(S, o, o.subs); dzChanged(S); }
 /* ---------- Node snapping: a dragged node catches on nodes, on any point of a path, and lines up level or plumb
    with other nodes. With Shift it keeps its 45° line and catches where that line crosses a path or passes a node.
    Its settings are the user's own, kept on this device. ---------- */
@@ -133,17 +153,26 @@ function dzNSnapGuide(S, sn, q) { const h = $('#dz-h', S.el); if (!h || !sn) ret
   h.insertAdjacentHTML('beforeend', out); }
 function dzNodeMove(S, e, p, d) {
   if (d.nbox) { S.nbox = { a: d.p0, b: p }; return dzHandles(S); }
+  if (d.nt) { const o = dzNodeObj(S); if (!o) return; o.subs = JSON.parse(JSON.stringify(d.o0.subs)); const B = d.B, cx = B.x + B.w / 2, cy = B.y + B.h / 2; let f;
+    if (d.nt === 'rot') { let a = Math.atan2(p.y - cy, p.x - cx) - Math.atan2(d.p0.y - cy, d.p0.x - cx); if (dzMod(S, e, 'shift')) { const st = (dzGrid(S).rot || 15) * Math.PI / 180; a = Math.round(a / st) * st; }
+      const c = Math.cos(a), s = Math.sin(a); f = (x, y) => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]; }
+    else { const i = +d.nt[0], j = +d.nt[1], ax = i ? B.x : B.x + B.w, ay = j ? B.y : B.y + B.h, gx = i ? B.x + B.w : B.x, gy = j ? B.y + B.h : B.y;
+      let sx = B.w > 0.01 ? (gx - ax + p.x - d.p0.x) / (gx - ax) : 1, sy = B.h > 0.01 ? (gy - ay + p.y - d.p0.y) / (gy - ay) : 1;
+      if (dzMod(S, e, 'shift')) { const m = Math.abs(sx) > Math.abs(sy) ? sx : sy; sx = B.w > 0.01 ? m : 1; sy = B.h > 0.01 ? m : 1; }
+      f = (x, y) => [ax + (x - ax) * sx, ay + (y - ay) * sy]; }
+    for (const [si, ni] of dzNPicks(S)) { const n = o.subs[si]?.p[ni]; if (n) for (const j of [0, 2, 4]) { const [x, y] = f(n[j], n[j + 1]); n[j] = r2(x); n[j + 1] = r2(y); } }
+    dzNodeSet(S, o, o.subs); dzNodeRedraw(S, o); dzHandles(S); return dzHud(S); }
   const o = dzNodeObj(S); if (!o) return; o.subs = JSON.parse(JSON.stringify(d.o0.subs));
   let sn = null;
   if (d.nn) { let q = p; const n0 = d.o0.subs[d.nn.si].p[d.nn.ni], alt = dzMod(S, e, 'alt'), sh = dzMod(S, e, 'shift');
     if (!alt && dzNSnap().on) { d.T ||= dzNSnapTargets(S, d.o0, dzNPicks(S)); let w = { x: n0[0] + p.x - d.p0.x, y: n0[1] + p.y - d.p0.y }, ray = null;
-      if (sh) { const [ex, ey] = dz45(w.x - n0[0], w.y - n0[1]), L = Math.hypot(ex, ey); if (L > 1e-6) { ray = { x: n0[0], y: n0[1], ux: ex / L, uy: ey / L }; w = { x: n0[0] + ex, y: n0[1] + ey }; } }
+      if (sh) { const [ex, ey] = dz45(w.x - n0[0], w.y - n0[1], dzGrid(S).rot || 15), L = Math.hypot(ex, ey); if (L > 1e-6) { ray = { x: n0[0], y: n0[1], ux: ex / L, uy: ey / L }; w = { x: n0[0] + ex, y: n0[1] + ey }; } }
       sn = dzNSnapAt(S, d.T, w, ray); if (sn) q = { x: d.p0.x + sn.x - n0[0], y: d.p0.y + sn.y - n0[1] }; }
     else if (!alt && !sh) { S._snapPts ||= dzSnapPts(S, new Set(o.ids || [o.id])); const s = dzSnapPt(S, { x: n0[0] + p.x - d.p0.x, y: n0[1] + p.y - d.p0.y }, new Set(o.ids || [o.id]), e); q = { x: d.p0.x + s.x - n0[0], y: d.p0.y + s.y - n0[1] }; }
-    let dx = q.x - d.p0.x, dy = q.y - d.p0.y; if (sh && !sn) [dx, dy] = dz45(dx, dy);
+    let dx = q.x - d.p0.x, dy = q.y - d.p0.y; if (sh && !sn) [dx, dy] = dz45(dx, dy, dzGrid(S).rot || 15);
     for (const [si, ni] of dzNPicks(S)) { const n = o.subs[si]?.p[ni]; if (n) for (const j of [0, 2, 4]) { n[j] = r2(n[j] + dx); n[j + 1] = r2(n[j + 1] + dy); } } }
   else if (d.nh) { const { si, ni, side } = d.nh, n = o.subs[si].p[ni], j = side === 'i' ? 2 : 4, n0 = d.o0.subs[si].p[ni];
-    let hx = n0[j] - n0[0] + p.x - d.p0.x, hy = n0[j + 1] - n0[1] + p.y - d.p0.y; if (dzMod(S, e, 'shift')) [hx, hy] = dz45(hx, hy);
+    let hx = n0[j] - n0[0] + p.x - d.p0.x, hy = n0[j + 1] - n0[1] + p.y - d.p0.y; if (dzMod(S, e, 'shift')) [hx, hy] = dz45(hx, hy, dzGrid(S).rot || 15);
     n[j] = r2(n[0] + hx); n[j + 1] = r2(n[1] + hy);
     if (dzMod(S, e, 'alt')) n[6] = 0; else dzHandleFollow(n, side, dzMod(S, e, 'ctrl')); }
   else if (d.nseg) { const { si, i, j } = d.nseg, s = o.subs[si], a = s.p[i], b = s.p[j], dx = p.x - d.p0.x, dy = p.y - d.p0.y;
@@ -167,7 +196,11 @@ function dzNodeUp(S, d) {
 /* Keys in the node tool; true when handled. */
 function dzNodeKey(S, e, k) {
   const o = dzNodeObj(S); if (S.tool !== 'node' || !o || o.t !== 'path') return false; const c = e.ctrlKey || e.metaKey;
+  if (c && e.shiftKey && k === 'a') { dzNodeAct(S, 'n-allpath'); return true; }
   if (c && k === 'a') { dzNodeAct(S, 'n-all'); return true; }
+  if (c && k === 'i') { dzNodeAct(S, 'n-inv'); return true; }
+  if (k === 'tab') { const all = o.subs.flatMap((s, si) => s.p.map((_, ni) => dzNK(si, ni))); if (!all.length) return false; const i = all.indexOf([...(S.nsel || [])].pop()), n = all.length;
+    S.nsel = new Set([all[i < 0 ? (e.shiftKey ? n - 1 : 0) : (i + (e.shiftKey ? -1 : 1) + n) % n]]); dzHandles(S); dzPanel(S); dzHud(S); return true; }
   if (k === 'escape') { if (S.nsel?.size) { S.nsel = new Set(); dzHandles(S); dzPanel(S); return true; } return false; }
   if (k.startsWith('arrow') && S.nsel?.size) { const st = e.shiftKey ? 10 : e.altKey ? 0.1 : 1, dx = k === 'arrowleft' ? -st : k === 'arrowright' ? st : 0, dy = k === 'arrowup' ? -st : k === 'arrowdown' ? st : 0;
     dzPush(S); for (const [si, ni] of dzNPicks(S)) { const n = o.subs[si]?.p[ni]; if (n) for (const j of [0, 2, 4]) { n[j] = r2(n[j] + dx); n[j + 1] = r2(n[j + 1] + dy); } } dzNodeSet(S, o, o.subs); dzChanged(S); return true; }
@@ -182,6 +215,18 @@ function dzNodeAct(S, a) {
   if (a === 'n-snapo') return dzNSnapDlg(S);
   const o = dzNodeObj(S); if (!o || o.t !== 'path') return; S.nsel ||= new Set(); const P = dzNPicks(S);
   const done = () => { dzNodeSet(S, o, o.subs); dzChanged(S); };
+  if (a === 'n-inv') { const all = o.subs.flatMap((s, si) => s.p.map((_, ni) => dzNK(si, ni))); S.nsel = new Set(all.filter(x => !S.nsel.has(x))); dzHandles(S); dzHud(S); return dzPanel(S); }
+  if (a === 'n-allpath') { const subs = new Set(P.map(q => q[0])), own = new Set([...subs].map(si => o.subs[si]?._own).filter(Boolean));
+    S.nsel = new Set(o.subs.flatMap((s, si) => subs.has(si) || (s._own && own.has(s._own)) ? s.p.map((_, ni) => dzNK(si, ni)) : [])); if (!S.nsel.size) return dzNodeAct(S, 'n-all'); dzHandles(S); dzHud(S); return dzPanel(S); }
+  if (a === 'n-tx') { dzNSnapSet({ tx: dzNSnap().tx ? 0 : 1 }); dzHandles(S); return dzPanel(S); }
+  if (a.startsWith('n-al-') || a === 'n-dx' || a === 'n-dy') { if (P.length < 2) return toast('Pick two or more nodes to line up.'); const B = dzNodeBox(o, S), q = a.slice(5);
+    const mv = (n, dx, dy) => { for (const j of [0, 2, 4]) { n[j] = r2(n[j] + dx); n[j + 1] = r2(n[j + 1] + dy); } }; dzPush(S);
+    if (a === 'n-dx' || a === 'n-dy') { if (P.length < 3) { S.undo.pop(); return toast('Pick three or more nodes to space evenly.'); } const ax = a === 'n-dx' ? 0 : 1, L = P.map(([si, ni]) => o.subs[si].p[ni]).sort((u, v) => u[ax] - v[ax]), lo = L[0][ax], st = (L.at(-1)[ax] - lo) / (L.length - 1);
+      L.forEach((n, i) => mv(n, ax ? 0 : lo + i * st - n[0], ax ? lo + i * st - n[1] : 0)); return done(); }
+    for (const [si, ni] of P) { const n = o.subs[si]?.p[ni]; if (!n) continue;
+      if (q === 'l') mv(n, B.x - n[0], 0); else if (q === 'c') mv(n, B.x + B.w / 2 - n[0], 0); else if (q === 'r') mv(n, B.x + B.w - n[0], 0);
+      else if (q === 't') mv(n, 0, B.y - n[1]); else if (q === 'm') mv(n, 0, B.y + B.h / 2 - n[1]); else if (q === 'b') mv(n, 0, B.y + B.h - n[1]); }
+    return done(); }
   if (a === 'n-all') { S.nsel = new Set(o.subs.flatMap((s, si) => s.p.map((_, ni) => dzNK(si, ni)))); dzHandles(S); return dzPanel(S); }
   if (a === 'n-simp') { S.simpTol = Math.min(2, (S.simpTol || 0.06) * 1.8); const before = o.subs.reduce((k, x) => k + x.p.length, 0); dzPush(S); { const own = o.subs.map(x => x._own); dzNodeSet(S, o, dzSimplifySubs(o.subs, S.simpTol).map((x, i) => own[i] ? { ...x, _own: own[i] } : x)); }
     const after = o.subs.reduce((k, x) => k + x.p.length, 0); if (after >= before) { S.undo.pop(); return toast('As simple as it gets at this size.'); } S.nsel = new Set(); dzChanged(S); return toast(`${before} nodes to ${after}. Tap again for simpler.`); }
