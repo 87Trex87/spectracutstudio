@@ -593,6 +593,25 @@ function dzAsmFitLink2b(A, l, sa, pb, sp, bp, SP, BP, T) { l.a = sa; l.b = pb; c
   l.ang = r2(Math.atan2(dt.dot(H.n), -dt.dot(H.w)) * 180 / Math.PI); const F = dzAsmChildM2(H, l, BP.g, pb[1]), mid = (m) => V3(BP.g.c.x, BP.g.c.y, T / 2).applyMatrix4(m), r = mid(bp.m).sub(mid(F.m));
   for (const [k, v] of [['ox', r.dot(F.E)], ['oy', r.dot(F.d)], ['oz', r.dot(F.nc)]]) if (Math.abs(v) > 0.01) l[k] = r2(v); }
 /* the belt a door hangs on: the one from its edge to a part that is not a door */
+/* Closing up: once a belt has put a part in place, any of its other edges that now lie along an edge of another
+   placed part (parallel, within a sheet's thickness of it, overlapping by half the shorter one, the two parts at an
+   angle to each other) get a belt too, so a Top belted to one wall is joined to the other three. Only free edges,
+   only the parts of the new belt, and never a lid or door that opens, nor a bent part. Returns how many it added. */
+function dzAsmAutoClose(S, A, ids) { if (!window.THREE) return 0; let M; try { M = dzAsmModel(S); } catch { return 0; } if (!M?.placed) return 0;
+  const T = +A.T || 3, P = dzAsmParts(S), by = new Map(P.map(p => [p.id, p])), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  const busy = new Set((A.links || []).flatMap(l => [l.a.join(':'), l.b.join(':')])), moving = (id) => ['lid', 'door', 'lidpart'].includes(dzAsmCard(A, by.get(id)).type);
+  const info = (id) => { const p = by.get(id), pl = M.placed.get(id); if (!p || !pl || p.bends?.length || moving(id)) return null; const m = pl.m;
+    return { id, ec: V3(0, 0, 0).setFromMatrixColumn(m, 2).normalize(), E3: p.g.edges.map((E, i) => { if (E.slot != null || busy.has(id + ':' + i)) return null; const a = V3(E.a.x, E.a.y, 0).applyMatrix4(m), b = V3(E.b.x, E.b.y, 0).applyMatrix4(m), L = a.distanceTo(b); return L < 1 ? null : { a, b, dir: b.clone().sub(a).normalize(), L }; }) }; };
+  const cand = [];
+  for (const id of new Set(ids)) { const Pn = info(id); if (!Pn) continue;
+    for (const q of P) { if (q.id === id) continue; const Q = info(q.id); if (!Q || Math.abs(Pn.ec.dot(Q.ec)) > 0.9) continue;
+      Pn.E3.forEach((a, x) => { if (a) Q.E3.forEach((b, y) => { if (!b || Math.abs(a.dir.dot(b.dir)) < 0.999) return;
+        const mid = b.a.clone().add(b.b).multiplyScalar(0.5).sub(a.a), dist = mid.clone().addScaledVector(a.dir, -mid.dot(a.dir)).length(); if (dist > T * 1.6) return;
+        const t1 = b.a.clone().sub(a.a).dot(a.dir), t2 = b.b.clone().sub(a.a).dot(a.dir), ov = Math.min(Math.max(t1, t2), a.L) - Math.max(Math.min(t1, t2), 0);
+        if (ov >= 0.5 * Math.min(a.L, b.L)) cand.push({ a: [id, x], b: [q.id, y], dist }); }); }); } }
+  cand.sort((u, v) => u.dist - v.dist); const used = new Set(); let n = 0;
+  for (const c of cand) { const ka = c.a.join(':'), kb = c.b.join(':'); if (used.has(ka) || used.has(kb)) continue; used.add(ka); used.add(kb); A.links.push({ a: c.a, b: c.b, ang: 90, auto: 1 }); n++; }
+  return n; }
 function dzAsmHingeLink(S, A, id) { return (A.links || []).find(l => (l.b[0] === id && A.cards[l.a[0]]?.type !== 'door') || (l.a[0] === id && A.cards[l.b[0]]?.type !== 'door')); }
 function dzAsmFixedM(cd, g) { if (!cd.m || cd.flip) return null; const m = new THREE.Matrix4().fromArray(cd.m); if (!cd.rot || !g.X) return m; const { cs, sn, cx, cy, x0, y0 } = g.X;
   return m.multiply(new THREE.Matrix4().set(cs, -sn, 0, cx - (cs * cx - sn * cy) - x0, sn, cs, 0, cy - (sn * cx + cs * cy) - y0, 0, 0, 1, 0, 0, 0, 0, 1).invert()); }
@@ -1401,7 +1420,13 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
       /* an edge joins one other edge: a new link from it takes the place of an old one */
       const M0 = window.THREE ? dzAsmModel(S) : null;
       dzAsmMut(S, (A) => { A.links = A.links.filter(l => !same(l.a, a) && !same(l.b, a) && !same(l.a, b) && !same(l.b, b)); A.links.push({ a, b, ang: 90 }); U().sel = { link: A.links.length - 1 };
-        if (M0?.placed) try { dzAsmFitLink(S, A, A.links.length - 1, M0); } catch {} }); } };
+        if (M0?.placed) try { dzAsmFitLink(S, A, A.links.length - 1, M0); } catch {}
+      });
+      /* then any other edges of the two parts that now line up get belts too; no undo step of their own, so one undo
+         takes them off with this belt. The 3D library is fetched first if the 3D view has not needed it yet */
+      const ids = [a[0], b[0]], close = () => { const A = S.doc.asm; if (!A || !S._asmEl) return; let n = 0; try { n = dzAsmAutoClose(S, A, ids); } catch (err) { console.warn(err); }
+        if (n) { dzSave(S); dzAsmDraw(S); toast(n > 1 ? `Also joined ${n} more edges that now line up. Undo takes them off with this belt.` : 'Also joined 1 more edge that now lines up. Undo takes it off with this belt.', 3200); } };
+      if (window.THREE) close(); else dz3dLoad().then(close).catch(() => {}); } };
   svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', () => { d = null; $('#dz-asmrub', svg)?.setAttribute('d', ''); });
   /* tools that pop up over an edge: take its links away, or set its joint */
   /* tools for an edge of the picked card, always in one place under it: hover an edge (and rest on it a moment, so
