@@ -714,3 +714,8 @@ svg.dz-live * { pointer-events: none; }
 .dz-3dbtm { position:absolute; left:6px; right:6px; bottom:10px; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; pointer-events:none; }
 .dz-3dbtm > .dz-3dbar { position:static; transform:none; pointer-events:auto; max-width:100%; }
 .dz-3dviews { gap:2px; flex-wrap:nowrap; } .dz-3dviews .dz-tb { width:28px; padding:0; display:grid; place-items:center; }
+
+/* Assemble multi-select: picked cards get a dashed accent ring; the panel lists them with tools under */
+.dz-asmcard.ms > .dz-asmbg { stroke:var(--accent); stroke-width:2.5; stroke-dasharray:6 4; }
+.dz-apmsl { display:flex; flex-wrap:wrap; gap:4px; } .dz-apmsi { display:inline-flex; align-items:center; gap:2px; padding:1px 2px 1px 8px; border:1px solid var(--line2); border-radius:12px; font-size:11px; }
+.dz-apmsi .dz-ib { width:20px; height:20px; } .dz-apmsb { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }

@@ -176,9 +176,10 @@ function dz3dBuild(V, model) { $('.dz-3dmsg', V.box).hidden = true;
 /* One part shown picked, in the accent colour (Assemble). */
 function dz3dHi(V, id) { if (!V) return; V.hiId = id; if (!V.parts || !window.THREE) return;
   const hi = V.matHi ||= new THREE.MeshStandardMaterial({ color: '#e89a45', emissive: 0x3a2000, roughness: 0.7, metalness: 0, side: THREE.DoubleSide });
-  for (const p of V.parts) if (p.mesh && V.mat) p.mesh.material = id && p.id === id ? hi : V.mat;
+  const on = new Set(dz3dGzIds(V)); for (const p of V.parts) if (p.mesh && V.mat) p.mesh.material = on.has(p.id) ? hi : V.mat;
   if (V.hiG) { V.hiG.parent?.remove(V.hiG); V.hiG.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); V.hiG = null; }
-  const P = id && V.parts.find(p => p.id === id); if (P?.mesh) dz3dHiEdges(V, P); dz3dGzBuild(V);
+  /* a picked group shows its parts in the picked colour; the edge strips stay on a single part, they are slow to build */
+  const P = id && !V.multi?.length && V.parts.find(p => p.id === id); if (P?.mesh) dz3dHiEdges(V, P); dz3dGzBuild(V);
   V.draw?.(); }
 /* The picked part's edges, each a solid strip in its edge colour on both faces, just inside the edge, so it shows
    which way the part faces. On a bent part the strips are built in short lengths that follow the bend as it is now,
@@ -273,7 +274,9 @@ function dz3dView(V, k) { const v = DZ_3D_VIEWS.find(x => x[0] === k); if (!v ||
   requestAnimationFrame(step); }
 const DZ_GZ_COL = [0xe0443a, 0x3fb950, 0x3a7be0];
 function dz3dGzClear(V) { if (!V.gz) return; V.gz.parent?.remove(V.gz); V.gz.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); V.gz = null; }
-function dz3dGzBuild(V) { dz3dGzClear(V); if (!V.onGizmo || !V.hiId || !V.group || !window.THREE) return; const ps = V.parts?.filter(p => p.id === V.hiId && p.mesh?.visible !== false); if (!ps?.length) return;
+/* the parts the gimbal works on: the picked group, or the one picked part */
+const dz3dGzIds = (V) => V.multi?.length > 1 ? V.multi : V.hiId ? [V.hiId] : [];
+function dz3dGzBuild(V) { dz3dGzClear(V); const ids = dz3dGzIds(V); if (!V.onGizmo || !ids.length || !V.group || !window.THREE) return; const ps = V.parts?.filter(p => ids.includes(p.id) && p.mesh?.visible !== false); if (!ps?.length) return;
   const G = V.gz = new THREE.Group(); G.renderOrder = 999; V.group.add(G); dz3dGzPlace(V);
   const L = G.userData.L, mk = (geo, i, kind) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: DZ_GZ_COL[i], depthTest: false, depthWrite: false, transparent: true, opacity: 0.6 })); m.renderOrder = 999; m.userData = { kind, ax: i }; return m; };
   const rot = [new THREE.Euler(0, 0, -Math.PI / 2), new THREE.Euler(0, 0, 0), new THREE.Euler(Math.PI / 2, 0, 0)];
@@ -287,7 +290,7 @@ function dz3dGzBuild(V) { dz3dGzClear(V); if (!V.onGizmo || !V.hiId || !V.group 
   V.draw?.(); }
 /* the gimbal sits on the middle of the picked part as it stands now, sized to it */
 function dz3dGzPlace(V) { const G = V.gz; if (!G) return; const b = new THREE.Box3();
-  for (const p of V.parts.filter(p => p.id === V.hiId)) { const g = p.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox(); b.union(g.boundingBox.clone().applyMatrix4(p.mesh.matrix)); }
+  const ids = dz3dGzIds(V); for (const p of V.parts.filter(p => ids.includes(p.id) && p.mesh)) { const g = p.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox(); b.union(g.boundingBox.clone().applyMatrix4(p.mesh.matrix)); }
   if (b.isEmpty()) return; const c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3()), L = Math.max(15, Math.min(90, Math.max(sz.x, sz.y, sz.z) * 0.3, (V.orb?.d || 1000) * 0.07));
   if (G.userData.L && Math.abs(G.userData.L - L) > L * 0.3) { G.userData.L = L; return dz3dGzBuild(V); } G.userData.L ||= L; G.position.copy(c); }
 function dz3dGzRay(V, e) { const r = V.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), V.cam); return ray; }
@@ -299,11 +302,11 @@ function dz3dGzAt(V, d, e) { const ray = dz3dGzRay(V, e).ray, W = V.group.matrix
 function dz3dGzDown(V, e) { if (!V.gz || !V.cam) return false; V.gz.updateMatrixWorld(true); const hit = dz3dGzRay(V, e).intersectObjects(V.gz.children, true).find(h => h.object.userData.kind); if (!hit) return false;
   const { kind, ax } = hit.object.userData, W = V.group.matrixWorld, axW = new THREE.Vector3(...[[1, 0, 0], [0, 1, 0], [0, 0, 1]][ax]).transformDirection(W).normalize(), o = V.gz.getWorldPosition(new THREE.Vector3());
   const u1 = Math.abs(axW.y) < 0.9 ? new THREE.Vector3(0, 1, 0).cross(axW).normalize() : new THREE.Vector3(1, 0, 0).cross(axW).normalize();
-  const d = { kind, ax, axW, o, u1, id: e.pointerId }; d.a0 = dz3dGzAt(V, d, e); if (d.a0 == null) return false; d.last = 0; V.gzDrag = d; V.onGizmo(V.hiId, kind, ax, 0, 'start'); return true; }
+  const d = { kind, ax, axW, o, u1, id: e.pointerId }; d.a0 = dz3dGzAt(V, d, e); if (d.a0 == null) return false; d.last = 0; V.gzDrag = d; V.onGizmo(dz3dGzIds(V), kind, ax, 0, 'start'); return true; }
 function dz3dGzMove(V, e) { const d = V.gzDrag; if (!d || e.pointerId !== d.id) return false; const a = dz3dGzAt(V, d, e); if (a == null) return true;
   let v = a - d.a0; if (d.kind === 'turn') { while (v - d.last > 180) v -= 360; while (v - d.last < -180) v += 360; d.last = v; }
-  const st = d.kind === 'move' ? (e.shiftKey ? 10 : 1) : (e.shiftKey ? 15 : 5); V.onGizmo(V.hiId, d.kind, d.ax, Math.round(v / st) * st, 'move'); return true; }
-function dz3dGzUp(V, e) { const d = V.gzDrag; if (!d || e.pointerId !== d.id) return false; V.gzDrag = null; V.onGizmo(V.hiId, d.kind, d.ax, 0, 'end'); return true; }
+  const st = d.kind === 'move' ? (e.shiftKey ? 10 : 1) : (e.shiftKey ? 15 : 5); V.onGizmo(dz3dGzIds(V), d.kind, d.ax, Math.round(v / st) * st, 'move'); return true; }
+function dz3dGzUp(V, e) { const d = V.gzDrag; if (!d || e.pointerId !== d.id) return false; V.gzDrag = null; V.onGizmo(dz3dGzIds(V), d.kind, d.ax, 0, 'end'); return true; }
 function dz3dWire(el, V) { const box = V.box; let drag = null;
   /* one finger or the mouse turns the view (right button or Shift pans); two fingers pinch to zoom and drag to pan */
   const ptrs = new Map(); let pin = null;
@@ -311,7 +314,7 @@ function dz3dWire(el, V) { const box = V.box; let drag = null;
   const pan = (o0, dx, dy) => { const o = V.orb, k = o0.d / box.clientHeight * 0.8, c = Math.cos(o0.th), s = Math.sin(o0.th); o.tx = o0.tx - (dx * c) * k; o.tz = o0.tz + (dx * s) * k; o.ty = o0.ty + dy * k; };
   box.addEventListener('pointerdown', (e) => { if (e.target.tagName !== 'CANVAS') return; if (ptrs.size === 0 && e.button === 0 && dz3dGzDown(V, e)) { try { e.target.setPointerCapture(e.pointerId); } catch {} return; } ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { e.target.setPointerCapture(e.pointerId); } catch {}
     if (ptrs.size >= 2) { drag = null; pin = { ...two(), o: { ...V.orb } }; return; }
-    drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey, o: { ...V.orb } }; });
+    drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey, o: { ...V.orb }, t: performance.now(), shift: e.shiftKey }; });
   box.addEventListener('pointermove', (e) => { if (dz3dGzMove(V, e)) return; if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pin) { if (ptrs.size < 2) return; const n = two(); pan(pin.o, n.cx - pin.cx, n.cy - pin.cy); V.orb.d = pin.o.d * pin.dd / n.dd; return V.draw(); }
     if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, o = V.orb;
@@ -323,7 +326,8 @@ function dz3dWire(el, V) { const box = V.box; let drag = null;
   /* a click that did not turn the view picks the part under it, where the screen asks (Assemble) */
   box.addEventListener('pointerup', (e) => { if (dz3dGzUp(V, e)) return; if (lift(e)) return; const dn = drag; drag = null; if (!dn || !V.onPick || !V.parts || !V.cam || Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > 4) return;
     const r = V.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), V.cam);
-    const hit = ray.intersectObjects(V.parts.map(p => p.mesh), false)[0]; V.onPick(hit ? V.parts.find(p => p.mesh === hit.object) : null); });
+    const hit = ray.intersectObjects(V.parts.map(p => p.mesh), false)[0]; /* Shift, or held still for half a second, adds the part to the picked group or takes it out */
+    V.onPick(hit ? V.parts.find(p => p.mesh === hit.object) : null, { shift: dn.shift, held: performance.now() - dn.t > 500 }); });
   box.addEventListener('contextmenu', (e) => e.preventDefault());
   box.addEventListener('wheel', (e) => { if (e.target.tagName !== 'CANVAS') return; e.preventDefault(); V.orb.d *= e.deltaY < 0 ? 0.88 : 1.14; V.draw(); }, { passive: false });
   box.addEventListener('click', (e) => { const b = e.target.closest('[data-3d],[data-3dc],[data-3dv]'); if (!b) return;
