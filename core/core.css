@@ -696,3 +696,4 @@ svg.dz-live * { pointer-events: none; }
 .dz-bznum { display: flex; align-items: center; gap: 4px; font-size: 12px; } .dz-bznum .in { width: 64px; } .dz-bznum em { font-style: normal; color: var(--ink3); font-size: 11px; }
 .dz-bzrow .dz-seg { display: inline-flex; gap: 2px; } .dz-bzrow .dz-tb { padding: 3px 8px; border-radius: 5px; font-size: 11px; text-transform: none; }
 .dz-bzrow .dz-tb.on { background: var(--accent); color: var(--accent-ink); }
+.dz-bzsvg { touch-action: none; }

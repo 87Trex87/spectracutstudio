@@ -1,6 +1,9 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 105, when: '2026-12-11', added: [
+    'Assemble: in the Set bends window, drag a band to move its bend, or drag either end of it to change where it starts or how long it is. Hold Shift for 5 mm steps.',
+  ], test: 'Open Set bends on a Flex bend part and drag a band and its ends, then check the 3D view.' },
   { build: 104, when: '2026-12-11', added: [
     'Assemble: a Flex bend part gets a Set bends button. It opens a window with the shape where you add each bend, or take them from the flex cuts on it, and set its start, length, angle and which way it bends.',
     'Assemble: a Hinge bend opens and closes with Open in the 3D view, like a book cover. A Corner bend stays bent, like the rounded box.',

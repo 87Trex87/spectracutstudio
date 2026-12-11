@@ -138,15 +138,17 @@ function dzAsmBendWin(S, id) { const p = dzAsmParts(S).find(x => x.id === id); i
   const get = () => JSON.parse(JSON.stringify(dzAsmDoc(S).cards?.[id]?.bends || []));
   const put = (list) => { dzAsmMut(S, (A) => { dzAsmCardSet(S, A, id, 'bends', list); }); draw(); };
   const mk = (kind, axis = 'w') => { const span = axis === 'w' ? g.w : g.h; return { kind, axis, at: r2(span * 0.4), len: r2(Math.max(5, span * 0.2)), ang: kind === 'hinge' ? 180 : 90, open: 0, dir: 1 }; };
-  const d = dialog(`<div class="dz-bzwin"><div class="dz-wzhd"><b>Bends: ${esc(dzAsmName(S, p.o, p.i))}</b><span class="muted tiny">${r2(g.w)} × ${r2(g.h)} mm</span></div>
+  const d = dialog(`<div class="dz-bzwin"><div class="dz-wzhd"><b>Bends: ${esc(dzAsmName(S, p.o, p.i))}</b><span class="muted tiny">${r2(g.w)} × ${r2(g.h)} mm · drag a band to move it, or its ends to change it. Shift for 5 mm steps</span></div>
     <svg class="dz-bzsvg" id="dz-bzsvg" viewBox="${-pad} ${-pad} ${g.w + 2 * pad} ${g.h + 2 * pad}" preserveAspectRatio="xMidYMid meet"></svg>
     <div class="row dz-bzadd"><button type="button" class="btn small" data-bz="add-hinge" data-tip="A bend that opens and closes, like a book's spine or a lid. Open in the 3D view moves it">+ Hinge bend</button><button type="button" class="btn small" data-bz="add-corner" data-tip="A bend that stays put, like the corner of the rounded box">+ Corner bend</button><button type="button" class="btn small" data-bz="cuts" data-tip="A bend wherever a Flex cut lies over this shape">From the flex cuts</button></div>
     <div id="dz-bzlist" class="dz-bzlist"></div><div class="row" style="justify-content:flex-end"><button type="button" class="btn primary" data-bz="done">Done</button></div></div>`, { wide: true });
   const w = d.el;
-  const draw = () => { const L = get(), ring = (r) => 'M' + r.map(q => r2(q.x) + ' ' + r2(q.y)).join('L') + 'Z';
+  const draw = (Lw) => { const L = Lw || get(), ring = (r) => 'M' + r.map(q => r2(q.x) + ' ' + r2(q.y)).join('L') + 'Z';
     $('#dz-bzsvg', w).innerHTML = `<path d="${g.rings.map(ring).join('')}" fill="#d9b98c" stroke="#5c4128" stroke-width="${r2(pad * 0.06)}" fill-rule="evenodd"/>`
       + L.map((z, i) => { const c = z.kind === 'hinge' ? '#1fb5a8' : '#c46a9b', a = +z.at || 0, l = Math.max(0.5, +z.len || 0), R = z.axis === 'h' ? [0, a, g.w, l] : [a, 0, l, g.h], fs = Math.max(g.w, g.h) / 18;
-        return `<rect x="${r2(R[0])}" y="${r2(R[1])}" width="${r2(R[2])}" height="${r2(R[3])}" fill="${c}" opacity=".45"/><text x="${r2(R[0] + R[2] / 2)}" y="${r2(R[1] + R[3] / 2 + fs / 3)}" font-size="${r2(fs)}" text-anchor="middle" fill="#111">${i + 1}</text>`; }).join('');
+        const hw = Math.max(g.w, g.h) / 60, E = (e, v) => z.axis === 'h' ? `<rect x="0" y="${r2(v - hw)}" width="${r2(g.w)}" height="${r2(2 * hw)}" fill="${c}" opacity=".9" data-bzd="${i}:${e}" style="cursor:row-resize"/>` : `<rect x="${r2(v - hw)}" y="0" width="${r2(2 * hw)}" height="${r2(g.h)}" fill="${c}" opacity=".9" data-bzd="${i}:${e}" style="cursor:col-resize"/>`;
+        return `<rect x="${r2(R[0])}" y="${r2(R[1])}" width="${r2(R[2])}" height="${r2(R[3])}" fill="${c}" opacity=".45" data-bzd="${i}:m" style="cursor:move"/>${E('a', a)}${E('b', a + l)}<text pointer-events="none" x="${r2(R[0] + R[2] / 2)}" y="${r2(R[1] + R[3] / 2 + fs / 3)}" font-size="${r2(fs)}" text-anchor="middle" fill="#111">${i + 1}</text>`; }).join('');
+    if (Lw) return;
     const seg = (i, k, v, opts) => `<span class="dz-seg">${opts.map(([id, l, t]) => `<button type="button" class="dz-tb ${String(v) === String(id) ? 'on' : ''}" data-bzi="${i}" data-bzk="${k}" data-v="${id}" data-tip="${esc(t)}">${l}</button>`).join('')}</span>`;
     const num = (i, k, l, v, tip, u = 'mm') => `<label class="dz-bznum" data-tip="${esc(tip)}"><span>${l}</span><input class="in" inputmode="decimal" data-bzi="${i}" data-bzn="${k}" value="${r2(+v || 0)}"><em>${u}</em></label>`;
     $('#dz-bzlist', w).innerHTML = L.length ? L.map((z, i) => `<div class="dz-bzrow"><b class="dz-bzno" style="background:${z.kind === 'hinge' ? '#1fb5a8' : '#c46a9b'}">${i + 1}</b>`
@@ -165,6 +167,18 @@ function dzAsmBendWin(S, id) { const p = dzAsmParts(S).find(x => x.id === id); i
     if (a === 'flip') L[i].dir = L[i].dir === -1 ? 1 : -1; else if (a === 'del') L.splice(i, 1);
     else if (b.dataset.bzk) { const k = b.dataset.bzk; L[i][k] = b.dataset.v; if (k === 'kind') L[i].ang = b.dataset.v === 'hinge' ? 180 : 90; }
     put(L); });
+  /* drag a band to move its bend, or an end of it to change where it starts or how long it is */
+  const svg = $('#dz-bzsvg', w);
+  svg.addEventListener('pointerdown', (e) => { const h = e.target.closest('[data-bzd]'); if (!h) return; e.preventDefault(); try { svg.setPointerCapture(e.pointerId); } catch {}
+    const [i, part] = h.dataset.bzd.split(':'), L = get(), z = L[+i], ax = z.axis !== 'h', span = ax ? g.w : g.h, M = svg.getScreenCTM().inverse();
+    const at = (ev) => { const q = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(M); return ax ? q.x : q.y; }, u0 = at(e), a0 = +z.at || 0, l0 = +z.len || 0;
+    const mv = (ev) => { let d = at(ev) - u0; if (ev.shiftKey) d = Math.round(d / 5) * 5;
+      if (part === 'm') z.at = r2(Math.max(0, Math.min(span - l0, a0 + d)));
+      else if (part === 'a') { const na = Math.max(0, Math.min(a0 + l0 - 1, a0 + d)); z.at = r2(na); z.len = r2(a0 + l0 - na); }
+      else z.len = r2(Math.max(1, Math.min(span - a0, l0 + d)));
+      draw(L); };
+    const up = () => { svg.removeEventListener('pointermove', mv); svg.removeEventListener('pointerup', up); svg.removeEventListener('pointercancel', up); if (z.at !== a0 || z.len !== l0) put(L); else draw(); };
+    svg.addEventListener('pointermove', mv); svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up); });
   w.addEventListener('change', (e) => { const t = e.target, k = t.dataset.bzn; if (!k) return; const v = matNum(t.value); if (v == null) return; const L = get(), z = L[+t.dataset.bzi]; if (!z) return;
     z[k] = k === 'ang' || k === 'open' ? Math.max(-360, Math.min(360, v)) : Math.max(k === 'len' ? 0.5 : 0, v); put(L); });
   draw(); }
