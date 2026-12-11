@@ -1291,8 +1291,11 @@ function dzAsmGzGroup(S, V, ids, kind, ax, v, phase) { const ov = S._asmEl;
   V.draw(); }
 function dzAsmFitView(S) { const ov = S._asmEl, A = dzAsmDoc(S), P = dzAsmParts(S), svg = $('#dz-asmsvg', ov), r = svg.getBoundingClientRect();
   let x0 = 0, y0 = 0, x1 = 400, y1 = 300; if (P.length) { const C = P.map(p => dzAsmCard(A, p)); x0 = Math.min(...C.map(c => c.x)); y0 = Math.min(...C.map(c => c.y)); x1 = Math.max(...C.map(c => c.x + DZ_ASM_CW)); y1 = Math.max(...C.map(c => c.y + c.h)); }
-  const pad = 30, w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2, ar = (r.width || 400) / (r.height || 300);
-  S.asmUI.view = ar > w / h ? { x: x0 - pad - (h * ar - w) / 2, y: y0 - pad, w: h * ar, h } : { x: x0 - pad, y: y0 - pad - (w / ar - h) / 2, w, h: w / ar };
+  /* with stack tags down the left, the cards are fitted into the room beside them */
+  const tg = (A.stacks || []).length ? $('#dz-asmstk', ov) : null, gut = tg && !tg.hidden ? Math.min((r.width || 400) * 0.4, (tg.offsetWidth || 140) + 16) : 0, rw = (r.width || 400) - gut;
+  const pad = 30, w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2, ar = rw / (r.height || 300);
+  const v = ar > w / h ? { x: x0 - pad - (h * ar - w) / 2, y: y0 - pad, w: h * ar, h } : { x: x0 - pad, y: y0 - pad - (w / ar - h) / 2, w, h: w / ar }, k = v.w / rw;
+  S.asmUI.view = { x: v.x - gut * k, y: v.y, w: v.w + gut * k, h: v.h };
   const L = svg._lv ||= {}; dzLiveEnd(svg, L); Object.assign(L, { vx: S.asmUI.view.x, vy: S.asmUI.view.y, vw: S.asmUI.view.w, vh: S.asmUI.view.h });
   svg.setAttribute('viewBox', `${S.asmUI.view.x} ${S.asmUI.view.y} ${S.asmUI.view.w} ${S.asmUI.view.h}`); }
 /* STACKS: named groups of parts, kept with the design. Each is a small tag down the left of the map: click it to pick
@@ -1309,6 +1312,24 @@ function dzAsmPile(S, A, t, on, atTop) { const P = dzAsmParts(S), at = (id) => P
   cs.forEach((q, i) => { const c = A.cards[q.id] ||= {}, w = t.was?.[q.id]; if (w) { c.x = w[0]; c.y = w[1]; return; }
     if (i && i % per === 0) { y += Math.max(...cs.slice(i - per, i).map(r => r.c.h)) + 20; row++; } c.x = x0 + (i % per) * (DZ_ASM_CW + 20); c.y = y; });
   delete t.piled; delete t.was; }
+/* A template's parts arrive in stacks: each drawer with its own pieces, the tray, the doors, the inside parts
+   (shelves, dividers, partitions) and the carcass, each piled. The piles are laid out in rows, so the map opens tidy;
+   a stack's pile button spreads it out. Fewer than two parts make no stack. */
+function dzAsmAutoStacks(objs, asm) { const S = { doc: { objs, asm } }, P = dzAsmParts(S); if (P.length < 4) return; asm.cards ||= {};
+  const key = (n) => { let m = /^(Drawer [\d.]+)/.exec(n); if (m) return m[1]; if (/^Tray /.test(n)) return 'Tray'; if (/^Door /.test(n)) return 'Doors';
+    if (/^(Shelf|Divider|Partition)/.test(n)) return 'Inside'; return 'Carcass'; };
+  const G = new Map(); for (const p of P) { const k = key(dzAsmName(S, p.o, p.i)); if (!G.has(k)) G.set(k, []); G.get(k).push(p.id); }
+  const ord = (k) => k === 'Carcass' ? 0 : k === 'Inside' ? 1 : k === 'Doors' ? 2 : k === 'Tray' ? 3 : 4;
+  const keys = [...G.keys()].sort((a, b) => ord(a) - ord(b) || a.localeCompare(b, undefined, { numeric: true }));
+  asm.stacks = keys.filter(k => G.get(k).length > 1).map(k => ({ id: dzId(), name: k === 'Carcass' ? 'Carcass' : k, ids: G.get(k) }));
+  /* each stack as one pile, singles as they are, laid in rows of four blocks */
+  const blocks = keys.flatMap(k => G.get(k).length > 1 ? [asm.stacks.find(t => t.name === k)] : G.get(k).map(id => ({ single: id })));
+    const W = DZ_ASM_CW, per = 4, X0 = 10; let x = X0, y = 10, rowH = 0;
+  blocks.forEach((b, i) => { if (i && i % per === 0) { x = X0; y += rowH + 40; rowH = 0; }
+    const ids = b.single ? [b.single] : b.ids, hs = ids.map(id => dzAsmCard(asm, P.find(p => p.id === id)).h);
+    ids.forEach((id, j) => { const c = asm.cards[id] ||= {}; c.x = x + j * 10; c.y = y + j * 30; });
+    if (!b.single) { b.piled = 1; b.was = Object.fromEntries(ids.map((id, j) => [id, [x + j * (W + 20), y]])); }
+    rowH = Math.max(rowH, (ids.length - 1) * 30 + Math.max(...hs)); x += W + (ids.length - 1) * 10 + 40; }); }
 const dzAsmLocked = (S, id) => (dzAsmDoc(S).stacks || []).some(t => t.lock && t.ids.includes(id));
 function dzAsmStackDraw(S) { const el = S._asmEl && $('#dz-asmstk', S._asmEl); if (!el) return; const ok = new Set(dzAsmParts(S).map(p => p.id)), cur = [...dzAsmMulti(S)].sort().join();
   const L = (dzAsmDoc(S).stacks || []).map(t => ({ ...t, ids: t.ids.filter(id => ok.has(id)) })).filter(t => t.ids.length);

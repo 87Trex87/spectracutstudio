@@ -2672,6 +2672,7 @@ async function dzBoxSend(el, s) { const P = el._box; if (!P || P.error) return;
   if (asm && kind === 'Book box') try { const St = { doc: { objs, asm } }, Pp = dzAsmParts(St), T = +asm.T || +s.t || 3;
     for (const l of asm.links) for (const [pe, ce] of [[l.a, l.b], [l.b, l.a]]) { const g = Pp.find(p => p.id === pe[0])?.g, E = g?.edges[pe[1]]; if (E?.slot != null && E.side === 'in' && Pp.find(p => p.id === ce[0])) { l.oy = -T; delete l.ox; delete l.oz; } } } catch (err) { console.warn(err); }
   if (asm && kind === 'Book box') try { dzAsmSort({ doc: { objs, asm } }, asm); } catch (err) { console.warn(err); }
+  else if (asm) try { dzAsmAutoStacks(objs, asm); } catch (err) { console.warn(err); }
   const id = await Rec.insert('designs', { name, sheet_w: W, sheet_h: H, machine_id: m?.id || null, doc: JSON.stringify(asm ? { objs, asm } : { objs }) });
   toast(`${name}: ${objs.length} parts sent to a new design.${W > (+m?.bed_w || 400) || H > (+m?.bed_h || 400) ? ' The sheet was made bigger than your bed to fit them all.' : ''}`, 3200);
   location.hash = '#design-edit/' + id; }
