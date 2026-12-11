@@ -356,7 +356,7 @@ function dzWire(S) {
     if (S.tool === 'pencil') { drag = dzPclDown(S, e, raw); return; }
     if (h && S.sel.length) { const L = snapL(), b = dzOne(S) && dzOne(S).t !== 'path' ? null : dzBoxOf(dzObjs(S)); drag = { h: h.dataset.h, L0: L, box: b, p0: p, snap: JSON.stringify(S.doc) }; return; }
     if (S.tool !== 'select') { drag = { make: S.tool, p0: p }; return; }
-    if (g) { const ids = dzGroupIds(S, g.dataset.id);
+    if (g) { const ids = dzMod(S, e, 'alt') ? [g.dataset.id] : dzGroupIds(S, g.dataset.id); /* Alt picks the one shape inside its group */
       if (dzMod(S, e, 'shift')) { const on = ids.every(id => S.sel.includes(id)); select(on ? S.sel.filter(id => !ids.includes(id)) : [...S.sel, ...ids]); }
       else if (!ids.every(id => S.sel.includes(id))) select(ids);
       drag = { move: true, p0: p, L0: snapL(), snap: JSON.stringify(S.doc) }; return; }

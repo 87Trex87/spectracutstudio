@@ -1782,6 +1782,12 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
       const ids = [a[0], b[0]], close = () => { const A = S.doc.asm; if (!A || !S._asmEl) return; let n = 0; try { n = dzAsmAutoClose(S, A, ids); } catch (err) { console.warn(err); }
         if (n) { dzSave(S); dzAsmDraw(S); toast(n > 1 ? `Also joined ${n} more edges that now line up. Undo takes them off with this belt.` : 'Also joined 1 more edge that now lines up. Undo takes it off with this belt.', 3200); } };
       if (window.THREE) close(); else dz3dLoad().then(close).catch(() => {}); } };
+  /* double-click a card's title bar to rename the part; the same name the Design Studio and the panel's name box set */
+  svg.addEventListener('dblclick', async (e) => { const cd = e.target.closest('[data-card]'); if (!cd || e.target.closest('[data-edge],[data-cardrot],[data-cardflip],[data-cardsit]')) return;
+    const r = cd.querySelector('.dz-asmbg')?.getBoundingClientRect(); if (!r || e.clientY - r.top > r.height * 0.22) return;
+    const o = S.doc.objs.find(x => x.id === cd.dataset.card), p = dzAsmParts(S).find(x => x.id === cd.dataset.card); if (!o || !p) return;
+    const n = await ask('Name this part', o.name || dzAsmName(S, p.o, p.i)); if (n == null) return; dzPush(S); const v = String(n).trim().slice(0, 40); if (v) o.name = v; else delete o.name;
+    dzChanged(S, false); dzAsmDraw(S, 'map'); dzAsmProps(S); });
   const strip = $('#dz-asmsel', ov), stripOn = () => strip.querySelectorAll('[data-mt]').forEach(b => b.classList.toggle('on', b.dataset.mt === S.asmUI.mtool));
   strip.addEventListener('click', (e) => { const b = e.target.closest('[data-mt]'); if (!b) return; S.asmUI.mtool = S.asmUI.mtool === b.dataset.mt ? null : b.dataset.mt; stripOn(); }); stripOn();
   svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', () => { $('#dz-asmmq', svg)?.remove(); d = null; $('#dz-asmrub', svg)?.setAttribute('d', ''); });

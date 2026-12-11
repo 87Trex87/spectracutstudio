@@ -737,3 +737,6 @@ svg.dz-live * { pointer-events: none; }
 .dz-asmstki button svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
 .dz-asmstki button.on { color:var(--accent); } .dz-asmstki button { display:grid; place-items:center; }
 .dz-apmsb .dz-ib svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+/* Design Studio: the picked shape's name, under the panel heading */
+.dz-oname { display:flex; align-items:center; gap:8px; padding:4px 10px 6px; } .dz-oname span { font-size:11px; color:var(--muted, #999); } .dz-oname input { flex:1; height:26px; min-width:0; }
