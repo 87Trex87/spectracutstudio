@@ -1,6 +1,7 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 168, when: '2026-12-12', added: ['Assemble layer list: under the picked part, each edge or slot with a belt shows in its plug colour with the part on the other end. Click one to jump to that part. Edges with nothing on them are left out'], test: 'Pick a box Bottom in Assemble: its belted edges list under its row. Click one: that part is picked.' },
   { build: 167, when: '2026-12-12', added: ['Assemble panel: Sits on moved into the Type section under Swap. The name box is replaced by a rename button on the layer row: press it, type, Enter saves and Esc cancels. The part size shows in the row tooltip'], test: 'Pick a part, press the pencil on its layer row, type a name and press Enter: the card shows it.' },
   { build: 166, when: '2026-12-12', added: ['Assemble Type section: Slots, Edges and Bends are icon buttons at the top of it, lit when something is set, their notes in the tooltips. Bends now work on any part, not only a Flex bend. Flex bend has its own icon, and the section heading names the type'], test: 'Pick a wall in Assemble, press Bends, add a corner bend: the wall bends in 3D.' },
   { build: 165, when: '2026-12-12', added: ['Assemble layer list: a picked belt lists the two parts it joins, click one to pick it. In a stack, the first click on a row marks the card and a second click picks it for editing, still in its stack'], test: 'Pick a belt: its two parts show as rows. Pick a stack tag, click a row twice: its settings open.' },

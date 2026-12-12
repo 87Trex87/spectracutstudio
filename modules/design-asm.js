@@ -1530,8 +1530,15 @@ function dzAsmLayers(S, ids, multi) { const A = dzAsmDoc(S), P = dzAsmParts(S), 
       + `<button type="button" class="dz-ib ${ren ? 'on' : ''}" data-as="rren" data-v="${id}" data-tip="Rename this part" aria-label="Rename"><svg viewBox="0 0 24 24">${DZ_ASM_SIC.rename}</svg></button>`
       + b('rhide', id, c?.hide ? 'eyeoff' : 'eye', c?.hide ? 'Hidden in 3D: show this part again' : 'Hide this part in 3D, to see what is behind it. It stays joined', c?.hide ? 'on' : '')
       + (belts ? b('rdetach', id, 'detach', 'Take every belt off this card. It leaves the 3D view, and its stack, until a belt joins it again') : '<i class="dz-aplrx"></i>')
-      + (multi ? b('msdrop', id, 'minus', 'Take it out of the pick') : '') + `</div>`; }).join('');
+      + (multi ? b('msdrop', id, 'minus', 'Take it out of the pick') : '') + `</div>` + (id === cur ? dzAsmAttached(S, A, p, by) : ''); }).join('');
   return { title: st ? st.name : multi ? `${ids.length} parts picked` : 'Layer', rows: `<div class="dz-aplrs">${rows}</div>` }; }
+/* Under the picked part's row: each of its edges and slots that has a belt, in its plug colour, with the part at
+   the other end. A click picks that part. Edges with nothing on them are left out. */
+function dzAsmAttached(S, A, p, by) { const pl = dzAsmPlugs(A, p), out = [];
+  (A.links || []).forEach((l) => { const [me, ot] = l.a[0] === p.id ? [l.a, l.b] : l.b[0] === p.id ? [l.b, l.a] : []; if (!me) return; const q = by.get(ot[0]), g = pl[me[1]]; if (!q || !g) return;
+    out.push({ e: me[1], col: g.col, lab: g.lab, slot: !!g.slot, to: q.id, nm: dzAsmName(S, q.o, q.i), oe: dzAsmPlugs(A, q)[ot[1]]?.lab || '' }); });
+  if (!out.length) return ''; out.sort((a, b) => a.e - b.e);
+  return `<div class="dz-aplat">${out.map(x => `<button type="button" class="dz-aplati" data-asgo="${x.to}" data-tip="${esc((x.slot ? 'Slot ' : 'Edge ') + x.lab + ' is belted to ' + x.nm + (x.oe ? ' ' + x.oe : '') + '. Click to pick it')}"><i style="background:${esc(x.col)}">${esc(x.lab)}</i><span>${esc(x.nm)}${x.oe ? ` <small>${esc(x.oe)}</small>` : ''}</span></button>`).join('')}</div>`; }
 /* take a card out of every stack it is in: out of the pile too, set beside everything else */
 function dzAsmUnstack(S, A, id) { const P = dzAsmParts(S); let was = false;
   for (const t of A.stacks || []) if (t.ids.includes(id)) { was ||= !!t.piled; t.ids = t.ids.filter(x => x !== id); if (t.was) delete t.was[id]; }
@@ -1855,6 +1862,7 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
       if (v !== (o.name || '')) { dzPush(S); if (v) o.name = v; else delete o.name; dzChanged(S, false); } } dzAsmMapDraw(S); dzAsmProps(S); };
   ov.addEventListener('keydown', (e) => { const i = e.target.closest?.('[data-asren]'); if (!i) return; if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); renDone(i, true); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); renDone(i, false); } }, true);
   ov.addEventListener('focusout', (e) => { const i = e.target.closest?.('[data-asren]'); if (i && S.asmUI.ren) setTimeout(() => { if (S.asmUI.ren === i.dataset.asren) renDone(i, true); }, 120); });
+  ov.addEventListener('click', (e) => { const g = e.target.closest('[data-asgo]'); if (!g) return; e.stopPropagation(); dzAsmMultiSet(S, [g.dataset.asgo]); });
   ov.addEventListener('dblclick', (e) => { const r = e.target.closest('[data-asrow]'); if (!r || e.target.closest('button,input')) return; dzAsmMultiSet(S, [r.dataset.asrow]); });
   const strip = $('#dz-asmsel', ov), stripOn = () => strip.querySelectorAll('[data-mt]').forEach(b => b.classList.toggle('on', b.dataset.mt === S.asmUI.mtool));
   strip.addEventListener('click', (e) => { const b = e.target.closest('[data-mt]'); if (!b) return; S.asmUI.mtool = S.asmUI.mtool === b.dataset.mt ? null : b.dataset.mt; stripOn(); }); stripOn();
