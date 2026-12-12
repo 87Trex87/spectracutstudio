@@ -425,10 +425,12 @@ function boxSquarePanels(pl,fit){
     const backRects=[[T,T,X-T,Yb],...K.corners(X,Yb),...K.lo(X,nX,true),...K.lf(Yb,nYb,true),...K.rt(X,Yb,nYb,true)];
     /* what is cut: one strip, the back at the bottom, then the bend, then the lid */
     /* asm: Assemble takes it as one flex part, set where the back stands and bent up the strip where the cut is, so
-       it arrives joined to the Bottom with the lid over the top. Its local y runs up the back: -eh is up. */
+       it arrives joined to the Bottom with the lid over the top. As with the book cover, the card's y runs down from
+       the far end (the lid's front edge). Bends fold the rest about that first stretch, so A is the lid shut on top:
+       its front edge on the walls, -eh running back along it, the thickness going up. */
     const strip=Object.assign(P('Back',X,Ls,[...backRects,[0,Yb,X,Ls]],{holeRects:bend.rects.slice()}),{name:'Back, bend and lid',boardOnly:true,slotAs:'Back',
       bend:[{id:'lhinge',axis:'height',start:round2(Yb),length:round2(Lb),open_radius:round2(R-T/2),dir:1}],
-      asm:{kind:'bend',mirror:false,A:V(-X/2,0,-Z/2),ea:V(1,0,0),ec:V(0,0,1),eh:V(0,-1,0)}});
+      asm:{kind:'bend',mirror:false,A:V(-X/2,Y-T,Z/2),ea:V(1,0,0),ec:V(0,1,0),eh:V(0,0,1)}});
     /* what the 3D view draws: the back flat, the bend in short flat pieces, the lid flat */
     const back3=Object.assign(P('Back',X,Yb,backRects),{sceneOnly:true});
     const c=[-Z/2+R,Y-R], N=8, bends=[];

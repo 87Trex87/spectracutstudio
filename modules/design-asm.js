@@ -962,13 +962,16 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
       { const R = DZ_BOX.rings(pn, 0, 0, false), xs = R.flatMap(r => r.map(q => q.x)), ys = R.flatMap(r => r.map(q => q.y)), x0 = Math.min(...xs), y0 = Math.min(...ys), { A: a, ea, eh, ec } = pn.asm;
         const m = new THREE.Matrix4().set(ea.x, -eh.x, ec.x, a.x, ea.y, -eh.y, ec.y, a.y, ea.z, -eh.z, ec.z, a.z, 0, 0, 0, 1).multiply(new THREE.Matrix4().makeTranslation(x0, y0, 0));
         const hinge = e.shape !== 'round';
-        /* a bend across the strip's height (a living hinge lid) runs along y */
-        let bends = (pn.bend || []).map(z => ({ kind: hinge ? 'hinge' : 'corner', ...(hinge ? { open: 0 } : {}), axis: z.axis === 'height' ? 'h' : 'w', at: r2(z.start - (z.axis === 'height' ? y0 : x0)), len: r2(z.length), ang: r2(z.length / Math.max(0.5, z.open_radius) * 180 / Math.PI), dir: z.dir === -1 ? -1 : 1 }));
+        /* a bend across the strip's height (a living hinge lid) runs along y, and the card's y runs down from the top */
+        const y1 = Math.max(...ys);
+        let bends = (pn.bend || []).map(z => ({ kind: hinge ? 'hinge' : 'corner', ...(hinge ? { open: 0 } : {}), axis: z.axis === 'height' ? 'h' : 'w', at: r2(z.axis === 'height' ? y1 - z.start - z.length : z.start - x0), len: r2(z.length), ang: r2(z.length / Math.max(0.5, z.open_radius) * 180 / Math.PI), dir: z.dir === -1 ? -1 : 1 }));
         const cen = L.length ? L.reduce((s, Q) => s.add(V3(Q.g.w / 2, Q.g.h / 2, 0).applyMatrix4(Q.m)), V3(0, 0, 0)).multiplyScalar(1 / L.length) : null;
         /* of the two ways, the one that keeps the strip nearest the rest: its middle and its far end (a rounded wall's
            middle comes round past the base, a book's front cover comes back over its walls) */
-        const gap = (B) => { const f = dz3dBendXf(B, T, 0), s = f(0, g.h / 2, 0), t = f(g.w, g.h / 2, 0); if (!cen) return Math.hypot(s[0] - t[0], s[2] - t[2]);
-          return [g.w / 2, g.w].reduce((d, u) => d + V3(...f(u, g.h / 2, 0)).applyMatrix4(m).distanceTo(cen), 0); }, flip = bends.map(z => ({ ...z, dir: -z.dir }));
+        /* sampled along the way it bends: across the width, or up the height for a living hinge strip */
+        const byH = bends.some(z => z.axis === 'h'), pt = (f, u) => byH ? f(g.w / 2, u * g.h, 0) : f(u * g.w, g.h / 2, 0);
+        const gap = (B) => { const f = dz3dBendXf(B, T, 0), s = pt(f, 0), t = pt(f, 1); if (!cen) return Math.hypot(s[0] - t[0], s[2] - t[2]);
+          return [0.5, 1].reduce((d, u) => d + V3(...pt(f, u)).applyMatrix4(m).distanceTo(cen), 0); }, flip = bends.map(z => ({ ...z, dir: -z.dir }));
         if (gap(flip) < gap(bends)) bends = flip;
         /* picked in the box maker's frame; where that frame is a mirror image the card comes turned over, and a card
            turned over bends the other way, so it is kept the other way round as drawn */
