@@ -962,7 +962,8 @@ async function dzAsmFromModel(objs, model, opts = {}) { if (!model || model.erro
       { const R = DZ_BOX.rings(pn, 0, 0, false), xs = R.flatMap(r => r.map(q => q.x)), ys = R.flatMap(r => r.map(q => q.y)), x0 = Math.min(...xs), y0 = Math.min(...ys), { A: a, ea, eh, ec } = pn.asm;
         const m = new THREE.Matrix4().set(ea.x, -eh.x, ec.x, a.x, ea.y, -eh.y, ec.y, a.y, ea.z, -eh.z, ec.z, a.z, 0, 0, 0, 1).multiply(new THREE.Matrix4().makeTranslation(x0, y0, 0));
         const hinge = e.shape !== 'round';
-        let bends = (pn.bend || []).map(z => ({ kind: hinge ? 'hinge' : 'corner', ...(hinge ? { open: 0 } : {}), axis: 'w', at: r2(z.start - x0), len: r2(z.length), ang: r2(z.length / Math.max(0.5, z.open_radius) * 180 / Math.PI), dir: z.dir === -1 ? -1 : 1 }));
+        /* a bend across the strip's height (a living hinge lid) runs along y */
+        let bends = (pn.bend || []).map(z => ({ kind: hinge ? 'hinge' : 'corner', ...(hinge ? { open: 0 } : {}), axis: z.axis === 'height' ? 'h' : 'w', at: r2(z.start - (z.axis === 'height' ? y0 : x0)), len: r2(z.length), ang: r2(z.length / Math.max(0.5, z.open_radius) * 180 / Math.PI), dir: z.dir === -1 ? -1 : 1 }));
         const cen = L.length ? L.reduce((s, Q) => s.add(V3(Q.g.w / 2, Q.g.h / 2, 0).applyMatrix4(Q.m)), V3(0, 0, 0)).multiplyScalar(1 / L.length) : null;
         /* of the two ways, the one that keeps the strip nearest the rest: its middle and its far end (a rounded wall's
            middle comes round past the base, a book's front cover comes back over its walls) */

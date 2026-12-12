@@ -424,7 +424,11 @@ function boxSquarePanels(pl,fit){
       {holePolys:[[[-1,Yb],...arc,[R,Yf+1],[-1,Yf+1]]]});
     const backRects=[[T,T,X-T,Yb],...K.corners(X,Yb),...K.lo(X,nX,true),...K.lf(Yb,nYb,true),...K.rt(X,Yb,nYb,true)];
     /* what is cut: one strip, the back at the bottom, then the bend, then the lid */
-    const strip=Object.assign(P('Back',X,Ls,[...backRects,[0,Yb,X,Ls]],{holeRects:bend.rects.slice()}),{name:'Back, bend and lid',boardOnly:true,slotAs:'Back'});
+    /* asm: Assemble takes it as one flex part, set where the back stands and bent up the strip where the cut is, so
+       it arrives joined to the Bottom with the lid over the top. Its local y runs up the back: -eh is up. */
+    const strip=Object.assign(P('Back',X,Ls,[...backRects,[0,Yb,X,Ls]],{holeRects:bend.rects.slice()}),{name:'Back, bend and lid',boardOnly:true,slotAs:'Back',
+      bend:[{id:'lhinge',axis:'height',start:round2(Yb),length:round2(Lb),open_radius:round2(R-T/2),dir:1}],
+      asm:{kind:'bend',mirror:false,A:V(-X/2,0,-Z/2),ea:V(1,0,0),ec:V(0,0,1),eh:V(0,-1,0)}});
     /* what the 3D view draws: the back flat, the bend in short flat pieces, the lid flat */
     const back3=Object.assign(P('Back',X,Yb,backRects),{sceneOnly:true});
     const c=[-Z/2+R,Y-R], N=8, bends=[];
