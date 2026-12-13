@@ -105,7 +105,7 @@ function modulePlaceholder(id) { const m = Modules.get(id);
 
 /* ---------- What's new: one note on Home until it's closed; entries come from app/news.js ---------- */
 const News = {
-  note() { const n = (App.news || [])[0]; if (!n || Settings.get('news_seen') === String(n.build)) return '';
+  note() { const n = (App.news || [])[0]; if (!n || Settings.get('news_off') === '1' || Settings.get('news_seen') === String(n.build)) return '';
     return `<div class="card news" id="news"><div class="row"><b>What's new · build ${n.build}</b><button class="tb-btn" id="news-x" aria-label="Close" data-tip="Hide until the next update">×</button></div>
       <ul>${n.added.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>`; },
   mount(el) { const x = $('#news-x', el); if (x) x.onclick = async () => { await Settings.set('news_seen', String(App.news[0].build)); $('#news', el).remove(); }; }
@@ -114,7 +114,7 @@ const News = {
 /* ---------- Settings ---------- */
 /* Settings as tabs, like InkForge: which tab each section (by its id) sits in */
 const SET_TABS = [['start', 'Start', 'This app, your workspaces and the tour.'], ['home', 'Home', 'Your home screen: how it looks.'], ['biz', 'Business', 'Your business details, country, money and units.'], ['mods', 'Modules', 'Which sections are switched on, and their own settings.'], ['backup', 'Backup', 'Keep your work safe: save it, restore it, and check your storage.']];
-const SET_SEC = [[/^set-(app|ws)$/, 'start'], [/^set-home$/, 'home'], [/^set-(biz|units)$/, 'biz'], [/^set-(modules|m-)/, 'mods'], [/^set-(backup|storage)$/, 'backup']];
+const SET_SEC = [[/^set-(app|ws|wsx)$/, 'start'], [/^set-home$/, 'home'], [/^set-(biz|units)$/, 'biz'], [/^set-(modules|m-)/, 'mods'], [/^set-(backup|storage)$/, 'backup']];
 const SET_TAB = { cur: 'start' };
 CORE_VIEWS.settings = {
   title: 'Settings', nav: true, navOrder: 99, icon: ICON.settings, tip: 'Settings, modules and backups',
@@ -123,7 +123,12 @@ CORE_VIEWS.settings = {
     const mods = Modules.list();
     const lastBk = Settings.get('last_backup');
     return `<div class="page narrow set-page"><div class="set-tabs" role="tablist">${SET_TABS.map(([k, n]) => `<button type="button" role="tab" data-stab="${k}">${n}</button>`).join('')}</div><p class="set-intro muted tiny"></p>
-      ${fsec('This app', `${AppInstall.card()}`, { id: 'set-app' })}
+      ${fsec('This app', `${AppInstall.card()}
+        ${setRow('This device', 'Fits the app to the device: on an iPad, the Apple Pencil can\u2019t select the screen or swipe out of full screen while you draw. Kept on this device only.', `<span class="seg">${OS_LIST.map(([v, n]) => `<button type="button" data-osset="${v}" class="${DevOS.get() === v ? 'on' : ''}">${n}</button>`).join('')}</span>`)}
+        ${setRow('Pull down to refresh', 'Pulling the page down reloads the app and drops whatever is open. Off: a Refresh button sits beside full screen instead. Kept on this device only.', `<label class="toggle"><input type="checkbox" id="s-ptr" ${Ptr.off() ? '' : 'checked'}><i></i></label>`)}`, { id: 'set-app' })}
+      ${fsec('Workspace', `${setRow('First-time setup', 'Your business name, country and contact details in three quick steps.', '<button type="button" class="btn small" id="s-setup">Run setup</button>')}
+        ${setRow('Workspace password', WsPass.on() ? 'On: asked each time this workspace opens.' : 'Off. Add one so others can\u2019t open this workspace on this device.', `<button type="button" class="btn small" id="s-pass">${WsPass.on() ? 'Change' : 'Set'}</button>`)}
+        ${setRow('Practice workspace', WS.cur?.practice ? 'You\u2019re in it: made-up data to try things on. It is deleted when you leave it.' : 'A separate workspace full of made-up data to try things on. Only one is kept, and it is deleted when you leave it.', WS.cur?.practice ? (WS.get(WS.last) ? '<button type="button" class="btn small" id="s-pback">Back to my workspace</button>' : '') : '<button type="button" class="btn small" id="s-practice">Open one</button>')}`, { id: 'set-wsx' })}
       ${fsec('Business', `${field('Name', `<input class="in" data-set="biz_name" value="${S('biz_name')}">`)}
         <div class="two">${field('Phone', `<input class="in" type="tel" data-set="biz_phone" value="${S('biz_phone')}">`)}${field('Email', `<input class="in" type="email" data-set="biz_email" value="${S('biz_email')}">`)}</div>
         ${field('Address', `<textarea class="in" rows="2" data-set="biz_address">${S('biz_address')}</textarea>`)}`, { id: 'set-biz' })}
@@ -131,7 +136,8 @@ CORE_VIEWS.settings = {
         <div class="two">${field('Dialling code', `<input class="in" inputmode="numeric" data-set="country_code" value="${S('country_code')}">`, 'Added to phone numbers that start with 0.')}${field('VAT rate %', `<input class="in" inputmode="decimal" data-set="vat_rate" value="${S('vat_rate')}">`)}</div>
         <div class="two">${field('Currency', `<input class="in" data-set="currency" value="${S('currency')}">`)}${field('Money sign', `<input class="in" data-set="currency_symbol" value="${S('currency_symbol')}">`)}</div>
         ${P.units.length === 'mm' ? toggle('set-inch', 'Show inches as well as mm', Settings.get('units_inch') === '1', 'Measurements are kept in mm; this only adds inches on screen.') : ''}`, { id: 'set-units' })}
-      ${fsec('Home screen', `${field('Icon size', seg('home_ico', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], Settings.get('home_ico', 'm') || 'm'))}`, { id: 'set-home', hint: 'How big the app tiles are on the home screen' })}
+      ${fsec('Home screen', `${field('Icon size', seg('home_ico', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], Settings.get('home_ico', 'm') || 'm'))}
+        ${toggle('s-news', 'What\u2019s new notes', Settings.get('news_off') !== '1', 'A note on the home screen about each new build, and what to try.')}`, { id: 'set-home', hint: 'How big the app tiles are on the home screen' })}
       ${fsec('Modules', `<p class="muted tiny">Switched-off sections are hidden. Their data is kept.</p>${mods.map(m => toggle('mod-' + m.id, Modules.label(m), Modules.on(m.id), Modules.about(m))).join('')}`, { id: 'set-modules', hint: 'Turn whole sections of the app on or off for this workspace.' })}
       ${Modules.active().filter(m => m.settingsUi).map(m => fsec(Modules.label(m), m.settingsUi.render(), { id: 'set-m-' + m.id, fold: true })).join('')}
       ${fsec('Backup', `<p class="muted tiny">${lastBk ? 'Last backup ' + esc(fmtDate(lastBk)) : 'No backup saved yet.'}</p>
@@ -156,6 +162,8 @@ CORE_VIEWS.settings = {
       if (i.dataset.set) { await Settings.set(i.dataset.set, i.value.trim()); if (i.dataset.set === 'biz_name') UI.wsBadge(); toast('Saved.', 1200); }
       if (i.id === 'set-country') { await Region.apply(i.value); toast(`Set to ${Region.country().name}.`, 1600); return Router.render(); }
       if (i.id === 'set-inch') await Settings.set('units_inch', i.checked ? '1' : '0');
+      if (i.id === 's-news') { await Settings.set('news_off', i.checked ? '' : '1'); toast('Saved.', 1200); }
+      if (i.id === 's-ptr') { Ptr.set(!i.checked); toast(i.checked ? 'Pull down to refresh is on.' : 'Off: use the Refresh button beside full screen.', 2000); }
       if (i.id?.startsWith('mod-')) { await Modules.set(i.id.slice(4), i.checked); toast(i.checked ? 'Switched on.' : 'Switched off. Data kept.', 1600); } });
     for (const m of Modules.active()) if (m.settingsUi?.mount) m.settingsUi.mount($('#set-m-' + m.id, el));
     $('#bk-save', el).onclick = () => Backup.save();
@@ -163,6 +171,11 @@ CORE_VIEWS.settings = {
     $('#sx-save', el).onclick = () => SettingsFile.save();
     $('#sx-load', el).onclick = async () => { const f = await pickFile(`.${P.app.ext}settings`); if (!f) return; const o = await JsonFile.read(f); if (o?.kind === 'settings') SettingsFile.load(o); else toast('That is not a settings file.'); };
     el.addEventListener('click', async (e) => { const b = e.target.closest('[data-sx]'); if (b) Sections.export(b.dataset.sx);
+      const os = e.target.closest('[data-osset]'); if (os) { DevOS.set(os.dataset.osset); os.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === os)); toast('Saved on this device.', 1400); }
+      if (e.target.closest('#s-setup')) Setup.run();
+      if (e.target.closest('#s-pass')) WsPass.change();
+      if (e.target.closest('#s-practice')) { if (await ask('Open a practice workspace?\n\nIt is full of made-up data to try things on, and is deleted when you leave it. Your own workspaces are not touched.')) Practice.start({ tour: false }); }
+      if (e.target.closest('#s-pback')) WS.switchTo(WS.last);
       const z = e.target.closest('[data-seg="home_ico"] [data-v]'); if (z) { await Settings.set('home_ico', z.dataset.v); z.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === z)); toast('Saved.', 1200); } });
     $('#ws-sw', el).onclick = () => Start.switcher();
     $('#ws-menu', el).onclick = () => Start.wsMenu(WS.cur, () => Router.render());
@@ -202,3 +215,86 @@ const AppInstall = {
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); AppInstall.ev = e; });   /* kept for the button, instead of the browser's own pop-up */
 addEventListener('appinstalled', () => { AppInstall.done = true; AppInstall.ev = null; AppInstall.refresh(); });
 document.addEventListener('click', (e) => { if (e.target.closest?.('[data-install]')) { e.preventDefault(); AppInstall.go(); } });
+
+/* A settings row: a title and what it does on the left, its control on the right */
+const setRow = (t, d, ctl) => `<div class="set-row"><div><b>${esc(t)}</b><span class="muted tiny">${esc(d)}</span></div><div class="set-ctl">${ctl}</div></div>`;
+
+/* ---------- This device: which kind it is, kept on the device. On an iPad the Apple Pencil can't select the page,
+   bring up the hold menu or swipe out of full screen while drawing on a design surface. ---------- */
+const OS_LIST = [['windows', 'Windows'], ['android', 'Android'], ['ios', 'iPad']];
+const DevOS = {
+  guess() { const ua = navigator.userAgent; return /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/i.test(ua) ? 'android' : 'windows'; },
+  get() { let v = null; try { v = localStorage.getItem('scs_os'); } catch {} return OS_LIST.some(x => x[0] === v) ? v : this.guess(); },
+  set(v) { try { localStorage.setItem('scs_os', v); } catch {} this.apply(); },
+  apply() { document.documentElement.dataset.os = this.get(); }
+};
+DevOS.apply();
+(function iosPencil() {
+  const ios = () => document.documentElement.dataset.os === 'ios';
+  const editable = (el) => el?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
+  const drawing = (el) => el?.closest?.('canvas, .dz-stage, .dz-appstage, #dz-asmsvg, .dz-3d, .dz-wzstage, .dz-wzsvg, .dz-bzsvg');
+  document.addEventListener('selectstart', (e) => { if (ios() && !editable(e.target)) e.preventDefault(); });
+  document.addEventListener('touchstart', (e) => { if (!ios() || !drawing(e.target) || editable(e.target)) return;
+    if ([...e.touches].some(t => t.touchType === 'stylus')) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', (e) => { if (ios() && drawing(e.target) && !editable(e.target)) e.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', (e) => { if (ios() && drawing(e.target)) e.preventDefault(); });
+})();
+
+/* ---------- Pull down to refresh: on by default. Off on this device, the page can't be pulled down to reload, and a
+   Refresh button sits beside full screen instead. ---------- */
+const Ptr = { off: () => { try { return localStorage.getItem('scs_noptr') === '1'; } catch { return false; } },
+  set(off) { try { localStorage.setItem('scs_noptr', off ? '1' : ''); } catch {} Ptr.apply(); },
+  apply() { const off = Ptr.off(); document.documentElement.classList.toggle('no-ptr', off); const b = document.getElementById('rf-btn'); if (b) b.hidden = !off; } };
+Ptr.apply();
+document.getElementById('rf-btn')?.addEventListener('click', () => location.reload());
+
+/* ---------- Workspace password: a hash kept in the workspace's own settings, asked each time it opens ---------- */
+const WsPass = {
+  async hash(pw) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('scs-ws:' + pw)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); },
+  on: () => !!Settings.get('ws_pass'),
+  async check(pw) { return (await WsPass.hash(pw)) === Settings.get('ws_pass'); },
+  async set(pw) { return Settings.set('ws_pass', pw ? await WsPass.hash(pw) : ''); },
+  /* password boxes (hidden typing): the typed values, or null on Cancel */
+  ask(title, detail = '', fields = ['Password']) {
+    const d = dialog(`<h2>${esc(title)}</h2>${detail ? `<p class="muted">${esc(detail)}</p>` : ''}
+      ${fields.map((f, i) => `<label class="field"><span>${esc(f)}</span><input class="in" type="password" data-pw="${i}" autocomplete="off"></label>`).join('')}
+      <div class="row end"><button type="button" class="btn" data-ask="0">Cancel</button><button type="button" class="btn primary" data-ask="1">OK</button></div>`);
+    d.el.style.zIndex = 300; const vals = () => [...d.el.querySelectorAll('[data-pw]')].map(i => i.value);
+    d.el.addEventListener('click', (e) => { const b = e.target.closest('[data-ask]'); if (b) d.close(b.dataset.ask === '1' ? vals() : null); });
+    d.el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); d.close(vals()); } });
+    setTimeout(() => d.el.querySelector('[data-pw]')?.focus(), 30);
+    return d.done.then(v => v || null); },
+  /* on opening: asks until it's right or the person gives up; true when the workspace may open */
+  async unlock(w) { if (!WsPass.on()) return true;
+    for (let tries = 0; ; tries++) { const v = await WsPass.ask(`"${w.name}" is locked`, tries ? 'That password is not right. Try again.' : 'Type the workspace password to open it.');
+      if (v == null) return false; if (await WsPass.check(v[0])) return true; } },
+  async change() {
+    if (WsPass.on()) { const old = await WsPass.ask('Type the current password', 'To change or remove the workspace password, type the one you use now.'); if (old == null) return;
+      if (!await WsPass.check(old[0])) return toast('That password is not right.', 2500); }
+    const v = await WsPass.ask(WsPass.on() ? 'New workspace password' : 'Set a workspace password', 'Asked each time this workspace opens. Leave both empty to have no password. There is no way to reset a forgotten one, so keep it somewhere safe.', ['New password', 'Type it again']);
+    if (v == null) return; if (v[0] !== v[1]) return toast('The two passwords are not the same. Nothing changed.', 3000);
+    await WsPass.set(v[0]); toast(v[0] ? 'Workspace password set.' : 'Workspace password removed.', 2500); Router.render(); }
+};
+
+/* ---------- First-time setup: business name, country, then contact details. Offered when a workspace is made,
+   and from Settings. Each step saves as it goes; Skip leaves the rest. ---------- */
+const Setup = {
+  async run() { let step = 0; const S = (k) => esc(Settings.get(k));
+    const steps = [
+      ['Your business', 'The name on your quotes, invoices and labels.', () => `<label class="field"><span>Business name</span><input class="in" id="su-name" value="${S('biz_name')}"></label>`,
+        async (el) => { const v = $('#su-name', el).value.trim(); if (v) await Settings.set('biz_name', v); }],
+      ['Where you are', 'Sets the currency, VAT and phone code. You can change any of them later.', () => `<label class="field"><span>Country</span><select class="in" id="su-country">${COUNTRIES.map(c => `<option value="${c.id}" ${c.id === Region.country().id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>`,
+        async (el) => { const v = $('#su-country', el).value; if (v !== Region.country().id) await Region.apply(v); }],
+      ['How to reach you', 'Shown on quotes and invoices. Leave any empty.', () => `<div class="two"><label class="field"><span>Phone</span><input class="in" type="tel" id="su-phone" value="${S('biz_phone')}"></label><label class="field"><span>Email</span><input class="in" type="email" id="su-email" value="${S('biz_email')}"></label></div>
+        <label class="field"><span>Address</span><textarea class="in" rows="2" id="su-addr">${S('biz_address')}</textarea></label>`,
+        async (el) => { for (const [id, k] of [['su-phone', 'biz_phone'], ['su-email', 'biz_email'], ['su-addr', 'biz_address']]) await Settings.set(k, $('#' + id, el).value.trim()); }]];
+    while (step < steps.length) { const [t, d, body, save] = steps[step];
+      const dl = dialog(`<p class="muted tiny">Step ${step + 1} of ${steps.length}</p><h2>${esc(t)}</h2><p class="muted">${esc(d)}</p>${body()}
+        <div class="row end"><button type="button" class="btn" data-su="skip">${step ? 'Back' : 'Skip'}</button><button type="button" class="btn primary" data-su="next">${step === steps.length - 1 ? 'Done' : 'Next'}</button></div>`);
+      dl.el.addEventListener('click', (e) => { const b = e.target.closest('[data-su]'); if (b) dl.close(b.dataset.su); });
+      const a = await dl.done; if (!a) break;
+      if (a === 'skip') { if (!step) break; step--; continue; }
+      await save(dl.el); step++; }
+    await Settings.set('setup_done', '1'); UI.wsBadge?.(); if (step) Router.render();
+  }
+};

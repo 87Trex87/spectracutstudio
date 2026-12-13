@@ -67,10 +67,10 @@ addEventListener('resize', () => { if (Tour.on && Tour.el) Tour.show(); });
 
 const Practice = {
   /* Only one practice workspace is kept: an old one is replaced by a fresh one. */
-  async start() {
+  async start(o = {}) {
     for (const w of WS.list.filter(x => x.practice && x !== WS.cur)) await WS.remove(w);
     const w = await WS.create('Practice', P.modes[0]?.id, { practice: true });
-    try { sessionStorage.setItem('tour-run', '1'); sessionStorage.setItem('practice-seed', w.id); } catch {}
+    try { if (o.tour !== false) sessionStorage.setItem('tour-run', '1'); sessionStorage.setItem('practice-seed', w.id); } catch {}
     WS.switchTo(w.id);
   },
   /* Seeds the newly opened practice workspace once. Each module's seed gets the profile (words, kinds, fields). */

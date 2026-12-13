@@ -341,9 +341,11 @@ const Boot = {
     try {
       await WS.open(w);
       if (!(await hasData())) { const snap = await Snapshot.load(w); if (snap) { await DB.importBytes(snap); if (!w.fresh) toast('Restored from the safety copy.', 4000); } }
-      if (w.fresh) { delete w.fresh; await WS.save(); }
+      const isNew = !!w.fresh; if (w.fresh) { delete w.fresh; await WS.save(); }
       await migrate();
       await Settings.load();
+      /* a locked workspace asks for its password; giving up goes back to the start screen */
+      if (!w.practice && !(await WsPass.unlock(w))) { try { sessionStorage.setItem('ws-start', '1'); } catch {} location.hash = ''; return location.reload(); }
       await Region.ensure();
       if (opts.mode || !Settings.get('ws_mode')) await Modules.applyMode(opts.mode || w.mode);
       if (!Settings.get('biz_name') && !w.practice) await Settings.set('biz_name', w.name);
@@ -355,6 +357,7 @@ const Boot = {
       UI.wsBadge(); Router.buildNav(); await Router.render();
       setTimeout(() => { Media.sweep().catch(() => {}); }, 8000);
       await App.started?.(w);
+      if (isNew && !w.practice && Settings.get('setup_done') !== '1') setTimeout(() => Setup.run(), 400);
       if (w.practice && typeof Tour !== 'undefined') Tour.resume();
     } catch (e) {
       console.error(e); document.body.classList.remove('booting');

@@ -38,7 +38,7 @@ a { color: var(--accent); }
 #topbar .tb-btn:first-of-type { margin-left: 8px; }
 .badge { display: inline-block; max-width: 160px; padding: 4px 10px; border-radius: 99px; background: var(--bg3); border: 1px solid var(--line); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .badge.practice { border-color: var(--accent); color: var(--accent); }
-#view { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; padding: 16px; }
+#view { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px; }
 body.booting #view, body.on-start #app { visibility: hidden; }
 @media (max-width: 700px) {
   #app { flex-direction: column-reverse; }
@@ -797,3 +797,11 @@ svg.dz-live * { pointer-events: none; }
 .set-intro { margin:2px 4px 12px; } .set-page > .fsec[hidden] { display:none; }
 .set-page .app-inst { margin:0; }
 @media (max-width: 520px) { .set-tabs { top:-12px; } }
+
+/* Settings rows: title and note left, control right */
+.set-row { display:flex; align-items:center; gap:12px; justify-content:space-between; padding:10px 0; border-top:1px solid var(--line); }
+.fsec-b > .set-row:first-child, .fsec-b > .app-inst + .set-row { border-top:0; } .fsec-b > .app-inst + .set-row { border-top:1px solid var(--line); margin-top:10px; }
+.set-row > div:first-child { display:flex; flex-direction:column; gap:2px; min-width:0; } .set-row .set-ctl { flex:none; }
+@media (max-width: 520px) { .set-row:has(.seg) { flex-wrap:wrap; } .set-row:has(.seg) .set-ctl { margin-left:auto; } }
+/* pull down to refresh off */
+html.no-ptr, html.no-ptr body, html.no-ptr #app, html.no-ptr #main, html.no-ptr #view { overscroll-behavior-y: none !important; }
