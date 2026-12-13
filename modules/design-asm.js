@@ -1453,10 +1453,15 @@ function dzAsmIsoDraw(S) { const ov = S._asmEl, el = ov && $('#dz-asmiso', ov); 
   if (!p) { el.hidden = true; el.innerHTML = ''; return; }
   const places = dzAsmPlaces(A), cur = A.cards[id]?.pos, nm = places.find(x => x[0] === cur)?.[1], y = +A.cards[id]?.lift || 0;
   el.hidden = false;
-  el.innerHTML = (places.length ? `<div class="dz-asmisol"><div class="dz-isobox">${dzAsmIso(A, S, id)}</div><div class="dz-isobar"><span class="muted tiny">${nm ? esc(nm) : A.cards[id]?.type === 'lidpart' ? 'Rides on the lid' : 'Click its place'}</span><span class="dz-sp"></span>`
+  /* a floating window: its title bar drags it, × hides it (the mini map button in the panel brings it back) */
+  el.innerHTML = `<div class="dz-isohd" data-isodrag data-tip="Drag to move the mini map"><span>Mini map</span><button type="button" class="dz-ib" data-a="asm-iso" data-tip="Hide the mini map: the mini map button in the panel shows it again" aria-label="Hide the mini map"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="dz-isobody">` + (places.length ? `<div class="dz-asmisol"><div class="dz-isobox">${dzAsmIso(A, S, id)}</div><div class="dz-isobar"><span class="muted tiny">${nm ? esc(nm) : A.cards[id]?.type === 'lidpart' ? 'Rides on the lid' : 'Click its place'}</span><span class="dz-sp"></span>`
     + `${dzAp.btn('posnext', '1', 'next', 'Put it in the next place round')}${dzAp.btn('poscustom', '1', 'hand', 'Custom: no set place, join it by hand and its joins stay as they are', cur ? '' : 'on')}</div></div>` : '')
     + `<div class="dz-af dz-asmy" data-tip="Y: lift this part up or down in mm, on its own (the parts joined to it stay put). For a top or bottom that has to sit up level with slots"><span>Y</span>`
-    + `<input type="range" data-asn="lift" min="-100" max="100" step="0.5" value="${y}" aria-label="Lift"><input class="in" type="number" data-asn="lift" step="0.5" value="${y}" aria-label="Lift in mm"><span class="muted tiny">mm</span><button type="button" class="dz-ib dz-apdef ${y ? '' : 'off'}" data-asmr="lift" data-v="0" data-tip="Back to 0" aria-label="Y back to 0">${dzAsmI('reset')}</button></div>`; }
+    + `<input type="range" data-asn="lift" min="-100" max="100" step="0.5" value="${y}" aria-label="Lift"><input class="in" type="number" data-asn="lift" step="0.5" value="${y}" aria-label="Lift in mm"><span class="muted tiny">mm</span><button type="button" class="dz-ib dz-apdef ${y ? '' : 'off'}" data-asmr="lift" data-v="0" data-tip="Back to 0" aria-label="Y back to 0">${dzAsmI('reset')}</button></div></div>`; dzAsmIsoPlace(S); }
+/* The mini map window's place over Assemble, kept on this device; pulled back inside when the window gets smaller */
+function dzAsmIsoPlace(S, at) { const ov = S._asmEl, el = ov && $('#dz-asmiso', ov); if (!el || el.hidden) return; let p = at; if (!p) try { p = JSON.parse(localStorage.getItem('scs_asm_isopos') || 'null'); } catch {}
+  const W = ov.clientWidth, H = ov.clientHeight, w = el.offsetWidth, h = el.offsetHeight; if (!p) p = { x: W - w - 16, y: 64 };
+  const x = Math.max(4, Math.min(W - w - 4, p.x)), y = Math.max(4, Math.min(H - h - 4, p.y)); el.style.left = x + 'px'; el.style.top = y + 'px'; return { x, y }; }
 /* Panel icons, by setting:value. A button with no icon shows its short label. */
 const DZ_ASM_SIC = {
   rename: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',
@@ -1917,6 +1922,12 @@ function dzAsmWire(S, ov) { const svg = $('#dz-asmsvg', ov), U = () => S.asmUI;
   const vv = window.visualViewport, fit = () => { if (!vv) return; const kb = innerHeight - vv.height > 80; ov.style.height = kb ? vv.height + 'px' : ''; ov.style.top = kb ? vv.offsetTop + 'px' : ''; };
   vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
   ov.addEventListener('focusin', (e) => { if (e.target.matches('input:not([type=range]), select, textarea')) setTimeout(() => e.target.isConnected && e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }), 350); });
-  const mq = matchMedia('(max-aspect-ratio: 1/1)'), isoPut = () => { const iso = $('#dz-asmiso', ov), to = mq.matches ? $('.dz-asmright', ov) : $('.dz-asmside', ov); if (iso && to && iso.parentNode !== to) mq.matches ? to.prepend(iso) : to.appendChild(iso); };
-  isoPut(); mq.addEventListener('change', isoPut);
-  ov._off = [() => mq.removeEventListener('change', isoPut), () => removeEventListener('keydown', key, true), () => ro.disconnect(), () => { vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); }]; }
+  /* the mini map floats over everything as its own window */
+  { const iso = $('#dz-asmiso', ov); iso.classList.add('dz-asmfloat'); ov.appendChild(iso);
+    iso.addEventListener('pointerdown', (e) => { const h = e.target.closest('[data-isodrag]'); if (!h || e.target.closest('button')) return; e.preventDefault();
+      const r0 = { x: iso.offsetLeft, y: iso.offsetTop }, p0 = { x: e.clientX, y: e.clientY }; let last = r0; try { h.setPointerCapture(e.pointerId); } catch {} iso.classList.add('drag');
+      const mv = (ev) => { last = dzAsmIsoPlace(S, { x: r0.x + ev.clientX - p0.x, y: r0.y + ev.clientY - p0.y }) || last; };
+      const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); iso.classList.remove('drag'); localStorage.setItem('scs_asm_isopos', JSON.stringify(last)); };
+      h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); }); }
+  const isoFit = () => dzAsmIsoPlace(S); addEventListener('resize', isoFit);
+  ov._off = [() => removeEventListener('resize', isoFit), () => removeEventListener('keydown', key, true), () => ro.disconnect(), () => { vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); }]; }
