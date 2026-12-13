@@ -112,13 +112,18 @@ const News = {
 };
 
 /* ---------- Settings ---------- */
+/* Settings as tabs, like InkForge: which tab each section (by its id) sits in */
+const SET_TABS = [['start', 'Start', 'This app, your workspaces and the tour.'], ['home', 'Home', 'Your home screen: how it looks.'], ['biz', 'Business', 'Your business details, country, money and units.'], ['mods', 'Modules', 'Which sections are switched on, and their own settings.'], ['backup', 'Backup', 'Keep your work safe: save it, restore it, and check your storage.']];
+const SET_SEC = [[/^set-(app|ws)$/, 'start'], [/^set-home$/, 'home'], [/^set-(biz|units)$/, 'biz'], [/^set-(modules|m-)/, 'mods'], [/^set-(backup|storage)$/, 'backup']];
+const SET_TAB = { cur: 'start' };
 CORE_VIEWS.settings = {
   title: 'Settings', nav: true, navOrder: 99, icon: ICON.settings, tip: 'Settings, modules and backups',
   render() {
     const S = (k, d) => esc(Settings.get(k, d));
     const mods = Modules.list();
     const lastBk = Settings.get('last_backup');
-    return `<div class="page narrow">
+    return `<div class="page narrow set-page"><div class="set-tabs" role="tablist">${SET_TABS.map(([k, n]) => `<button type="button" role="tab" data-stab="${k}">${n}</button>`).join('')}</div><p class="set-intro muted tiny"></p>
+      ${fsec('This app', `${AppInstall.card()}`, { id: 'set-app' })}
       ${fsec('Business', `${field('Name', `<input class="in" data-set="biz_name" value="${S('biz_name')}">`)}
         <div class="two">${field('Phone', `<input class="in" type="tel" data-set="biz_phone" value="${S('biz_phone')}">`)}${field('Email', `<input class="in" type="email" data-set="biz_email" value="${S('biz_email')}">`)}</div>
         ${field('Address', `<textarea class="in" rows="2" data-set="biz_address">${S('biz_address')}</textarea>`)}`, { id: 'set-biz' })}
@@ -140,7 +145,13 @@ CORE_VIEWS.settings = {
       ${fsec('Storage', `<p class="muted tiny" id="st-info">Checking…</p><button class="btn" id="st-sweep">Tidy unused files</button>`, { fold: true, id: 'set-storage' })}
       <p class="muted tiny center">${esc(P.app.name)} · build ${App.build}</p></div>`;
   },
-  async mount(_, el) {
+  /* one tab's sections at a time; the sections stay built, so their controls keep working */
+  tabs(el) { const secs = [...el.querySelectorAll('.set-page > .fsec')], tabOf = (x) => SET_SEC.find(([re]) => re.test(x.id || ''))?.[1] || 'mods';
+    if (typeof Tour !== 'undefined' && Tour.on) SET_TAB.cur = 'backup';
+    const bar = $('.set-tabs', el), intro = $('.set-intro', el);
+    const show = () => { secs.forEach(x => { x.hidden = tabOf(x) !== SET_TAB.cur; }); bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.stab === SET_TAB.cur)); intro.textContent = SET_TABS.find(t => t[0] === SET_TAB.cur)[2]; };
+    bar.onclick = (e) => { const b = e.target.closest('[data-stab]'); if (!b) return; SET_TAB.cur = b.dataset.stab; show(); $('#view')?.scrollTo(0, 0); }; show(); },
+  async mount(_, el) { this.tabs(el);
     el.addEventListener('change', async (e) => { const i = e.target;
       if (i.dataset.set) { await Settings.set(i.dataset.set, i.value.trim()); if (i.dataset.set === 'biz_name') UI.wsBadge(); toast('Saved.', 1200); }
       if (i.id === 'set-country') { await Region.apply(i.value); toast(`Set to ${Region.country().name}.`, 1600); return Router.render(); }

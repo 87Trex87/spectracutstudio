@@ -1,6 +1,7 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 175, when: '2026-12-13', added: ['Settings is now in tabs, like InkForge: Start (install the app, workspaces, tour), Home, Business, Modules and Backup. The tab bar stays at the top while you scroll'], test: 'Open Settings and tap each tab: only its sections show.' },
   { build: 174, when: '2026-12-13', added: ['Phones: the main pages scroll with your finger again (the home screen was stuck and its top bar pushed off the top). Home screen icons are smaller, and Settings has a new Home screen section to pick Small, Medium or Large'], test: 'On a phone, open Settings and swipe up: it scrolls. Pick Small icon size: the home tiles shrink.' },
   { build: 173, when: '2026-12-13', added: ['Assemble: the mini map is its own floating window over the views, freeing room in the panel. Drag it by its title bar (it remembers where), close it with the x, and bring it back with the mini map button in the panel'], test: 'Pick a part in Assemble: the mini map floats top right. Drag it, close it, then press the mini map button: it comes back where you left it.' },
   { build: 172, when: '2026-12-13', added: ['Full screen stays on: when opening a file, saving, a download, sharing or printing drops it, your next tap puts it back (for up to two minutes after the picker opened). Leaving it with the full screen button still leaves it'], test: 'Go full screen, press Import and pick or cancel a file, then tap anywhere: it is full screen again.' },

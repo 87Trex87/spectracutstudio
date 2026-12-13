@@ -788,3 +788,12 @@ svg.dz-live * { pointer-events: none; }
 .home.ico-m .tiles { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; } .home.ico-m .tile { min-height: 78px; gap: 6px; padding: 9px 6px; font-size: 13px; } .home.ico-m .tile svg { width: 24px; height: 24px; }
 .home.ico-s .tiles { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; } .home.ico-s .tile { min-height: 62px; gap: 4px; padding: 7px 4px; font-size: 11.5px; } .home.ico-s .tile svg { width: 20px; height: 20px; }
 @media (max-width: 420px) { .home.ico-m .tiles { grid-template-columns: repeat(4, 1fr); } .home.ico-m .tile { min-height: 70px; font-size: 12px; } .home.ico-s .tiles { grid-template-columns: repeat(5, 1fr); } .home.ico-s .tile { min-height: 56px; font-size: 10.5px; } }
+
+/* Settings tabs (like InkForge): a sticky bar, one tab's sections showing */
+.set-tabs { position:sticky; top:-16px; z-index:5; display:flex; gap:2px; margin:0 0 8px; padding:4px; border-radius:12px; background:var(--bg2); border:1px solid var(--line); overflow-x:auto; scrollbar-width:none; }
+.set-tabs::-webkit-scrollbar { display:none; }
+.set-tabs button { flex:1 0 auto; padding:8px 12px; border:0; border-radius:8px; background:none; color:var(--ink2); font:600 13px var(--font-ui); cursor:pointer; white-space:nowrap; }
+.set-tabs button.on { background:var(--bg3); color:var(--ink); box-shadow:inset 0 0 0 1px var(--accent); }
+.set-intro { margin:2px 4px 12px; } .set-page > .fsec[hidden] { display:none; }
+.set-page .app-inst { margin:0; }
+@media (max-width: 520px) { .set-tabs { top:-12px; } }
