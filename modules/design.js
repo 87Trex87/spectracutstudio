@@ -64,7 +64,7 @@ Modules.define({
     design: { nav: true, navOrder: 40, title: () => Modules.label(Modules.get('design')), get icon() { return Modules.get('design').icon; }, ...listPage(DZ_LIST) },
     'design-edit': { parent: 'design', title: () => 'Design', render: () => '<div class="dz" id="dz"></div>', mount: (id, el) => dzOpen(id, el) },
     'design-apps': { nav: true, navOrder: 41, title: () => 'Apps', tip: 'Box maker, cupboard and cabinet maker and other apps that make parts for a design', icon: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><path d="M16.5 13v7M13 16.5h7"/></svg>', render: () => dzAppsPage() },
-    'design-app': { parent: 'design-apps', title: () => 'App', render: () => '<div id="dz-appbox"></div>', mount: (id, el) => { $('#dz-appbox', el).innerHTML = dzAppPage(id); dzAppMount(el, id); } }
+    'design-app': { parent: 'design-apps', title: (id) => DZ_APPS.find(a => a.id === id)?.name || 'App', render: () => '<div id="dz-appbox"></div>', mount: (id, el) => { $('#dz-appbox', el).innerHTML = dzAppPage(id); dzAppMount(el, id); } }
   },
   home: [{ route: 'design', group: 'Work' }],
   exportKind: Xchg.section('designs'),

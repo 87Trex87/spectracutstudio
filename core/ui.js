@@ -120,22 +120,14 @@ const UI = {
     document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-fs]'); if (b && document.fullscreenEnabled) fs.onclick(); });
     const fsOn = () => document.querySelectorAll('#fs-btn, [data-fs]').forEach(b => b.classList.toggle('fs-on', !!document.fullscreenElement));
     document.addEventListener('fullscreenchange', fsOn);
-    /* Full screen lost to something else (a file chooser, a share sheet, the app put in the background) comes back with
-       the next tap. Leaving it with the button or Esc, while the app is in front, stays left. */
     let want = false, back = false;
-    /* Opening a file chooser, a save or folder picker, a download, the share sheet or printing notes the time, so if
-       full screen drops while it is open (up to two minutes, the time it takes to pick a file) it comes back. */
-    { const mark = () => { if (document.fullscreenElement) UI._away = Date.now(); };
-      const wrap = (o, k, test) => { const f = o?.[k]; if (typeof f !== 'function') return; o[k] = function (...a) { if (!test || test(this)) mark(); return f.apply(this, a); }; };
-      wrap(HTMLInputElement.prototype, 'click', (el) => el.type === 'file'); wrap(HTMLInputElement.prototype, 'showPicker', (el) => el.type === 'file');
-      wrap(HTMLAnchorElement.prototype, 'click', (el) => el.hasAttribute('download')); wrap(window, 'print'); wrap(navigator, 'share');
-      for (const k of ['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker']) wrap(window, k);
-      /* a file input's own label or button, tapped by hand */
-      addEventListener('click', (e) => { if (e.target.closest?.('input[type=file], label')?.matches('input[type=file], label:has(input[type=file])')) mark(); }, true); }
     /* the button leaves it on purpose */
-    const fsBtn = fs.onclick; fs.onclick = () => { if (document.fullscreenElement) { want = false; back = false; UI._away = 0; } return fsBtn(); };
-    document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) { want = true; back = false; } else if (want) { back = document.hidden || Date.now() - (UI._away || 0) < 120000; if (!back) want = false; } });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) UI._away = Date.now(); });
+    const fsBtn = fs.onclick; fs.onclick = () => { if (document.fullscreenElement) { want = false; back = false; } return fsBtn(); };
+    /* Only the full screen button leaves it for good. Any other drop (a picker, Android's back gesture, Esc where the
+       browser keeps it) comes back with the next tap. In full screen Esc goes to the app (closing a window), not to
+       the browser; holding Esc still leaves (Chrome and Edge on a computer). */
+    document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) { want = true; back = false; try { navigator.keyboard?.lock?.(['Escape']).catch(() => {}); } catch {} }
+      else if (want) back = true; });
     const again = () => { if (!back || document.fullscreenElement || !document.fullscreenEnabled) return; back = false; document.documentElement.requestFullscreen().catch(() => { back = true; }); };
     addEventListener('pointerup', again, true); addEventListener('keyup', again, true);
     $('#open-btn').onclick = () => Files.open();
@@ -164,3 +156,33 @@ const UI = {
     document.addEventListener('scroll', hide, true);
   }
 };
+
+/* The on-screen keyboard (from InkForge): when a text box in a pop-up window is focused and the keyboard would cover
+   it, the window's card slides up just enough to show it (never off the top), and back when the keyboard closes or
+   the focus leaves. A box on the page is scrolled clear of the keyboard, and the bottom tab bar steps aside. */
+(function kbGuard() {
+  const vv = window.visualViewport; if (!vv) return;
+  let cur = null;
+  const reset = () => { if (cur) { cur.el.style.transform = cur.t; cur.el.style.transition = cur.tr; cur = null; } };
+  const fit = () => {
+    const a = document.activeElement;
+    if (!a || !/^(INPUT|TEXTAREA)$/.test(a.tagName) || /^(range|checkbox|radio|color|file|button)$/.test(a.type)) return reset();
+    let f = a; while (f && f !== document.body && getComputedStyle(f).position !== 'fixed') f = f.parentElement;
+    const kb = innerHeight - (vv.height + vv.offsetTop);
+    if (!f || f === document.body) { reset(); document.body.classList.toggle('kb-up', kb >= 80);
+      const r = a.getBoundingClientRect(), top = ($('#topbar')?.getBoundingClientRect().bottom || 0) + 8, bottom = vv.offsetTop + vv.height - 14;
+      if (r.bottom > bottom || r.top < top) a.scrollIntoView({ block: 'center' }); return; }
+    const card = a.closest('.card, [role="dialog"]') || f;
+    if (cur && cur.el !== card) reset();
+    if (kb < 80) return reset();
+    if (!cur) cur = { el: card, shift: 0, t: card.style.transform, tr: card.style.transition };
+    const r = a.getBoundingClientRect(), cr = card.getBoundingClientRect(), bottom = vv.offsetTop + vv.height - 14;
+    let shift = cur.shift + Math.max(0, r.bottom - bottom);
+    shift = Math.min(shift, cur.shift + Math.max(0, cr.top - 8));
+    if (Math.abs(shift - cur.shift) < 1) return;
+    cur.shift = shift; card.style.transition = 'transform .15s'; card.style.transform = shift ? `translateY(${-shift}px)` : cur.t;
+  };
+  vv.addEventListener('resize', () => requestAnimationFrame(fit));
+  document.addEventListener('focusin', () => setTimeout(fit, 350));
+  document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { reset(); document.body.classList.remove('kb-up'); } }, 100));
+})();

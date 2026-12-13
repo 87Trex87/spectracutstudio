@@ -339,3 +339,5 @@ function dz3dWire(el, V) { const box = V.box; let drag = null;
     if (a === 'open') V.open = V.open ? 0 : 1; if (a === 'tray') V.tray = V.tray ? 0 : 1;
     if (a === 'reset') { V.open = 0; V.tray = 0; if (V.scene) dz3dFit(V); }
     $('[data-3d="open"]', box).textContent = V.open ? 'Close' : 'Open'; $('[data-3d="tray"]', box).textContent = V.tray ? 'Tray back' : 'Tray'; V.draw?.(); }); }
+/* A 3D view whose page has gone (another page opened) is freed straight away, not when the next view opens */
+addEventListener('hashchange', () => setTimeout(() => { for (const W of DZ_3D_LIVE) if (!W.box.isConnected) dz3dFree(W.el); }, 500));

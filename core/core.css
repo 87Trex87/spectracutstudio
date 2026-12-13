@@ -805,3 +805,21 @@ svg.dz-live * { pointer-events: none; }
 @media (max-width: 520px) { .set-row:has(.seg) { flex-wrap:wrap; } .set-row:has(.seg) .set-ctl { margin-left:auto; } }
 /* pull down to refresh off */
 html.no-ptr, html.no-ptr body, html.no-ptr #app, html.no-ptr #main, html.no-ptr #view { overscroll-behavior-y: none !important; }
+
+/* Box and cabinet makers fill the page like the design studio, and on portrait screens and phones the tools go
+   across the top, the drawing in the middle and the panel under it (as the design studio does). */
+body[data-view="design-app"] #view { padding: 0; overflow: hidden; }
+body[data-view="design-app"] #dz-appbox, body[data-view="design-app"] .dz-appx { height: 100%; min-height: 0; }
+@media (orientation: portrait), (max-width: 699px) {
+  .dz-appx { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto minmax(0, 1fr) minmax(0, 42%); }
+  .dz-apprail { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
+  .dz-apprail .dz-asmstripd { width: 1px; height: auto; margin: 2px 3px; }
+  .dz-apppanel { border-left: 0; border-top: 1px solid var(--line); min-height: 0; }
+}
+/* the keyboard is up (phones and tablets): the bottom tab bar steps aside so it can't cover the box being typed in */
+@media (max-width: 899px) { body.kb-up #nav { display: none; } }
+/* Maker wizard: the footer (Skip, Back, Next) stays at the bottom of the window as it scrolls, and on phones the
+   step tabs show just their number, with only the current step named, so all of them fit on one row. */
+.dz-wiz { overflow-x: clip; }
+.dz-wzfoot { position: sticky; bottom: -16px; z-index: 3; background: var(--bg2); padding: 10px 0 12px; margin-bottom: -12px; border-top: 1px solid var(--line); }
+@media (max-width: 520px) { .dz-wztabs { flex-wrap: nowrap; } .dz-wztab { min-width: 0; flex: 0 0 auto; } .dz-wztab:not(.on) { font-size: 0; gap: 0; padding: 6px; } .dz-wztab.on { flex: 1 1 auto; } }
