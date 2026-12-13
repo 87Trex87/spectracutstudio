@@ -21,7 +21,7 @@ const Start = {
     const list = WS.own().sort((a, b) => (b.opened || b.created || '').localeCompare(a.opened || a.created || ''));
     const modeName = (id) => P.mode(id)?.label || '';
     o.innerHTML = `<div class="start-in">
-      <div class="start-brand"><img src="icon.svg" alt=""><div><h1>${esc(P.app.name)}</h1><p class="muted">${esc(P.app.tagline || '')}</p></div></div>
+      <div class="start-brand"><img src="icon.svg" alt=""><div><h1>${esc(P.app.name)} <span class="badge ea" data-tip="${esc(P.app.name)} is still being built. Features may change and some things may not work yet.">Early Access</span></h1><p class="muted">${esc(P.app.tagline || '')}</p></div></div>
       ${err ? `<p class="warn">${esc(err)}</p>` : ''}
       <div class="start-acts">
         <button class="btn primary big" id="st-new">${ICON.plus}<span>New workspace</span></button>
@@ -33,6 +33,7 @@ const Start = {
           <button class="ws-open" data-act="open"><b>${esc(w.name)}</b><small class="muted">${esc(modeName(w.mode))}${w.opened ? ' · opened ' + esc(fmtDate(w.opened)) : ''}</small></button>
           <button class="tb-btn" data-act="more" aria-label="More" data-tip="Rename, copy, back up or delete">${ICON.dots}</button></div>`).join('')
         : '<p class="muted">None yet. Make one to get started.</p>'}</div>
+      ${AppInstall.card()}
       <label class="toggle"><span>Open the last one automatically</span><input type="checkbox" id="st-auto" ${WS.auto ? 'checked' : ''}><i></i></label>
       <p class="muted tiny">Build ${App.build} · your data stays on this device</p></div>`;
     $('#st-new', o).onclick = () => this.newDlg();
@@ -157,3 +158,34 @@ CORE_VIEWS.settings = {
     try { const est = await navigator.storage.estimate(); $('#st-info', el).textContent = `Using ${fmtBytes(est.usage || 0)} of about ${fmtBytes(est.quota || 0)} on this device.`; } catch { $('#st-info', el).textContent = ''; }
   }
 };
+
+/* ---------- A shortcut to the app: on the desktop, the home screen or the taskbar ----------
+   Chrome and Edge (Windows, Android, ChromeOS, Mac) and Samsung Internet offer to install the app: the button opens
+   that offer straight away. Safari (iPad, iPhone, Mac) and Firefox have no button a page can press, so the button
+   shows the taps to do it there. Once the app runs on its own (from the shortcut), the card says so. */
+const AppInstall = {
+  ev: null, done: false,
+  standalone: () => matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches || navigator.standalone === true,
+  where() { const ua = navigator.userAgent, ios = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    return ios ? 'ios' : /Android/i.test(ua) ? (/Firefox/i.test(ua) ? 'android-ff' : 'android') : /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua) ? 'mac-safari' : /Firefox/i.test(ua) ? 'firefox' : 'desktop'; },
+  card() { const on = this.standalone() || this.done, n = esc(P.app.name);
+    return `<div class="card app-inst"><div><b>Install ${n}</b><span class="muted tiny">${on ? `${n} is installed: open it from its icon on your desktop or home screen.` : 'Put it on your desktop, taskbar or home screen, to open it like an app in its own window. It also lets the browser protect its storage.'}</span></div>
+      <button type="button" class="btn small ${on ? '' : 'primary'}" data-install ${on ? 'disabled' : ''}>${on ? 'Installed' : 'Install'}</button></div>`; },
+  async go() { const n = P.app.name;
+    if (this.standalone()) return toast(`${n} is already running from its shortcut.`, 2500);
+    if (this.ev) { const e = this.ev; this.ev = null; e.prompt(); const r = await e.userChoice.catch(() => null); if (r?.outcome === 'accepted') { this.done = true; toast(`Done: ${n} is on your device. Open it from its icon.`, 4000); this.refresh(); } return; }
+    const w = this.where(), steps = {
+      ios: ['Tap the Share button <b>⬆</b> (at the top on an iPad, the bottom on an iPhone).', 'Scroll down and tap <b>Add to Home Screen</b>.', `Tap <b>Add</b>. ${n} opens full screen from its new icon.`],
+      'mac-safari': ['In the menu bar, choose <b>File › Add to Dock</b> (or Share ⬆ › Add to Dock).', `Click <b>Add</b>. ${n} then opens in its own window from the Dock.`],
+      'android-ff': ['Tap the menu <b>⋮</b>.', 'Tap <b>Install</b> or <b>Add to Home screen</b>.'],
+      android: ['Tap the browser menu <b>⋮</b>.', 'Tap <b>Install app</b> or <b>Add to Home screen</b>.', 'Tap <b>Install</b>.'],
+      firefox: ['Firefox on a computer can\u2019t install web apps.', `Open ${n} in <b>Chrome</b> or <b>Edge</b> and press Install there, or drag the address bar\u2019s lock icon onto the desktop for a plain shortcut.`],
+      desktop: ['In the address bar, click the <b>install</b> icon (a screen with an arrow), or open the menu <b>⋮</b> › <b>Cast, save and share</b> › <b>Install page as app</b> (Edge: <b>Apps › Install this site as an app</b>).', `Click <b>Install</b>. ${n} gets its own window and a desktop and Start menu shortcut.`] }[w];
+    const d = dialog(`<h2>Install ${esc(n)}</h2><p class="muted" style="margin-top:0">${w === 'ios' || w === 'mac-safari' ? 'Safari doesn\u2019t let a page add the shortcut itself, so it takes these taps:' : w === 'firefox' ? '' : `This browser didn\u2019t offer the install straight away (it may need a moment, or ${esc(n)} is already installed). Do it from the browser:`}</p>
+      <ol class="inst-steps">${steps.map(x => `<li>${x}</li>`).join('')}</ol><button type="button" class="btn primary" data-ix style="width:100%;margin-top:10px">OK</button>`);
+    d.el.style.zIndex = 200; $('[data-ix]', d.el).onclick = () => d.close(true); },
+  refresh() { document.querySelectorAll('.app-inst').forEach(c => { c.outerHTML = this.card(); }); }
+};
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); AppInstall.ev = e; });   /* kept for the button, instead of the browser's own pop-up */
+addEventListener('appinstalled', () => { AppInstall.done = true; AppInstall.ev = null; AppInstall.refresh(); });
+document.addEventListener('click', (e) => { if (e.target.closest?.('[data-install]')) { e.preventDefault(); AppInstall.go(); } });

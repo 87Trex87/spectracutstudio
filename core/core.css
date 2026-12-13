@@ -768,3 +768,11 @@ svg.dz-live * { pointer-events: none; }
 .dz-aplati:hover { background:color-mix(in srgb, var(--accent) 12%, transparent); }
 .dz-aplati i { font-style:normal; min-width:22px; height:15px; padding:0 3px; border-radius:3px; font-size:9.5px; font-weight:700; color:#1a1612; display:grid; place-items:center; }
 .dz-aplati span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .dz-aplati small { color:var(--muted, #999); }
+
+/* Early Access tag and the install card on the start screen */
+.badge.ea { color:#1a1a1a; background:#d9a441; border-color:#d9a441; font-size:10px; font-weight:700; padding:2px 8px; cursor:default; vertical-align:middle; letter-spacing:.02em; }
+.tb-right .badge.ea { margin-right:6px; }
+.app-inst { display:flex; align-items:center; gap:12px; justify-content:space-between; margin:16px 0; padding:12px 14px; }
+.app-inst > div { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.inst-steps { margin:6px 0 0; padding-left:20px; line-height:1.55; font-size:14px; } .inst-steps li { margin:4px 0; }
+@media (max-width: 520px) { .tb-right .badge.ea { display:none; } }
