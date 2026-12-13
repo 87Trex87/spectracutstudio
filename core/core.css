@@ -29,7 +29,7 @@ a { color: var(--accent); }
 .nav-btn:hover { background: var(--bg3); color: var(--ink); }
 .nav-btn.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 #nav .nav-btn[data-view="settings"] { margin-top: auto; }
-#main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 #topbar { height: var(--top-h); flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
 #view-title { font: 700 18px var(--font-display); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tb-right { margin-left: auto; display: flex; gap: 6px; align-items: center; min-width: 0; }
@@ -38,7 +38,7 @@ a { color: var(--accent); }
 #topbar .tb-btn:first-of-type { margin-left: 8px; }
 .badge { display: inline-block; max-width: 160px; padding: 4px 10px; border-radius: 99px; background: var(--bg3); border: 1px solid var(--line); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .badge.practice { border-color: var(--accent); color: var(--accent); }
-#view { flex: 1; overflow-y: auto; padding: 16px; }
+#view { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; padding: 16px; }
 body.booting #view, body.on-start #app { visibility: hidden; }
 @media (max-width: 700px) {
   #app { flex-direction: column-reverse; }
@@ -783,3 +783,8 @@ svg.dz-live * { pointer-events: none; }
 .dz-asmfloat .dz-isohd { display:flex; align-items:center; gap:6px; height:28px; padding:0 4px 0 10px; border-bottom:1px solid var(--line); cursor:grab; touch-action:none; user-select:none; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:var(--muted, #aaa); }
 .dz-asmfloat.drag .dz-isohd { cursor:grabbing; } .dz-asmfloat .dz-isohd span { flex:1; } .dz-asmfloat .dz-isohd .dz-ib { width:22px; height:22px; border:0; background:none; }
 .dz-asmfloat .dz-isobody { display:flex; gap:6px; align-items:stretch; padding:6px; } .dz-asmfloat .dz-asmisol { width:200px; }
+
+/* Home tile sizes (Settings > Home screen). Large is the old size */
+.home.ico-m .tiles { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; } .home.ico-m .tile { min-height: 78px; gap: 6px; padding: 9px 6px; font-size: 13px; } .home.ico-m .tile svg { width: 24px; height: 24px; }
+.home.ico-s .tiles { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; } .home.ico-s .tile { min-height: 62px; gap: 4px; padding: 7px 4px; font-size: 11.5px; } .home.ico-s .tile svg { width: 20px; height: 20px; }
+@media (max-width: 420px) { .home.ico-m .tiles { grid-template-columns: repeat(4, 1fr); } .home.ico-m .tile { min-height: 70px; font-size: 12px; } .home.ico-s .tiles { grid-template-columns: repeat(5, 1fr); } .home.ico-s .tile { min-height: 56px; font-size: 10.5px; } }

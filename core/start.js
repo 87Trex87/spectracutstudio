@@ -92,7 +92,7 @@ CORE_VIEWS.home = {
     const tiles = Modules.active().flatMap(m => (m.home || []).map(h => ({ ...h, m })));
     const V = Router.views(), groups = [...(P.home || [])]; for (const t of tiles) if (!groups.includes(t.group || 'More')) groups.push(t.group || 'More');
     const news = News.note();
-    return `${news}<div class="home">${groups.map(g => { const ts = tiles.filter(t => (t.group || 'More') === g && V[t.route]); if (!ts.length) return '';
+    return `${news}<div class="home ico-${esc(Settings.get('home_ico', 'm') || 'm')}">${groups.map(g => { const ts = tiles.filter(t => (t.group || 'More') === g && V[t.route]); if (!ts.length) return '';
       return `<h3 class="home-g">${esc(g)}</h3><div class="tiles">${ts.map(t => `<button class="tile" data-go="${t.route}">${t.m.icon || ''}<span>${esc(t.label || Router.title(V[t.route]))}</span></button>`).join('')}</div>`; }).join('')
       || '<div class="card"><p class="muted">Everything is switched off. Turn sections on in Settings › Modules.</p></div>'}</div>`;
   },
@@ -126,6 +126,7 @@ CORE_VIEWS.settings = {
         <div class="two">${field('Dialling code', `<input class="in" inputmode="numeric" data-set="country_code" value="${S('country_code')}">`, 'Added to phone numbers that start with 0.')}${field('VAT rate %', `<input class="in" inputmode="decimal" data-set="vat_rate" value="${S('vat_rate')}">`)}</div>
         <div class="two">${field('Currency', `<input class="in" data-set="currency" value="${S('currency')}">`)}${field('Money sign', `<input class="in" data-set="currency_symbol" value="${S('currency_symbol')}">`)}</div>
         ${P.units.length === 'mm' ? toggle('set-inch', 'Show inches as well as mm', Settings.get('units_inch') === '1', 'Measurements are kept in mm; this only adds inches on screen.') : ''}`, { id: 'set-units' })}
+      ${fsec('Home screen', `${field('Icon size', seg('home_ico', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], Settings.get('home_ico', 'm') || 'm'))}`, { id: 'set-home', hint: 'How big the app tiles are on the home screen' })}
       ${fsec('Modules', `<p class="muted tiny">Switched-off sections are hidden. Their data is kept.</p>${mods.map(m => toggle('mod-' + m.id, Modules.label(m), Modules.on(m.id), Modules.about(m))).join('')}`, { id: 'set-modules', hint: 'Turn whole sections of the app on or off for this workspace.' })}
       ${Modules.active().filter(m => m.settingsUi).map(m => fsec(Modules.label(m), m.settingsUi.render(), { id: 'set-m-' + m.id, fold: true })).join('')}
       ${fsec('Backup', `<p class="muted tiny">${lastBk ? 'Last backup ' + esc(fmtDate(lastBk)) : 'No backup saved yet.'}</p>
@@ -150,7 +151,8 @@ CORE_VIEWS.settings = {
     $('#bk-open', el).onclick = async () => { const f = await pickFile(`.${P.app.ext},.sqlite,.db`); if (f) Files.open(f); };
     $('#sx-save', el).onclick = () => SettingsFile.save();
     $('#sx-load', el).onclick = async () => { const f = await pickFile(`.${P.app.ext}settings`); if (!f) return; const o = await JsonFile.read(f); if (o?.kind === 'settings') SettingsFile.load(o); else toast('That is not a settings file.'); };
-    el.addEventListener('click', (e) => { const b = e.target.closest('[data-sx]'); if (b) Sections.export(b.dataset.sx); });
+    el.addEventListener('click', async (e) => { const b = e.target.closest('[data-sx]'); if (b) Sections.export(b.dataset.sx);
+      const z = e.target.closest('[data-seg="home_ico"] [data-v]'); if (z) { await Settings.set('home_ico', z.dataset.v); z.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === z)); toast('Saved.', 1200); } });
     $('#ws-sw', el).onclick = () => Start.switcher();
     $('#ws-menu', el).onclick = () => Start.wsMenu(WS.cur, () => Router.render());
     $('#ws-tour', el).onclick = () => Tour.full();
