@@ -123,7 +123,18 @@ const UI = {
     /* Full screen lost to something else (a file chooser, a share sheet, the app put in the background) comes back with
        the next tap. Leaving it with the button or Esc, while the app is in front, stays left. */
     let want = false, back = false;
-    document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) { want = true; back = false; } else if (want) { back = document.hidden || Date.now() - (UI._away || 0) < 4000; if (!back) want = false; } });
+    /* Opening a file chooser, a save or folder picker, a download, the share sheet or printing notes the time, so if
+       full screen drops while it is open (up to two minutes, the time it takes to pick a file) it comes back. */
+    { const mark = () => { if (document.fullscreenElement) UI._away = Date.now(); };
+      const wrap = (o, k, test) => { const f = o?.[k]; if (typeof f !== 'function') return; o[k] = function (...a) { if (!test || test(this)) mark(); return f.apply(this, a); }; };
+      wrap(HTMLInputElement.prototype, 'click', (el) => el.type === 'file'); wrap(HTMLInputElement.prototype, 'showPicker', (el) => el.type === 'file');
+      wrap(HTMLAnchorElement.prototype, 'click', (el) => el.hasAttribute('download')); wrap(window, 'print'); wrap(navigator, 'share');
+      for (const k of ['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker']) wrap(window, k);
+      /* a file input's own label or button, tapped by hand */
+      addEventListener('click', (e) => { if (e.target.closest?.('input[type=file], label')?.matches('input[type=file], label:has(input[type=file])')) mark(); }, true); }
+    /* the button leaves it on purpose */
+    const fsBtn = fs.onclick; fs.onclick = () => { if (document.fullscreenElement) { want = false; back = false; UI._away = 0; } return fsBtn(); };
+    document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) { want = true; back = false; } else if (want) { back = document.hidden || Date.now() - (UI._away || 0) < 120000; if (!back) want = false; } });
     document.addEventListener('visibilitychange', () => { if (document.hidden) UI._away = Date.now(); });
     const again = () => { if (!back || document.fullscreenElement || !document.fullscreenEnabled) return; back = false; document.documentElement.requestFullscreen().catch(() => { back = true; }); };
     addEventListener('pointerup', again, true); addEventListener('keyup', again, true);
