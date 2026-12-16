@@ -83,9 +83,10 @@ async function dzOpen(id, el) {
     location.replace('#design-edit/' + nid); return;
   }
   const rec = await Rec.get('designs', id); if (!rec) { $('#dz', el).innerHTML = '<div class="card">Not found.</div>'; return; }
+  const drafted = dzDraftTake(rec);
   const S = { rec, doc: dzDoc(rec), sel: [], tool: 'select', colour: '#000000', mach: await dzMachine(rec.machine_id), urls: new Map(), undo: [], redo: [], view: null, el, saved: true };
   for (const o of S.doc.objs) if (o.t === 'image' && o.ref) S.urls.set(o.ref, await Media.url(o.ref));
-  dzBuild(S);
+  dzBuild(S); dzGuard(S); if (drafted) dzSave(S, true);
 }
 function dzLayers(S) { const L = S.mach ? mchLayers(S.mach) : []; return new Map(L.map(l => [String(l.c).toUpperCase(), l])); }
 const dzIsFill = (S, c) => { const l = dzLayers(S).get(String(c).toUpperCase()); return !!l && (l.mode === 'fill' || l.mode === 'offset'); };
@@ -131,10 +132,28 @@ const dzPx = (S) => S.view.w / ($('#dz-stage', S.el).clientWidth || 300);   /* m
 function dzPush(S) { S.undo.push(JSON.stringify(S.doc)); if (S.undo.length > 100) S.undo.shift(); S.redo = []; }
 function dzChanged(S, redraw = true) { if (redraw) dzDraw(S); dzPanel(S); dzSave(S); }
 function dzSave(S, now) {
-  if (S.rec.ghost) return; S.saved = false; const st = $('#dz-st', S.el); if (st) st.textContent = 'Saving…';
+  if (S.rec.ghost) return; S.saved = false; const v = S.ver = (S.ver || 0) + 1; const st = $('#dz-st', S.el); if (st) st.textContent = 'Saving…';
   clearTimeout(S._t); const run = async () => { await Rec.update('designs', S.rec.id, { doc: JSON.stringify(S.doc), name: S.rec.name, sheet_w: S.rec.sheet_w, sheet_h: S.rec.sheet_h, machine_id: S.rec.machine_id || null });
-    S.saved = true; if ($('#dz-st', S.el)) $('#dz-st', S.el).textContent = 'Saved'; clearTimeout(S._tt); S._tt = setTimeout(() => dzThumb(S), 1500); };
-  if (now) return run(); S._t = setTimeout(run, 700);
+    if (v !== S.ver) return; S.saved = true; dzDraftClear(S); if ($('#dz-st', S.el)) $('#dz-st', S.el).textContent = 'Saved'; clearTimeout(S._tt); S._tt = setTimeout(() => dzThumb(S), 1500); };
+  S._run = run; if (now) return run(); S._t = setTimeout(run, 700);
+}
+/* Leaving, hiding or closing the app: save what is still waiting at once. A closing page may be gone before the database
+   has written it, so a draft is also set down on the spot and picked up the next time the design opens. */
+const DZ_DRAFT = 'scs_dz_draft';
+const dzDraftKey = (id) => WS.cur?.id + '/' + id;
+function dzDraftClear(S) { try { if (JSON.parse(localStorage.getItem(DZ_DRAFT) || 'null')?.k === S.key) localStorage.removeItem(DZ_DRAFT); } catch {} }
+function dzDraftTake(rec) {
+  let d = null; try { d = JSON.parse(localStorage.getItem(DZ_DRAFT) || 'null'); } catch {} if (!d || d.k !== dzDraftKey(rec.id) || d.uid !== rec.uid) return false;
+  localStorage.removeItem(DZ_DRAFT); if (rec.ghost || Date.parse(String(rec.updated_at).replace(' ', 'T') + 'Z') > d.t) return false;   /* saved or changed since */
+  Object.assign(rec, d.rec); return true;
+}
+function dzGuard(S) {
+  S.key = dzDraftKey(S.rec.id); const evs = [[document, 'visibilitychange'], [window, 'pagehide'], [window, 'hashchange']];
+  const go = (e) => { if (e.type === 'visibilitychange' && !document.hidden) return;
+    if (!S.saved && S._run) { if (e.type !== 'hashchange') { const r = S.rec; try { localStorage.setItem(DZ_DRAFT, JSON.stringify({ k: S.key, uid: r.uid, t: Date.now(), rec: { doc: JSON.stringify(S.doc), name: r.name, sheet_w: r.sheet_w, sheet_h: r.sheet_h, machine_id: r.machine_id || null } })); } catch {} }
+      clearTimeout(S._t); S._run(); }
+    else if (!document.body.contains(S.el) || !$('#dz-svg', S.el)) evs.forEach(([t, n]) => t.removeEventListener(n, go, true)); };
+  evs.forEach(([t, n]) => t.addEventListener(n, go, true));
 }
 async function dzThumb(S) {
   try { const png = await dzRaster(S, 320); if (!png) return; const old = S.rec.thumb_ref, ref = await Media.save(png, 'png');
@@ -144,7 +163,7 @@ async function dzThumb(S) {
 /* ---------- Export ---------- */
 async function dzDataUrls(S) { S._data = new Map();
   for (const o of S.doc.objs) if (o.t === 'image' && o.ref && !S._data.has(o.ref)) { try { const f = await Media.file(o.ref); S._data.set(o.ref, await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); })); } catch {} } }
-async function dzSvgOut(S, objs = S.doc.objs) { await dzDataUrls(S); const W = S.rec.sheet_w, H = S.rec.sheet_h;
+async function dzSvgOut(S, objs = S.doc.objs) { await dzDataUrls(S); await dzTextFonts(objs); const W = S.rec.sheet_w, H = S.rec.sheet_h;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}">\n` +
     objs.map(o => `<g transform="${dzTf(o)}">${dzShape(S, o, true)}</g>`).join('\n') + '\n</svg>'; }
 async function dzRaster(S, maxPx, bg = '#ffffff') {
@@ -157,7 +176,7 @@ async function dzRaster(S, maxPx, bg = '#ffffff') {
 }
 async function dzExport(S) {
   const K = dzKerfOpt(S), n = S.doc.objs.filter(o => dzKerfable(S, o)).length, baked = S.doc.objs.filter(o => o.kerf).length, sel = dzObjs(S).filter(o => dzKerfable(S, o)).length;
-  const d = dialog(`<h2>Export</h2><p class="muted tiny">SVG keeps true millimetre sizes and the LightBurn colours, ready to open in LightBurn. Cuts use a ${DZ_HAIR} mm hairline.</p>
+  const d = dialog(`<h2>Export</h2><p class="muted tiny">SVG keeps true millimetre sizes and the LightBurn colours, ready to open in LightBurn. Cuts use a ${DZ_HAIR} mm hairline. Text goes out as outlines, so the laser computer needs no fonts.</p>
     <div class="dz-kerfbox"><label class="chk"><input type="checkbox" id="ex-kon" ${K.on ? 'checked' : ''}> Apply kerf to the SVG</label>
       <div class="unit-in"><input class="in" inputmode="decimal" id="ex-kmm" value="${K.mm}"><span>mm</span></div>
       <p class="muted tiny">Your design stays as drawn. The exported copy grows ${n} cut outline${n === 1 ? '' : 's'} by half the kerf and shrinks holes by half, so parts come out the size you drew. Engraves, text and pictures are left alone.${baked ? ` ${baked} shape${baked === 1 ? ' has' : 's have'} kerf baked in already and ${baked === 1 ? 'is' : 'are'} skipped.` : ''}</p>

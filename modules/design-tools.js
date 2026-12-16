@@ -67,7 +67,7 @@ async function dzBoardDlg(S) {
   d.el.addEventListener('change', (e) => { if (e.target.id === 'bg-sym') $('#bg-n', d.el).hidden = e.target.value !== 'radial'; });
   d.el.addEventListener('click', (e) => { const b = e.target.closest('[data-x]'); if (b) d.close(b.dataset.x === '1'); });
   if (!await d.done) return;
-  S.doc.board = { step: Math.max(0.5, matNum($('#bg-step', d.el).value) || 10), iso: +iso, snap: $('#bg-snap', d.el).checked ? 1 : 0, objs: $('#bg-objs', d.el).checked ? 1 : 0,
+  S.doc.board = { ...(S.doc.board || {}), step: Math.max(0.5, matNum($('#bg-step', d.el).value) || 10), iso: +iso, snap: $('#bg-snap', d.el).checked ? 1 : 0, objs: $('#bg-objs', d.el).checked ? 1 : 0,
     rot: Math.max(1, matNum($('#bg-rot', d.el).value) || 15), sym: $('#bg-sym', d.el).value, symN: Math.min(36, Math.max(2, Math.round(matNum($('#bg-symn', d.el).value) || 6))) };
   dzChanged(S);
 }

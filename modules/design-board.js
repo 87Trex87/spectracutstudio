@@ -50,19 +50,7 @@ function dzToSubs(o) {
   return dzMapSubs(subs, f);
 }
 /* Imported SVG markup to paths, one per drawn element, keeping each element's stroke colour. */
-function dzSvgToPaths(S, o) {
-  const g = $(`.dz-o[data-id="${o.id}"]`, S.el); if (!g) return [];
-  const svg = $('#dz-svg', S.el), inv = svg.getScreenCTM().inverse(), out = [];
-  for (const el of g.querySelectorAll('path, rect, circle, ellipse, line, polyline, polygon')) {
-    if (typeof el.getTotalLength !== 'function') continue; let L = 0; try { L = el.getTotalLength(); } catch {} if (!(L > 0)) continue;
-    const m = inv.multiply(el.getScreenCTM()), n = Math.min(4000, Math.max(8, Math.ceil(L / 0.15))), pts = [];
-    for (let i = 0; i <= n; i++) { const p = el.getPointAtLength(L * i / n), q = new DOMPoint(p.x, p.y).matrixTransform(m); pts.push(N(r2(q.x), r2(q.y))); }
-    const closed = /^(rect|circle|ellipse|polygon)$/i.test(el.tagName) || /z\s*$/i.test(el.getAttribute('d') || ''); if (closed) pts.pop();
-    const cs = getComputedStyle(el), sc = el.getAttribute('stroke') || cs.stroke, c = /^#|rgb/.test(sc) && sc !== 'none' ? dzHex(sc) : o.c;
-    const p = { id: dzId(), t: 'path', c, g: o.g }; dzSetSubs(p, [{ z: closed, p: pts }]); out.push(p);
-  }
-  return out;
-}
+const dzSvgToPaths = (S, o) => dzSvgEls(S, o).map(e => { const p = { id: dzId(), t: 'path', c: e.c || o.c, g: o.g }; dzSetSubs(p, e.subs); return p; });
 function dzHex(c) { const m = String(c).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/); return m ? '#' + [1, 2, 3].map(i => (+m[i]).toString(16).padStart(2, '0')).join('').toUpperCase() : String(c).toUpperCase(); }
 /* Curves to straight runs, for Clipper. */
 function dzFlatten(subs, tol = 0.05) {
@@ -94,7 +82,8 @@ function dzShape(S, o, out) {
     case 'line': return `<line x1="0" y1="${o.flip ? o.h : 0}" x2="${o.w}" y2="${o.flip ? 0 : o.h}" ${a}/>`;
     case 'poly': return `<polygon points="${dzPolyPts(o)}" ${a}/>`;
     case 'path': return `<path d="${dzPathD(o.subs || [], o.x, o.y)}" fill-rule="evenodd" ${a}/>`;
-    case 'text': return `<text x="0" y="${o.size * 0.8}" font-family="${esc(o.font || 'Inter')}" font-size="${o.size}" fill="${esc(o.c)}"${out ? ' stroke="none"' : ''} transform="scale(${o.sx || 1} 1)">${esc(o.text)}</text>`;
+    case 'text': { const T = out ? dzTextSubs(o) : []; if (T.length) return `<path d="${dzPathD(T)}" fill="${esc(o.c)}" fill-rule="evenodd" stroke="none"/>`; }   /* outlines, so the file needs no fonts */
+      return `<text x="0" y="${o.size * 0.8}" font-family="${esc(o.font || 'Inter')}" font-size="${o.size}" fill="${esc(o.c)}"${out ? ' stroke="none"' : ''} transform="scale(${o.sx || 1} 1)">${esc(o.text)}</text>`;
     case 'image': { const u = out ? S._data?.get(o.ref) : S.urls.get(o.ref); return u ? `<image href="${u}" width="${o.w}" height="${o.h}" preserveAspectRatio="none"/>` : `<rect width="${o.w}" height="${o.h}" fill="#888" fill-opacity=".3"/>`; }
     case 'svg': return `<svg viewBox="${esc(o.vb)}" width="${o.w}" height="${o.h}" preserveAspectRatio="none" overflow="visible">${o.markup}</svg>`;
   } return '';

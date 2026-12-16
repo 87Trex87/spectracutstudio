@@ -350,6 +350,7 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-sheet { fill: #f4f1ea; stroke: #42392d; vector-effect: non-scaling-stroke; }
 .dz-o { cursor: move; } .dz-o * { vector-effect: non-scaling-stroke; stroke-width: 1.3px; }
 .dz-hit { fill: transparent; stroke: none; }
+.dz-o > text { stroke: none; }   /* the page-wide icon outline would cover small letters */
 .dz-sel, .dz-hd, .dz-hl { vector-effect: non-scaling-stroke; }
 .dz-sel { fill: none; stroke: var(--accent); stroke-width: 1.2px; stroke-dasharray: 4 3; pointer-events: none; } .dz-sel.thin { stroke-dasharray: 2 3; stroke-opacity: .6; }
 .dz-hd { fill: #fff; stroke: var(--accent); stroke-width: 1.5px; cursor: nwse-resize; }

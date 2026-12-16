@@ -4,18 +4,37 @@
    (holes shrink by half); the drawing itself never changes. A shape that already has kerf baked in carries o.kerf (mm),
    shows a tag on the board, and is skipped at export so it is never applied twice. */
 const dzKerfOpt = (S) => Object.assign({ on: true, mm: +(localStorage.getItem('scs_dz_kerf') || 0.15) }, S.doc.board?.kerf || {});
-/* Which shapes the kerf goes on: closed outlines on a cut or score colour, not engraves, text, pictures or imported SVG. */
-const dzKerfable = (S, o) => !o.kerf && !['text', 'image', 'svg', 'line'].includes(o.t) && !dzIsFill(S, o.c) && dzClosed(o).length > 0;
+/* Which shapes the kerf goes on: closed outlines on a cut or score colour, not engraves, text or pictures.
+   An imported SVG takes it on the cut outlines inside it (modules/design-outline.js). */
+const dzKerfable = (S, o) => o.t === 'svg' ? dzSvgCuts(S, o).length > 0 : !o.kerf && !['text', 'image', 'svg', 'line'].includes(o.t) && !dzIsFill(S, o.c) && dzClosed(o).length > 0;
+/* Holes are often shapes of their own, so whether an outline grows or shrinks is judged against every cut outline on the
+   sheet: inside an odd number of others it is a hole. Engraves and scores round a part don't make it one. */
+const dzIsScore = (S, c) => { const l = dzLayers(S).get(String(c).toUpperCase()); return !!l && !dzIsFill(S, c) && l.power != null && l.power <= 40 && l.passes <= 1; };
+const dzRing = (id, pts) => { let a = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; pts.forEach(([x, y], i) => { const q = pts[(i + 1) % pts.length]; a += x * q[1] - q[0] * y; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+  return { id, pts, a: Math.abs(a) / 2, x0, y0, x1, y1 }; };
+function dzKerfRings(S) { const out = [];
+  for (const o of S.doc.objs) { if (['text', 'image', 'line'].includes(o.t)) continue;
+    const L = o.t === 'svg' ? dzSvgCuts(S, o).filter(e => !dzIsScore(S, e.c)).flatMap(e => dzFlatten(e.subs)) : dzIsFill(S, o.c) || dzIsScore(S, o.c) ? [] : dzClosed(o);
+    for (const p of L) if (p.z && p.pts.length > 2) out.push(dzRing(o.id, p.pts)); }
+  return out; }
+/* How many of these rings a ring sits wholly inside. */
+const dzRingDepth = (r, rings) => rings.filter(q => q !== r && q.a > r.a * 1.0001 && q.x0 <= r.x0 && q.y0 <= r.y0 && q.x1 >= r.x1 && q.y1 >= r.y1 && r.pts.every(p => dzPip(p, q.pts))).length;
+function dzKerfHole(o, rings) { const P = dzClosed(o).map(p => dzRing(o.id, p.pts)).sort((a, b) => b.a - a.a)[0]; return !!P && dzRingDepth(P, rings.filter(q => q.id !== o.id)) % 2 === 1; }
+/* One shape, or an imported SVG, with its kerf: the objects that take its place, or null. */
+const dzKerfAny = (S, o, mm, rings) => { if (o.t === 'svg') return dzKerfSvg(S, o, mm, rings.filter(q => q.id !== o.id)); const r = dzKerfOne(o, dzKerfHole(o, rings) ? -mm : mm); return r && [r]; };
 function dzKerfOne(o, mm) { const C = ClipperLib, polys = dzClosed(o);
   const clean = C.Clipper.SimplifyPolygons(dzToC(polys), C.PolyFillType.pftEvenOdd), co = new C.ClipperOffset(2, 0.005 * DZ_CS), sol = new C.Paths();
   co.AddPaths(clean, C.JoinType.jtMiter, C.EndType.etClosedPolygon); co.Execute(sol, mm / 2 * DZ_CS); const subs = dzFromC(sol); if (!subs.length) return null;
   const r = { id: o.id, t: 'path', c: o.c, g: o.g, name: o.name }; dzSetSubs(r, subs); return r; }
 /* The objects as they go to the laser: a copy, with kerf on the ones that take it. */
 function dzKerfObjs(S, mm) { if (!mm || typeof ClipperLib === 'undefined') return S.doc.objs;
-  return S.doc.objs.map(o => dzKerfable(S, o) ? dzKerfOne(o, mm) || o : o); }
+  const rings = dzKerfRings(S); return S.doc.objs.flatMap(o => dzKerfable(S, o) ? dzKerfAny(S, o, mm, rings) || o : o); }
 /* Bake it into the drawing instead, for when it has to be seen: tagged so export leaves it alone. */
 function dzKerfBake(S, mm) { const L = dzObjs(S).filter(o => dzKerfable(S, o)); if (!L.length) return toast('Select closed cut shapes without kerf first.');
-  dzPush(S); let n = 0; for (const o of L) { const r = dzKerfOne(o, mm); if (!r) continue; r.kerf = mm; S.doc.objs[S.doc.objs.indexOf(o)] = r; n++; }
+  dzPush(S); let n = 0; const sel = [], rings = dzKerfRings(S); for (const o of L) { const r = dzKerfAny(S, o, mm, rings); if (!r) { sel.push(o.id); continue; }
+    const g = o.g || (r.length > 1 ? dzId() : null); for (const q of r) { if (g) q.g = g; if (q.t === 'path') q.kerf = mm; sel.push(q.id); }
+    S.doc.objs.splice(S.doc.objs.indexOf(o), 1, ...r); n++; }
+  S.sel = sel;
   dzChanged(S); toast(`Kerf of ${r2(mm)} mm baked into ${n} shape${n === 1 ? '' : 's'}. Export will not add it again.`, 3000); }
 /* The tag on the board: the amount, at the top left of the shape. */
 /* Sized in screen pixels, so it reads the same at any zoom: redrawn whenever the view changes. */
