@@ -177,21 +177,24 @@ async function dzRaster(S, maxPx, bg = '#ffffff') {
 async function dzExport(S) {
   const K = dzKerfOpt(S), n = S.doc.objs.filter(o => dzKerfable(S, o)).length, baked = S.doc.objs.filter(o => o.kerf).length, sel = dzObjs(S).filter(o => dzKerfable(S, o)).length;
   const off = dzOffCols(S);
-  const d = dialog(`<h2>Export</h2><p class="muted tiny">SVG keeps true millimetre sizes and the LightBurn colours, ready to open in LightBurn. Cuts use a ${DZ_HAIR} mm hairline. Text goes out as outlines, so the laser computer needs no fonts.</p>
-    <div class="dz-kerfbox"><label class="chk"><input type="checkbox" id="ex-kon" ${K.on ? 'checked' : ''}> Apply kerf to the SVG</label>
+  const d = dialog(`<h2>Export</h2><p class="muted tiny">A LightBurn project carries the shapes and the speed, power, passes, interval and air of every colour${S.mach ? ` on ${esc(S.mach.name)}` : ' (add a machine first, or every layer arrives switched off)'}. An SVG carries the shapes and colours only: its cuts use a ${DZ_HAIR} mm hairline. Text goes out as outlines, so the laser computer needs no fonts.</p>
+    <div class="dz-kerfbox"><label class="chk"><input type="checkbox" id="ex-kon" ${K.on ? 'checked' : ''}> Apply kerf (LightBurn and SVG)</label>
       <div class="unit-in"><input class="in" inputmode="decimal" id="ex-kmm" value="${K.mm}"><span>mm</span></div>
       <p class="muted tiny">Your design stays as drawn. The exported copy grows ${n} cut outline${n === 1 ? '' : 's'} by half the kerf and shrinks holes by half, so parts come out the size you drew. Engraves, scores, text and pictures are left alone.${baked ? ` ${baked} shape${baked === 1 ? ' has' : 's have'} kerf baked in already and ${baked === 1 ? 'is' : 'are'} skipped.` : ''}</p>
       ${sel ? `<button class="btn small" data-a="bake" data-tip="Put the kerf into the drawing itself, tagged so it is never applied twice">Bake into the ${sel} selected shape${sel === 1 ? '' : 's'} instead</button>` : ''}</div>
-    ${off.length ? `<label class="chk"><input type="checkbox" id="ex-off" checked> Leave out ${esc(off.map(mchName).join(', '))}, switched off on the machine (SVG)</label>` : ''}
-    <div class="col"><button class="btn primary" data-a="svg">SVG for the laser</button><button class="btn" data-a="png">PNG picture (300 dpi, no kerf)</button><button class="btn" data-a="x">Cancel</button></div>`);
+    ${off.length ? `<label class="chk"><input type="checkbox" id="ex-off" checked> Leave out ${esc(off.map(mchName).join(', '))}, switched off on the machine (LightBurn and SVG)</label>` : ''}
+    <div class="col"><button class="btn primary" data-a="lbrn">LightBurn project with settings (.lbrn2)</button><button class="btn" data-a="svg">SVG, shapes and colours only</button><button class="btn" data-a="png">PNG picture (300 dpi, no kerf)</button><button class="btn" data-a="x">Cancel</button></div>`);
   d.el.addEventListener('click', (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) d.close(a === 'x' ? null : a); });
   const xoff = $('#ex-off', d.el), kon = $('#ex-kon', d.el), kmm = $('#ex-kmm', d.el);
   const k = await d.done; if (!k) return; const fn = (S.rec.name || 'design').replace(/[^\w -]+/g, '').trim() || 'design';
   const mm = Math.max(0, matNum(kmm.value) ?? K.mm), on = kon.checked; localStorage.setItem('scs_dz_kerf', mm);
   if (on !== K.on || mm !== K.mm) { S.doc.board = { ...(S.doc.board || {}), kerf: { on, mm } }; dzSave(S); }
   if (k === 'bake') return mm ? dzKerfBake(S, mm) : toast('Type a kerf first.');
-  if (k === 'svg') { if (on && mm && typeof ClipperLib === 'undefined') return toast('The shape tools didn\'t load. Reload the app.');
-    download(new Blob([await dzSvgOut(S, dzWithoutOff(S, xoff?.checked ? off : [], () => on ? dzKerfObjs(S, mm) : S.doc.objs))], { type: 'image/svg+xml' }), fn + '.svg');
+  if (k === 'svg' || k === 'lbrn') { if (on && mm && typeof ClipperLib === 'undefined') return toast('The shape tools didn\'t load. Reload the app.');
+    const objs = dzWithoutOff(S, xoff?.checked ? off : [], () => on ? dzKerfObjs(S, mm) : S.doc.objs);
+    if (k === 'lbrn') { const r = await dzLbrnOut(S, objs); if (!r.n) return toast('There is nothing to export.'); download(new Blob([r.xml], { type: 'application/xml' }), fn + '.lbrn2');
+      if (r.notes.length) { const i = dialog(`<h2>LightBurn project saved</h2>${r.notes.map(t => `<p>${esc(t)}</p>`).join('')}<div class="row end"><button class="btn primary" data-a="x">OK</button></div>`); i.el.addEventListener('click', (e) => { if (e.target.closest('[data-a]')) i.close(); }); return; } }
+    else download(new Blob([await dzSvgOut(S, objs)], { type: 'image/svg+xml' }), fn + '.svg');
     if (on && mm && n) toast(`Exported with ${r2(mm)} mm kerf on ${n} outline${n === 1 ? '' : 's'}.`, 2600); }
   else { toast('Making the picture…', 1500); const b = await dzRaster(S, 8000, null); if (b) download(b, fn + '.png'); else toast('Could not make the picture.'); }
 }

@@ -48,7 +48,7 @@ not this one.
 - [x] Time per layer from the machine's speed, acceleration, rapid and calibration (fast whitespace for fills)
 - [ ] Report: cut length, time, material and cost per job and quantity; set-up charge once
 - [ ] Quote from cut length and time (feeds the Quotes module later)
-- [ ] LightBurn .lbrn2 export with every layer's settings
+- [x] LightBurn .lbrn2 export with every layer's settings
 - [ ] Parts list and Build settings carried with a design
 
 ## 4f - Assistant
