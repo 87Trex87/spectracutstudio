@@ -651,7 +651,7 @@ svg.dz-live * { pointer-events: none; }
 .dz-wzp b { font-size: 12px; color: var(--ink); font-weight: 600; } .dz-wzp span { font-size: 11px; }
 .dz-wzp.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg3)); }
 .dz-wzbody > *, .dz-wzpre, .dz-wzform { min-width: 0; } .dz-wiz { min-width: 0; overflow-x: hidden; }
-.dz-wzpres { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.dz-wzpres { scrollbar-width: thin; scrollbar-color: var(--ink3) var(--bg2); }
 /* the cabinet's sections to pick from, in the step-by-step window */
 .dz-wzcab { display: flex; gap: 4px; height: 150px; margin-bottom: 6px; padding: 4px; border: 1px solid var(--line2); border-radius: 6px; background: var(--bg3); }
 .dz-wzcol { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -820,8 +820,17 @@ body[data-view="design-app"] #dz-appbox, body[data-view="design-app"] .dz-appx {
 }
 /* the keyboard is up (phones and tablets): the bottom tab bar steps aside so it can't cover the box being typed in */
 @media (max-width: 899px) { body.kb-up #nav { display: none; } }
-/* Maker wizard: the footer (Skip, Back, Next) stays at the bottom of the window as it scrolls, and on phones the
-   step tabs show just their number, with only the current step named, so all of them fit on one row. */
+/* Maker wizard: the title, Skip, Back and Next and the step tabs stay at the top of the window as it scrolls. On
+   phones the step tabs show just their number, with only the current step named, so all of them fit on one row. */
+.dz-wizcard { --line2: #3a4047; --ink3: #737c84; } /* the design studio has these; a window on its own does not */
 .dz-wiz { overflow-x: clip; }
-.dz-wzfoot { position: sticky; bottom: -16px; z-index: 3; background: var(--bg2); padding: 10px 0 12px; margin-bottom: -12px; border-top: 1px solid var(--line); }
+.dz-wztop { position: sticky; top: -16px; z-index: 3; display: grid; gap: 8px; background: var(--bg2); margin-top: -16px; padding: 14px 0 8px; }
+.dz-wzhd { align-items: center; flex-wrap: wrap; } .dz-wzfoot { flex-wrap: nowrap; margin-left: 6px; }
+.dz-apppanel .dz-apv em.dz-fitnow { display: block; white-space: nowrap; flex: none; min-width: 42px; text-align: right; color: var(--ink2); }
+@media (max-width: 700px) { .dz-wzfoot { flex: 1 0 100%; margin: 0; } .dz-wzfoot .btn { flex: 1; min-height: 38px; justify-content: center; } }
+/* a finger on either preview scrolls the window up and down; the lines that drag, and turning the 3D sideways, still work */
+@media (pointer: coarse), (max-width: 700px) { .dz-wzsvg, .dz-wzstage, .dz-wzstage canvas { touch-action: pan-y; } .dz-wzsvg [data-drag] { touch-action: none; } }
 @media (max-width: 520px) { .dz-wztabs { flex-wrap: nowrap; } .dz-wztab { min-width: 0; flex: 0 0 auto; } .dz-wztab:not(.on) { font-size: 0; gap: 0; padding: 6px; } .dz-wztab.on { flex: 1 1 auto; } }
+/* the name column wide enough for Drawer fit and Catch grip on one line */
+#dz-wzform .dz-apstp, #dz-wzform .dz-af:not(.dz-aftxt):not(.dz-afauto) { grid-template-columns: 66px 24px minmax(0, 1fr) 24px 24px; } #dz-wzform .dz-af.dz-aftxt { grid-template-columns: 66px minmax(0, 1fr); } #dz-wzform .dz-af.dz-afauto { grid-template-columns: 66px minmax(0, 1fr) auto; }
+#dz-bxform .dz-apstp > span:first-child, #dz-wzform .dz-apstp > span:first-child { white-space: nowrap; }

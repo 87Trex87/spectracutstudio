@@ -17,7 +17,7 @@ const THREE = { Vector3: class { constructor(x = 0, y = 0, z = 0) { this.x = x; 
 const kerfBeam = () => 0.15;
 const kerfOf = () => 0.15;
 let boxSpec={w:120,h:80,d:100,inside:false,t:3,finger:6,kerf:0.2,fit:0,lid:'closed',
-  shape:'box',hf:40,sides:6,radius:20,top:'closed',src:'rrect',slitW:0.8,slitPitch:2.5,catch:true,catchGrip:0.15,cols:1,rows:1,tray:false,trayH:30,drawers:1,dWidths:null,dHeights:null,drawerFit:0,hinge:'out',bayShelves:1,cab:null,
+  shape:'box',hf:40,sides:6,radius:20,top:'closed',src:'rrect',slitW:0.8,slitPitch:2.5,catch:true,catchGrip:0.15,cols:1,rows:1,tray:false,trayH:30,drawers:1,dWidths:null,dHeights:null,drawerFit:0,doorFit:0,lidFit:0,trayFit:0,keyFit:0,latchFit:0,shelfFit:0,hinge:'out',bayShelves:1,cab:null,
   rbPat:'straight',rbSeam:'plain',rbLen:0,rbBridge:0,rbPW:null,
   bkOver:3,bkSpine:'round',bkLatch:true,bkLatchType:'tab',bkFormer:true,handle:'cutout',handleSize:null,doorCatch:'none',magD:6,bedLen:0,bkPat:'straight',bkSlit:0.8,bkPitch:2.5,bkLen:20,bkBridge:3,bkPW:null,bkSized:false,
   geo:'ticosa',geoW:200,geoJoint:'clip',geoArm:6,geoIn:9,geoOpen:0,
@@ -67,12 +67,14 @@ function brdClipFold(op,groups){
   for(let i=1;i<groups.length;i++)acc=brdExec(ct,acc,groups[i]);
   return acc;
 }
-function boxPinGeom(T,fit){
-  const c=T/2+0.3;                      // air behind the lid: the corner's swing, and some
-  const r=T*Math.SQRT2/2+0.2;           // the tongue's half-diagonal, and clearance to turn
+// the least side gap for something that turns or slides (see boxEase in design-apps.js)
+const BOX_TURN=0.1;
+function boxPinGeom(T,fit,t){
+  const c=boxEase(t,T/2+0.3,T*(Math.SQRT2-1)/2+0.15);   // air behind the lid: the corner's swing, and some
+  const r=T*Math.SQRT2/2+boxEase(t,0.2,0.05);           // the tongue's half-diagonal, and clearance to turn
   const wall=Math.max(1.5,T*0.5);       // material left round the hole
   const Az=T+c+T/2;                     // the pin's centre, in from the outside of the back
-  return {c, r, wall, Az, cl:Math.max(0.3,(+fit||0)+0.2), ear:r-T/2+wall, earLen:Az+r+wall};
+  return {c, r, wall, Az, cl:boxEase(t,Math.max(0.3,(+fit||0)+0.2),BOX_TURN), ear:r-T/2+wall, earLen:Az+r+wall};
 }
 // the angle the lid swings to: open, and resting back against the box before it would bind
 const BOX_LID_ANGLE=95;
@@ -135,7 +137,7 @@ function boxPlan(){
          along the slope. Everything is measured along the slope (s, from the
          top of the back) and down square to it (d). */
       const al=Math.atan2(Y-out.Yf,Z), ca=Math.cos(al), sa=Math.sin(al), k=Math.tan(al);
-      const cl=Math.max(0.3,(+s.fit||0)+0.2), sH=Math.max(2*T,6), dmax=sH+T+cl;
+      const cl=boxEase(s.lidFit,Math.max(0.3,(+s.fit||0)+0.2),BOX_TURN), sH=Math.max(2*T,6), dmax=sH+T+cl;
       const sd={ca,sa,k,cl,sH,dmax,rr:Math.max(4,Math.min(9,(X-2*T)/8))};
       sd.hw1=Y-k*(Z-T)-sH/ca;                 // the top of the front's window
       sd.hw0=Y-k*Z-dmax/ca;                   // and its bottom
@@ -159,7 +161,7 @@ function boxPlan(){
       if(out.Yfp-2*T<1)return {...out,error:'The front is too low to carry a lid in '+nfmt(T)+'mm stock'};
       out.nYfp=boxFingerCount(out.Yfp,T,f); out.wYfp=(out.Yfp-2*T)/out.nYfp;
       minW=Math.min(minW,out.wYfp);
-      const pin=boxPinGeom(T,s.fit);
+      const pin=boxPinGeom(T,s.fit,s.lidFit);
       // the same distance in from the outside of the back as a box's lid pin
       const Au=pin.Az, Fu=Au+(T/2)*sa;
       Object.assign(pin,{Au, Ah:Y-Fu*Math.tan(al)-(T/2)*ca, sPin:Fu/ca, L:Z/ca,
@@ -192,7 +194,7 @@ function boxPlan(){
      a rod (a dowel or filament) behind the back wall: the two outer leaves tabbed into the back, the middle one
      tabbed into the lid. The rod sits far enough behind and above the back that the lid clears both as it opens. */
   if(sh==='box'&&s.lid==='knuckle'){
-    const Yf=Y-T, d=Math.max(1,Math.min(8,+s.knD||3)), rb=d/2+Math.max(2,T*0.8), c=rb+T/2, H1=Math.max(4*T,12), Lt=Math.max(15,5*T), g=0.3;
+    const Yf=Y-T, d=Math.max(1,Math.min(8,+s.knD||3)), rb=d/2+Math.max(2,T*0.8), c=rb+T/2, H1=Math.max(4*T,12), Lt=Math.max(15,5*T), g=boxEase(s.lidFit,0.3,BOX_TURN);
     if(Yf-T-H1<T)return {...out,error:'Too low for a knuckle hinge - make the box taller'};
     if(Z<Lt+3*T)return {...out,error:'Too short front to back for a knuckle hinge'};
     const off=Math.max(3*T+4,X*0.18), xcs=[-X/2+off,X/2-off];
@@ -206,7 +208,7 @@ function boxPlan(){
     if(out.Yf-2*T<1)return {...out,error:'Too shallow for a hinged lid - the front has to stand more than twice the thickness below it'};
     out.nYf=boxFingerCount(out.Yf,T,f); out.wYf=(out.Yf-2*T)/out.nYf;
     minW=Math.min(minW,out.wYf);
-    out.pin=boxPinGeom(T,s.fit);
+    out.pin=boxPinGeom(T,s.fit,s.lidFit);
     if(out.pin.earLen>Z-2*T)return {...out,error:'Too short front to back for the lid pins'};
     if(X-2*T-2*out.pin.cl<2*T)return {...out,error:'Too narrow for a hinged lid'};
     const c=boxCatchGeom(T,s);
@@ -240,14 +242,14 @@ function boxPlan(){
   }
   if(sh==='box'&&s.lid==='lift'){
     // the walls stop one thickness short, and the lid makes up the height
-    out.lift=true; out.Yw=Y-T; out.cl=Math.max(0.3,(+s.fit||0)+0.2);
+    out.lift=true; out.Yw=Y-T; out.cl=boxEase(s.lidFit,Math.max(0.3,(+s.fit||0)+0.2));
     if(out.Yw-2*T<1)return {...out,error:'Too shallow for a lift-off lid'};
     out.nYw=boxFingerCount(out.Yw,T,f); out.wYw=(out.Yw-2*T)/out.nYw;
     minW=Math.min(out.wX,out.wZ,out.wYw);
     if(Math.min(X,Z)-2*T-2*out.cl<2*T)return {...out,error:'Too small for a lift-off lid'};
   }
   if(sh==='box'&&s.lid==='slide'){
-    const cl=Math.max(0.3,(+s.fit||0)+0.2), sH=Math.max(2*T,6), yb=Y-sH-T-cl;
+    const cl=boxEase(s.lidFit,Math.max(0.3,(+s.fit||0)+0.2),BOX_TURN), sH=Math.max(2*T,6), yb=Y-sH-T-cl;
     out.slide={cl,sH,yb,ys:yb+T+cl,rr:Math.max(4,Math.min(9,(X-2*T)/8))};
     if(yb-3*T<1)return {...out,error:'Too shallow for a sliding lid'};
     out.slide.n=boxFingerCount(yb,T,f); out.slide.w=(yb-2*T)/out.slide.n;
@@ -264,10 +266,10 @@ function boxPlan(){
     let trayH=0;
     if(s.tray){
       trayH=Math.min(+s.trayH||30,grid?room-Math.max(3*T,10):room);
-      const tX=X-2*T-2*cl, tZ=Z-2*T-2*cl;
+      const tc=boxEase(s.trayFit,cl), tX=X-2*T-2*tc, tZ=Z-2*T-2*tc;
       if(trayH<3*T+2)return {...out,error:grid?'No room above the dividers for that tray - make it shallower or the box taller':'Too shallow for an inner tray'};
       if(Math.min(tX,tZ)<4*T+4)return {...out,error:'Too small inside for an inner tray'};
-      out.tray={X:tX,Z:tZ,H:trayH,cl,y:T};
+      out.tray={X:tX,Z:tZ,H:trayH,cl:tc,y:T};
       for(const L of [tX,tZ,trayH]){ const n=boxFingerCount(L,T,f); minW=Math.min(minW,(L-2*T)/n); }
     }
     if(grid){
@@ -395,7 +397,7 @@ function boxSquarePanels(pl,fit){
     return [fb('Front'),fb('Back'),lidP,rimP,lr('Left'),lr('Right'),tb('Bottom')];
   }
   if(pl.knuckle){
-    const {Yf,nYf,d,rb,c,H1,Lt,g,xcs}=pl.knuckle, V=(x,y,z)=>new THREE.Vector3(x,y,z), cl=Math.max(0.15,(+fit||0)+0.1);
+    const {Yf,nYf,d,rb,c,H1,Lt,g,xcs}=pl.knuckle, V=(x,y,z)=>new THREE.Vector3(x,y,z), cl=Math.max(0.15,(+fit||0)+0.1), rodCl=boxEase(boxSpec.lidFit,cl,0.03);
     const wall=nm=>P(nm,X,Yf,[...K.core(X,Yf),...K.corners(X,Yf),...K.lo(X,nX,true),[T,Yf-T,X-T,Yf],...K.lf(Yf,nYf,true),...K.rt(X,Yf,nYf,true)]);
     const front=wall('Front'), back=wall('Back');
     const side=nm=>P(nm,Z,Yf,[...K.core(Z,Yf),...K.lo(Z,nZ,false),...K.lf(Yf,nYf,false),...K.rt(Z,Yf,nYf,false),[T,Yf-T,Z-T,Yf]]);
@@ -404,7 +406,7 @@ function boxSquarePanels(pl,fit){
     const arcPts=(cx,cy,r,a0,a1)=>{ const o=[]; for(let i=0;i<=12;i++){ const t=a0+(a1-a0)*i/12; o.push([cx+r*Math.cos(t),cy+r*Math.sin(t)]); } return o; };
     const hy=Y+rb, extra=[]; let n=0;
     const leaf=(name,x0,outline,tab,a0,b0)=>{ const sh=([a,b])=>[a-a0,b-b0];
-      return {name,W:0,H:0,rects:[[tab[0]-a0,tab[1]-b0,tab[2]-a0,tab[3]-b0]],polys:[outline.map(sh)],holeRects:[],circles:[[c-a0,hy-b0,d/2+cl]],
+      return {name,W:0,H:0,rects:[[tab[0]-a0,tab[1]-b0,tab[2]-a0,tab[3]-b0]],polys:[outline.map(sh)],holeRects:[],circles:[[c-a0,hy-b0,d/2+rodCl]],
         frame:{A:V(x0,b0,-Z/2-a0),ea:V(0,0,-1),eh:V(0,1,0),ec:V(1,0,0)}}; };
     const fixL=(nm,x0)=>{ const bl=Yf-H1, a0=-T, b0=bl;
       const out=[[0,bl],[c+rb,bl],[c+rb,hy],...arcPts(c,hy,rb,0,Math.PI),[0,hy]];
@@ -583,7 +585,7 @@ function boxPlanPoly(out,s,T,f){
   const n=Math.max(3,Math.min(12,Math.round(+s.sides||6)));
   const R=(+s.w)/2, Y=+s.h, lift=out.top==='lift', hinged=out.top==='hinged', sliding=out.top==='slide';
   // a sliding lid: every wall but the two carrying it stops at the lid's underside
-  const slCl=Math.max(0.3,(+s.fit||0)+0.2), slH=Math.max(2*T,6), slYb=Y-slH-T-slCl;
+  const slCl=boxEase(s.lidFit,Math.max(0.3,(+s.fit||0)+0.2),BOX_TURN), slH=Math.max(2*T,6), slYb=Y-slH-T-slCl;
   const Yw=lift?Y-T:sliding?slYb:Y;
   /* A hinged lid turns on pins through two walls that face each other across
      the box, and they have to face left and right so it opens at the front.
@@ -656,7 +658,7 @@ function boxPlanPoly(out,s,T,f){
        strip round the inside, slotted through the walls like a top would be -
        which stops short in front of the pins, because behind them the lid
        dips into the box as it opens. */
-    const pin=boxPinGeom(T,s.fit);
+    const pin=boxPinGeom(T,s.fit,s.lidFit);
     const zc=-side/2+Math.max(short,T*out.tp)+0.5;      // clear of the back corner
     pin.za=zc+pin.r+pin.wall;                           // the pins' axis
     pin.zr=pin.za+T*Math.SQRT2/2+0.5;                   // where the ledge starts
@@ -838,7 +840,7 @@ function boxPolyPanels(pl,fit){
   }
   // a lift-off lid: the outside of the walls on top of them, and a rim under it inside them
   if(lift){
-    const cl=Math.max(0.3,fit+0.2), rr=pl.Ri-cl/Math.cos(PI/n), outer=[], rim=[];
+    const cl=boxEase(boxSpec.lidFit,Math.max(0.3,fit+0.2)), rr=pl.Ri-cl/Math.cos(PI/n), outer=[], rim=[];
     for(let i=0;i<n;i++){ const q=Vo(i); outer.push([q.x+R,q.z+R]); rim.push([rr*Math.cos(th(i))+R,rr*Math.sin(th(i))+R]); }
     const up=y=>({A:V(-R,y,-R),ea:V(1,0,0),eh:V(0,0,1),ec:V(0,1,0)});
     panels.push({name:'Lid',W:2*R,H:2*R,rects:[],polys:[outer],holeRects:[],circles:[],frame:up(Yw)});
@@ -1043,7 +1045,7 @@ function boxBookPanels(pl,fit){
   const names={Left:'Spine wall',Right:'Fore-edge wall',Top:'Top wall',Bottom:'Bottom wall'};
   const walls=cube.filter(p=>p!==backP).map(p=>Object.assign(p,{name:names[p.face]}));
   const fore=walls.find(p=>p.face==='Right'), mid=By/2, Lt=pl.latchL, LT=pl.latchType;
-  const cl=Math.max(0.3,(+fit||0)+0.2);
+  const cl=boxEase(boxSpec.latchFit,Math.max(0.3,(+fit||0)+0.2),0.05);
   // the slot in the front cover, world x and height; the latch's other parts
   let slot=null, magnet=null; const extra=[];
   if(LT==='tab'){
@@ -1396,7 +1398,7 @@ function boxRoundPanels(pl,fit){
      its plain top edge, and glued under it a rim the shape of the inside, a
      little smaller, that drops into the wall and keeps the lid from sliding. */
   if(lift){
-    const cl=Math.max(0.3,(+fit||0)+0.2);
+    const cl=boxEase(boxSpec.lidFit,Math.max(0.3,(+fit||0)+0.2));
     const lidR=brdFromClip(brdClipFold('add',[brdToClip([outerLoop]),brdToClip([outerLoop])])).filter(r=>r.length>2);
     const inner=brdClipFold('add',[brdToClip([innerLoop]),brdToClip([innerLoop])]);
     const rimR=brdFromClip(off(inner,-cl)).filter(r=>r.length>2);
@@ -1747,8 +1749,8 @@ function boxDrawerPanels(pl,fit){
 function boxPlanCupboard(out,s,T,f){
   const {widths,heights}=boxDrawerLists(s), Z=+s.d;
   const C=widths.length, R=heights.length;
-  const gap=Math.max(0.5,(+s.fit||0)+0.3), pin=boxPinGeom(T,s.fit);
-  const gapH=T/2+0.8;                     // air on the hinge side, for the door's corner to turn through
+  const gap=boxEase(s.doorFit,Math.max(0.5,(+s.fit||0)+0.3),BOX_TURN), pin=boxPinGeom(T,s.fit,s.doorFit);
+  const gapH=boxEase(s.doorFit,T/2+0.8,T*(Math.SQRT2-1)/2+0.15);                     // air on the hinge side, for the door's corner to turn through
   const e=pin.r-T/2+pin.wall;             // how far the doors sit back, so their pin holes have wood in front
   const X=widths.reduce((a,w)=>a+w,0)+(C+1)*T, Y=heights.reduce((a,h)=>a+h,0)+(R+1)*T;
   const n=Math.max(0,Math.min(6,Math.round(+(s.bayShelves==null?1:s.bayShelves)||0)));
@@ -1866,8 +1868,8 @@ function cabShare(list,total,label){
 }
 function boxPlanCabinet(out,s,T,f){
   const cab=boxCab(s), X=+cab.w, Y=+cab.h, Z=+cab.d, C=cab.cols.length, over=cab.front==='overlay';
-  const gap=Math.max(0.5,(+s.fit||0)+0.3), pin=boxPinGeom(T,s.fit), gapH=T/2+0.8, e=pin.r-T/2+pin.wall;
-  Object.assign(out,{X,Y,Z,C,over,gap,gapH,e,pin,cabinet:true,dd:Z-T-gap,dg:boxDrawerGap(s)});
+  const gap0=Math.max(0.5,(+s.fit||0)+0.3), gap=boxEase(s.doorFit,gap0,over?0.2:BOX_TURN), pin=boxPinGeom(T,s.fit,s.doorFit), gapH=boxEase(s.doorFit,T/2+0.8,T*(Math.SQRT2-1)/2+0.15), e=pin.r-T/2+pin.wall;
+  Object.assign(out,{X,Y,Z,C,over,gap,gapH,e,pin,cabinet:true,dd:Z-T-gap0,dg:boxDrawerGap(s)});
   if(!(X>0&&Y>0&&Z>0))return {...out,error:'Set the cabinet size'};
   const wr=cabShare(cab.cols.map(c=>c.w),X-(C+1)*T,'The column widths'); if(wr.error)return {...out,error:wr.error};
   const cols=[]; let x=-X/2+T;
@@ -1923,7 +1925,7 @@ function boxCabinetPanels(pl,fit){
   // a level panel inside a column - a divider or a shelf - tabbed into the walls either side and the back
   const level=(name,c,y,depthH,loose)=>{
     const col=cols[c], cw=col.w, tl=c===0?T:T/2, tr=c===C-1?T:T/2;
-    if(loose){ const cl=Math.max(0.5,fit+0.4);
+    if(loose){ const cl=boxEase(boxSpec.shelfFit,Math.max(0.5,fit+0.4),BOX_TURN);
       const p={name,W:cw+tl+tr,H:depthH,polys:[],holeRects:[],circles:[],org:col.x0-tl,rects:[[tl+cl,zb+cl,tl+cw-cl,depthH-cl]],
         frame:{A:V(col.x0-tl,y,-Z/2),ea:V(1,0,0),eh:V(0,0,1),ec:V(0,1,0)}};
       out.push(p); return p; }
@@ -2502,10 +2504,10 @@ function dzBoxExtras(s, items, pl, sup, key, lid) {
     const hole = dzBxOffset(rim0, -ledge);
     if (!hole.length) return 'The ledge is too wide for this box';
     put(top, dzBxClip('ctDifference', top.rings, hole)); top.name = 'Top support'; top.src3 = 'Top'; top.ov3 = true;
-    if (lid === 'lift') { const nr = dzBxOffset(rim0, -ledge - clear); if (!nr.length) return 'The ledge is too wide for this box';
+    if (lid === 'lift') { const nr = dzBxOffset(rim0, -ledge - boxEase(s.lidFit, clear)); if (!nr.length) return 'The ledge is too wide for this box';
       put(rim, nr); rim.shift = { x: b.x - a.x, y: b.y - a.y }; rim.ov3 = true; items.push(plate, rim); } }
   if (key) { const plate = items.find(i => i.name === 'Lid'), rim = items.find(i => i.name === 'Lid rim'); if (!plate || !rim) return null;
-    const pw = 8, gap = Math.max(16, +s.keyGap || 24), sl = (it) => { const m = dzBxMid(dzBxBig(it.rings)), w = pw + clear, t = T + clear;
+    const pw = 8, gap = Math.max(16, +s.keyGap || 24), sl = (it) => { const m = dzBxMid(dzBxBig(it.rings)), kc = boxEase(s.keyFit, clear), w = pw + kc, t = T + kc;
       return [-1, 1].map(k => [{ x: m.x + k * gap / 2 - w / 2, y: m.y - t / 2 }, { x: m.x + k * gap / 2 + w / 2, y: m.y - t / 2 }, { x: m.x + k * gap / 2 + w / 2, y: m.y + t / 2 }, { x: m.x + k * gap / 2 - w / 2, y: m.y + t / 2 }]); };
     if (rim.bb.w < gap + pw + 10 || rim.bb.h < 12) return 'The lid is too small for a key handle';
     put(plate, dzBxClip('ctDifference', plate.rings, sl(plate))); put(rim, dzBxClip('ctDifference', rim.rings, sl(rim))); plate.ov3 = rim.ov3 = true;
@@ -2564,16 +2566,19 @@ function dzBoxForm(s) {
   else z = num('w', 'Width', s.w, 'Left to right', 20, 2400) + num('h', 'Height', s.h, 'Height', 10, 2400) + num('d', 'Depth', s.d, 'Front to back', 20, 2400);
   if (!book && kind !== 'round') z += seg('inside', s.inside ? '1' : '0', [['0', 'Outside', 'The sizes are the outside of the box'], ['1', 'Inside', 'The sizes are the space inside; the panels are added round it']]);
   h += sec('bx-size', book ? 'Book' : 'Size', z);
-  let l = seg('lid', lid, lids);
+  const jf = +s.fit || 0, lg = Math.max(0.3, jf + 0.2), fit = (k, l, what, g, m) => dzAf.fit('bxn', k, l, s[k], what, g, m);
+  /* what a lid has to be tight against, by its kind */
+  const lidF = { hinged: ['How tight the lid sits between the sides, and its pins in their holes', lg, 0.1], slide: ['How tight the lid runs in its slots', lg, 0.1], lift: ['How tight the rim under the lid drops into the box', lg, 0], knuckle: ['How close the hinge leaves sit to each other, and how tight the rod is in its holes', 0.3, 0.1] }[lid];
+  let l = seg('lid', lid, lids) + (lidF && !book ? fit('lidFit', lid === 'knuckle' || lid === 'hinged' ? 'Hinge fit' : 'Lid fit', ...lidF) : '') + (lid === 'hinged' && kind !== 'round' ? dzAf.grip('bxn', s) : '');
   if (book) l += num('bkOver', 'Overhang', s.bkOver, 'How far the covers stand past the walls', 0, 20, 0.5) + seg('bkSpine', s.bkSpine === 'square' ? 'square' : 'round', [['round', 'Round', 'The spine curves round in a half circle'], ['square', 'Square', 'A flat spine, with a bend at each corner']])
-    + `${hd('Latch', 'What holds the book shut')}${seg('bkLatchType', s.bkLatchType || 'tab', DZ_BOX.bookLatches)}`
+    + `${hd('Latch', 'What holds the book shut')}${seg('bkLatchType', s.bkLatchType || 'tab', DZ_BOX.bookLatches)}${['tab', 'snap', 'key'].includes(s.bkLatchType || 'tab') ? fit('latchFit', 'Latch fit', 'How tight the latch goes through its slot in the cover', lg, 0.05) : ''}`
     + `${hd('Drawer', 'A drawer that slides out through the fore-edge, under a divider')}${seg('bkDrawer', s.bkDrawer === 'fore' ? 'fore' : 'none', [['none', 'None', 'No drawer: one open space under the cover'], ['fore', 'Fore-edge', 'A divider parallel to the covers; behind it a drawer slides out through the fore-edge']])}`
     + (s.bkDrawer === 'fore' ? num('bkDrawD', 'Depth', +s.bkDrawD || 0, 'How deep the drawer is, back cover to divider. 0 makes it half the inside', 0, 200, 0.5)
-      + num('drawerFit', 'Drawer fit', Math.max(0, Math.min(1, +s.drawerFit || 0)), `How tight the drawer fits: 0 leaves the usual gap, 1 no gap at all (kerf is added at Export). Now ${r2(Math.max(0.3, (+s.fit || 0) + 0.2) * (1 - Math.max(0, Math.min(1, +s.drawerFit || 0))))} mm each side`, 0, 1, 0.05, '') : '');
+      + fit('drawerFit', 'Drawer fit', 'How tight the drawer fits', lg, 0) : '');
   if ((kind === 'box' || kind === 'poly') && (lid === 'lift' || lid === 'open')) { l += hd('Support top', 'A top plate jointed into the walls, with a hole in it: holds a tall box square') + seg('support', s.support ? '1' : '0', [['0', 'None', 'The walls are open at the top, as usual'], ['1', 'Support top', 'A top plate jointed into the walls like the bottom, with a hole in it: holds a tall box square. A lift-off lid drops its rim into the hole']]);
     if (s.support) l += seg('holeShape', s.holeShape === 'round' ? 'round' : 'same', [['same', 'Same shape', 'The hole follows the shape of the box'], ['round', 'Round', 'A round hole, the biggest that fits, centred']]) + num('ledge', 'Ledge', s.ledge || 8, 'How far the support top reaches in from the walls', 2, 40, 0.5); }
   if ((kind === 'box' || kind === 'poly') && lid === 'lift') { l += hd('Lid handle', 'A key through two slots in the lid, as a handle') + seg('liftKey', s.liftKey ? '1' : '0', [['0', 'None', 'No handle'], ['1', 'Key', 'Two slots through the lid and its rim, and a key that pushes into them as a handle']]);
-    if (s.liftKey) l += seg('keyStyle', s.keyStyle || 'round', [['round', 'Rounded', 'A grip with rounded top corners'], ['square', 'Square', 'A plain square grip'], ['arch', 'Arch', 'A half-round grip with a finger hole'], ['ring', 'Ring', 'A round loop to hook a finger through']]) + num('keyGap', 'Prongs', s.keyGap || 24, 'From one prong of the key to the other, centre to centre', 16, 80); }
+    if (s.liftKey) l += seg('keyStyle', s.keyStyle || 'round', [['round', 'Rounded', 'A grip with rounded top corners'], ['square', 'Square', 'A plain square grip'], ['arch', 'Arch', 'A half-round grip with a finger hole'], ['ring', 'Ring', 'A round loop to hook a finger through']]) + num('keyGap', 'Prongs', s.keyGap || 24, 'From one prong of the key to the other, centre to centre', 16, 80) + fit('keyFit', 'Key fit', 'How tight the key pushes into its slots in the lid', 0.3 + jf, 0); }
   if (kind === 'box' && lid === 'knuckle') l += num('knD', 'Rod', s.knD || 3, 'The rod the hinges turn on: a dowel, a nail or a length of 3D printer filament. Its holes are cut a little bigger than this', 1, 8, 0.25);
   h += sec('bx-lid', kind === 'poly' || kind === 'round' ? 'Top' : 'Lid and hinge', l);
   if (kind === 'round') h += sec('bx-flex', 'Flex cut', num('slitW', 'Slit', s.slitW, 'How wide each cut at the corners is', 0.2, 3, 0.1) + num('slitPitch', 'Pitch', s.slitPitch, 'From one column of cuts to the next; smaller bends more easily', 1, 10, 0.1));
@@ -2582,7 +2587,7 @@ function dzBoxForm(s) {
   if ((kind === 'box' && !book) || kind === 'slope') h += sec('bx-in', 'Compartments', num('cols', 'Across', s.cols || 1, 'Compartments left to right', 1, 12, 1, '') + num('rows', 'Deep', s.rows || 1, 'Compartments front to back', 1, 12, 1, '')
     + dzBoxCellTxt(s, 'cW', 'Widths', 'cols', 'Each compartment left to right, inside, in mm, separated by commas. They are scaled together to fill the box, so 1, 2, 1 works too. Blank makes them equal')
     + dzBoxCellTxt(s, 'cD', 'Depths', 'rows', 'Each compartment front to back, inside, in mm, separated by commas. They are scaled together to fill the box. Blank makes them equal')
-    + (kind === 'box' ? seg('tray', s.tray ? '1' : '0', [['0', 'No tray', 'No inner tray'], ['1', 'Tray', 'A lift-out tray inside, with a finger slot each end']]) + (s.tray ? num('trayH', 'Tray', s.trayH || 30, 'How deep the tray is, outside', 10, 200) : '') : ''), false, `${s.cols || 1} × ${s.rows || 1}`);
+    + (kind === 'box' ? seg('tray', s.tray ? '1' : '0', [['0', 'No tray', 'No inner tray'], ['1', 'Tray', 'A lift-out tray inside, with a finger slot each end']]) + (s.tray ? num('trayH', 'Tray', s.trayH || 30, 'How deep the tray is, outside', 10, 200) + fit('trayFit', 'Tray fit', 'How tight the tray fits between the walls', Math.max(0.5, jf + 0.3), 0) : '') : ''), false, `${s.cols || 1} × ${s.rows || 1}`);
   h += sec('bx-mat', 'Material', num('t', 'Thick', s.t, 'The sheet thickness', 1, 12, 0.5) + num('finger', 'Finger', s.finger, 'About how wide each finger is', 3, 40) + num('fit', 'Fit', s.fit, 'Extra gap in every joint, for a looser fit. Kerf is added at Export, not here', 0, 1, 0.05), false, `${r2(s.t)} mm`);
   return h;
 }

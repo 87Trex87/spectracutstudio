@@ -130,6 +130,13 @@ const DZ_AF_IC = {
 const dzAfIc = (k, v) => DZ_AF_IC[k + ':' + v] ? `<svg viewBox="0 0 24 24">${DZ_AF_IC[k + ':' + v]}</svg>` : '';
 const DZ_AF_KEY = 'scs_app_secs';
 function dzAfOpen(k, def) { try { const o = JSON.parse(localStorage.getItem(DZ_AF_KEY) || '{}'); return o[k] ?? def; } catch { return def; } }
+/* TIGHTNESS. Each gap between parts that move or lift out has a setting t from 0 (the usual gap) to 1 (the least
+   there can be): none for parts that just drop in, a hair for parts that have to turn or slide. Kerf is added at
+   Export, so these are the gaps as drawn. The box engine uses this too. */
+const boxEase = (t, base, min) => base - (base - Math.min(base, min || 0)) * Math.max(0, Math.min(1, +t || 0));
+const dzFitNow = (g, m, t) => boxEase(t, g, m).toFixed(2) + ' mm';
+/* the gap beside a tightness keeps up as it changes, without drawing the panel again */
+document.addEventListener('input', (e) => { const em = e.target.parentElement?.querySelector('em[data-fitg]'); if (em) em.textContent = dzFitNow(+em.dataset.fitg, +em.dataset.fitm, matNum(e.target.value)); });
 const dzAf = {
   sec: (k, title, body, open = true, note = '') => `<details class="dz-sec dz-afsec" data-afsec="${k}" ${dzAfOpen(k, open) ? 'open' : ''}><summary><span>${title}</span>${note ? `<i>${esc(note)}</i>` : ''}</summary><div class="dz-sb">${body}</div></details>`,
   /* one row: icon buttons where there are icons, a drop-down list where there are many choices and none */
@@ -139,10 +146,14 @@ const dzAf = {
   /* a heading with its help behind a little i */
   hd: (t, tip) => `<div class="dz-shg dz-aphd">${t}${tip ? `<span class="dz-apinfo" data-tip="${esc(tip)}">${dzAsmI('info')}</span>` : ''}</div>`,
   /* one value: its name, arrows either side of the box, and a button back to its default */
-  stp: (attr, k, l, v, t, min, max, step = 1, u = 'mm', def) => `<div class="dz-apstp" data-tip="${esc(t + '. The arrows step ' + step + (u ? ' ' + u : '') + ', with Shift ten times that')}"><span>${l}</span>`
-    + `<button type="button" class="dz-ib" data-afv="${k}" data-afattr="${attr}" data-d="${-step}" data-min="${min}" data-max="${max}" aria-label="Less">${dzAsmI('al')}</button><span class="dz-apv"><input class="in" inputmode="decimal" data-${attr}="${k}" value="${v ?? def ?? ''}" aria-label="${esc(l)}">${u ? `<em>${u}</em>` : ''}</span>`
+  stp: (attr, k, l, v, t, min, max, step = 1, u = 'mm', def, em) => `<div class="dz-apstp" data-tip="${esc(t + '. The arrows step ' + step + (u ? ' ' + u : '') + ', with Shift ten times that')}"><span>${l}</span>`
+    + `<button type="button" class="dz-ib" data-afv="${k}" data-afattr="${attr}" data-d="${-step}" data-min="${min}" data-max="${max}" aria-label="Less">${dzAsmI('al')}</button><span class="dz-apv"><input class="in" inputmode="decimal" data-${attr}="${k}" value="${v ?? def ?? ''}" aria-label="${esc(l)}">${em || (u ? `<em>${u}</em>` : '')}</span>`
     + `<button type="button" class="dz-ib" data-afv="${k}" data-afattr="${attr}" data-d="${step}" data-min="${min}" data-max="${max}" aria-label="More">${dzAsmI('ar')}</button>`
     + (def == null ? '<i></i>' : `<button type="button" class="dz-ib dz-apdef ${+(v ?? def) === +def ? 'off' : ''}" data-afdef="${k}" data-afattr="${attr}" data-v="${def}" data-tip="Back to ${def}${u ? ' ' + u : ''}" aria-label="Default">${dzAsmI('reset')}</button>`) + `</div>`,
+  /* a tightness, 0 to 1, with the gap it leaves beside it: g the usual gap, m the gap at 1 */
+  fit: (attr, k, l, v, what, g, m = 0) => { const t = Math.max(0, Math.min(1, +v || 0));
+    return dzAf.stp(attr, k, l, r2(t), `${what}: 0 leaves the usual gap, 1 ${m ? 'the closest that still moves' : 'no gap at all'}. The gap is shown beside it (kerf is added at Export)`, 0, 1, 0.05, '', 0, `<em data-fitg="${g}" data-fitm="${m}" class="dz-fitnow">${dzFitNow(g, m, t)}</em>`); },
+  grip: (attr, s) => dzAf.stp(attr, 'catchGrip', 'Catch grip', s.catchGrip ?? 0.15, 'How much narrower the notch is than the tab that presses into it: more holds tighter, 0 barely holds', 0, 0.6, 0.05, 'mm', 0.15),
   num: (attr, k, l, v, t, min, max, step = 1, u = 'mm') => `<div class="dz-af" data-tip="${esc(t)}"><span>${l}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v ?? min}" data-${attr}="${k}" aria-label="${esc(l)}"><span class="dz-afv"><input class="in" inputmode="decimal" data-${attr}="${k}" value="${v ?? ''}" aria-label="${esc(l)}">${u ? `<em>${u}</em>` : ''}</span></div>` };
 /* The view switch over the preview (Front, Parts, 3D) and the 3D view shown or hidden in place of the drawing. */
 function dzAppViewSeg(el, s, opts, redraw) { $('#dz-appstage', el).insertAdjacentHTML('beforeend', `<div class="dz-viewseg" id="dz-appview">${dzAf.seg('view', 'view', s.view || opts[0][0], opts)}</div>`);
@@ -209,9 +220,9 @@ function dzAfWire(root) {
    Escape or a click outside all leave it in the app as set so far. cfg: title, app (its name, for Skip), steps() as
    [{ k, t, secs, kind, extra }], form(), presets, presetOn(), presetSize(P), preset(id), model(), onClick, onInput, onChange. */
 function dzAppWizard(el, cfg) { let at = null;
-  const d = dialog(`<div class="dz-wiz"><div class="dz-wzhd"><b>${esc(cfg.title)}</b><span class="muted tiny" id="dz-wzof"></span><span class="dz-sp"></span><span class="dz-wzvw">${cfg.flat ? `<button type="button" class="dz-wzv" data-wzv="flat" data-tip="Show or hide the ${esc(cfg.flatName || 'drag')} view">${esc(cfg.flatName || 'Drag view')}</button>` : ''}<button type="button" class="dz-wzv" data-wzv="d3" data-tip="Show or hide the 3D view">3D</button></span></div><div class="dz-wztabs" id="dz-wztabs"></div>
-    <div class="dz-wzbody"><div class="dz-wzform dz-panel dz-apppanel" id="dz-wzform"></div><div class="dz-wzprev">${cfg.flat ? '<div class="dz-wzflat" id="dz-wzflat"><svg id="dz-wzsvg" class="dz-wzsvg" preserveAspectRatio="xMidYMid meet"></svg><div class="dz-wzgrid" id="dz-wzgrid"></div><p class="muted tiny" id="dz-wzflath"></p></div><div class="dz-wzsplit" id="dz-wzsplit" data-tip="Drag to share the space between the two views"></div>' : ''}<div class="dz-wzstage" id="dz-appstage"></div><p class="muted tiny" id="dz-wzstat"></p></div></div>
-    <div class="row dz-wzfoot"><button class="btn small" data-wz="skip" data-tip="${esc('Go straight to the ' + cfg.app + ' with it as it is')}">Skip</button><span class="dz-sp"></span><button class="btn" data-wz="prev">Back</button><button class="btn primary" data-wz="next">Next</button></div></div>`, { wide: true, cls: 'dz-wizcard' });
+  const d = dialog(`<div class="dz-wiz"><div class="dz-wztop"><div class="dz-wzhd"><b>${esc(cfg.title)}</b><span class="muted tiny" id="dz-wzof"></span><span class="dz-sp"></span><span class="dz-wzvw">${cfg.flat ? `<button type="button" class="dz-wzv" data-wzv="flat" data-tip="Show or hide the ${esc(cfg.flatName || 'drag')} view">${esc(cfg.flatName || 'Drag view')}</button>` : ''}<button type="button" class="dz-wzv" data-wzv="d3" data-tip="Show or hide the 3D view">3D</button></span>
+    <div class="row dz-wzfoot"><button class="btn small" data-wz="skip" data-tip="${esc('Go straight to the ' + cfg.app + ' with it as it is')}">Skip</button><button class="btn small" data-wz="prev">Back</button><button class="btn small primary" data-wz="next">Next</button></div></div><div class="dz-wztabs" id="dz-wztabs"></div></div>
+    <div class="dz-wzbody"><div class="dz-wzform dz-panel dz-apppanel" id="dz-wzform"></div><div class="dz-wzprev">${cfg.flat ? '<div class="dz-wzflat" id="dz-wzflat"><svg id="dz-wzsvg" class="dz-wzsvg" preserveAspectRatio="xMidYMid meet"></svg><div class="dz-wzgrid" id="dz-wzgrid"></div><p class="muted tiny" id="dz-wzflath"></p></div><div class="dz-wzsplit" id="dz-wzsplit" data-tip="Drag to share the space between the two views"></div>' : ''}<div class="dz-wzstage" id="dz-appstage"></div><p class="muted tiny" id="dz-wzstat"></p></div></div></div>`, { wide: true, cls: 'dz-wizcard' });
   const w = d.el, form = $('#dz-wzform', w);
   const render = (full) => { const S = cfg.steps(); let i = S.findIndex(x => x.k === at); if (i < 0) { i = at == null ? 0 : Math.min(S.length - 1, 1); at = S[i].k; } const st = S[i];
     $('#dz-wztabs', w).innerHTML = S.map((x, j) => `<button type="button" class="dz-wztab ${j === i ? 'on' : ''} ${j < i ? 'done' : ''}" data-wzt="${x.k}"><i>${j + 1}</i>${esc(x.t)}</button>`).join('');

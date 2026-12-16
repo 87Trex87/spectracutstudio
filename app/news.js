@@ -1,6 +1,7 @@
 'use strict';
 /* What's new: newest first. { build, when, added: [...], test } */
 const NEWS = [
+  { build: 180, when: '2026-12-16', added: ['Box and cabinet makers, step by step: Skip, Back and Next are at the top and stay there. On a phone, a finger on either preview now scrolls the window', 'New tightness settings, 0 (the usual gap) to 1 (the tightest), with the gap in mm beside each: Door fit, Lid fit, Hinge fit, Tray fit, Key fit (lid handle), Latch fit (book) and Shelf fit (shelves on pegs). Drawer fit moved in with the sizes', 'Catch grip: how tight lid, door and drawer catches hold'], test: 'Make a lift-off box, set Lid fit to 0.5 and watch the gap beside it halve. On a phone, swipe up over the 3D view: the window scrolls.' },
   { build: 179, when: '2026-12-16', added: [
     'Box maker: on a sloped box with a lid, the dividers now stop below the lid, so it closes.',
     'Box maker: small boxes with many sides keep at least 2 mm of wood between the base slots and the corners, so the walls do not snap there.',
