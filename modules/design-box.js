@@ -276,8 +276,11 @@ function boxPlan(){
       const CW=boxCells(X-2*T-(cols-1)*T,cols,s.cW), CD=boxCells(Z-2*T-(rows-1)*T,rows,s.cD), cx=Math.min(...CW), cz=Math.min(...CD);
       if(Math.min(cx,cz)<Math.max(2*T,8))return {...out,error:CW.length>1&&Array.isArray(s.cW)||CD.length>1&&Array.isArray(s.cD)?'A compartment is too small - make the smallest one bigger':'Too many compartments for that size'};
       const xs=boxCellLines(-X/2+T,CW,T), zs=boxCellLines(-Z/2+T,CD,T);
-      const th=Math.max(4,Math.min(30,Hd*0.4));
-      out.div={cols,rows,Hd,xs,zs,cx,cz,th,h0:(Hd-th)/2};
+      let th=Math.max(4,Math.min(30,Hd*0.4)), h0=(Hd-th)/2;
+      /* ScS: on a low box the divider tabs reach up into the knuckle leaves' tabs in the back: they go under them */
+      if(out.knuckle&&xs.length){ const hT=out.knuckle.Yf-out.knuckle.H1-2;
+        if(h0+th>hT){ h0=Math.max(2,hT-th); th=hT-h0; if(th<4)return {...out,error:'Too low for a knuckle hinge with compartments - make the box taller'}; } }
+      out.div={cols,rows,Hd,xs,zs,cx,cz,th,h0};
       if(out.tray)out.tray.y=T+Hd;
     }
   }
@@ -625,11 +628,11 @@ function boxPlanPoly(out,s,T,f){
   if((lift||sliding?Yw-2*T:Y-4*T)<4)return {...out,error:'Too short for the base and top to slot in'};
   if(side-2*short<Math.max(2,f))return {...out,error:'The sides are too short for corner fingers - fewer sides, or a wider box'};
   let m=Math.max(1,Math.round(si/(2*f)));
-  const tw=m=>Math.min(f,si/m/2);
-  // a slot has to stay clear of the corner the wall shares with its neighbour
-  const clear=m=>T*out.tp+si/(2*m)-tw(m)/2>=short+0.5;
-  while(m>1&&!clear(m))m--;
-  if(!clear(m))return {...out,error:'The sides are too short for the base tabs'};
+  /* a slot has to stay clear of the corner the wall shares with its neighbour: 2 mm of wood (ScS; it was 0.5, which
+     left strips that snap), by narrower tabs first and fewer of them after that */
+  const full=m=>Math.min(f,si/m/2), tw=m=>Math.min(full(m),2*(T*out.tp+si/(2*m)-short-2)-(+s.fit||0));
+  while(m>1&&tw(m)<Math.min(full(m),Math.max(4,T)))m--;
+  if(tw(m)<Math.min(full(m),3))return {...out,error:'The sides are too short for the base tabs'};
   out.m=m; out.tw=tw(m);
   out.nH=boxFingerCount(Yw,0,f); out.wH=Yw/out.nH;
   if(out.wH-s.fit<=0.2)return {...out,error:'Those fingers are too narrow for that fit'};
@@ -907,6 +910,9 @@ function boxSlopeInterior(pl,fit,pans){
   const {X,Y,Z,T}=pl, {xs,zs,k,dTop}=d;
   const V=(x,y,z)=>new THREE.Vector3(x,y,z), out=pans.slice(), w=T+fit;
   const hAt=u=>Y-k*u-T-dTop;
+  /* ScS: a divider across is cut square, so its whole top edge stands at one height. That is taken at its front face,
+     where the slope is lowest: taken at its middle, the front edge stood up into the lid on a steep slope. */
+  const hX=u=>hAt(u+T/2);
   const slotIn=(nm,rect)=>{ const p=pans.find(q=>q.name===nm); if(p)p.holeRects=(p.holeRects||[]).concat([rect]); };
   /* A tab band centred in the height available at that end - the SHORTEST part
      of the end, one thickness in, so the clip cannot reach a tab's corner. */
@@ -918,13 +924,13 @@ function boxSlopeInterior(pl,fit,pans){
       // the side's own clip line, dropped by the base - same slope, one rule
       clip:[[-1,-1],[Z+1,-1],[Z+1,hAt(Z)-k],[-1,hAt(0)+k]],
       // halved with every divider across: slotted up from the bottom
-      holeRects:zs.map(z=>{ const u=z+Z/2; return [u-w/2,-1,u+w/2,hAt(u)/2+fit/2]; }),
+      holeRects:zs.map(z=>{ const u=z+Z/2; return [u-w/2,-1,u+w/2,hX(u)/2+fit/2]; }),
       frame:{A:V(x-T/2,T,-Z/2),ea:V(0,0,1),eh:V(0,1,0),ec:V(1,0,0)}});
     slotIn('Back', [x+X/2-w/2,T+b0-fit/2,x+X/2+w/2,T+b1+fit/2]);
     slotIn('Front',[x+X/2-w/2,T+f0-fit/2,x+X/2+w/2,T+f1+fit/2]);
   });
   zs.forEach((z,j)=>{
-    const u=z+Z/2, h=hAt(u), [c0,c1]=band(h);
+    const u=z+Z/2, h=hX(u), [c0,c1]=band(h);
     out.push({name:'Divider across '+(j+1),W:X,H:h,polys:[],circles:[],
       rects:[[T,0,X-T,h],[0,c0,T,c1],[X-T,c0,X,c1]],
       // halved the other way: slotted down from the top
@@ -2020,7 +2026,9 @@ function boxCabExtras(pl,fit,pans){
     for(const p of pans){ if(!p.doorAxis||!p.rects?.length)continue; const [x0,y0,x1,y1]=p.rects[0];
       if(x1-x0-2*fw>=10&&y1-y0-2*fw>=10)p.holeRects=(p.holeRects||[]).concat([[x0+fw,y0+fw,x1-fw,y1-fw]]); } }
   const o=Math.max(0,Math.min(100,+s.topOver||0));
-  if(o>0)pans.push({name:'Top board',W:X+2*o,H:Z+o,rects:[[0,0,X+2*o,Z+o]],polys:[],holeRects:[],circles:[],
+  /* a turn button over a top door swings up past the top, so there the board stops level with the front */
+  const oz=pans.some(p=>/Turn button/.test(p.name)&&p.frame&&p.frame.A.y+p.H>Y)?0:o;
+  if(o>0)pans.push({name:'Top board',W:X+2*o,H:Z+oz,rects:[[0,0,X+2*o,Z+oz]],polys:[],holeRects:[],circles:[],
     frame:{A:V(-X/2-o,Y+T,-Z/2),ea:V(1,0,0),eh:V(0,0,1),ec:V(0,-1,0)}});
   /* a hanging rail glued across the back at the top, outside, with two keyholes: the round end goes over a screw
      head in the wall and the cabinet drops onto the slot. It holds the cabinet a sheet off the wall. */
@@ -2102,8 +2110,10 @@ function boxAddHandle(pn,body,o,fit){
   const out=fr.ec.clone().negate();
   const peg=(T+(+fit||0))/2;
   if(kind==='knob'){
-    const D=Math.max(12,Math.min(size||Math.max(16,Math.min(30,Math.min(bw,bh)*0.35)),Math.min(bw,bh)-6));
-    const d=Math.max(T+4,D*0.55), cu=door?edgeU(D/2+8):body[0]+bw/2;
+    /* ScS: the neck keeps 2 mm of wood outside the corners of its square hole, and the cap is a little wider */
+    const nk=2*peg*Math.SQRT2+4, room=Math.min(bw,bh)-6;
+    const D=Math.max(12,Math.min(size||Math.max(16,Math.min(30,Math.min(bw,bh)*0.35)),room),Math.min(nk+3,room));
+    const d=Math.min(D,Math.max(nk,D*0.55)), cu=door?edgeU(D/2+8):body[0]+bw/2;
     pn.holeRects.push([cu-peg,hc-peg,cu+peg,hc+peg]);
     const sq=c=>[[c-peg,c-peg,c+peg,c+peg]];
     const disc=(nm,dd,depth)=>({name:o.prefix+nm,W:dd,H:dd,rects:[],polys:[boxCirclePoly(dd/2,dd/2,dd/2)],holeRects:sq(dd/2),circles:[],
@@ -2547,11 +2557,11 @@ function dzBoxForm(s) {
   const sec = dzAf.sec, seg = (k, v, o) => dzAf.seg('bx', k, v, o), num = (k, l, v, t, a, b, st = 1, u = 'mm') => dzAf.stp('bxn', k, l, v, t, a, b, st, u, D[k] ?? F[k]), hd = dzAf.hd;
   let h = seg('kind', kind, [['box', 'Box', 'Six square panels, jointed on every edge'], ['slope', 'Slope', 'A front lower than the back, like a recipe card holder or a display tray'], ['poly', 'Poly', '3 to 12 sides, with fingers up every corner and the base slotted through the walls'], ['round', 'Rounded', 'Rounded corners: one wall strip bent round the base and top, with a flex cut at each corner']]);
   let z = '';
-  if (book) z = num('w', 'Width', s.w, 'The cover width, from the outside of the spine to the fore-edge', 30, 600) + num('h', 'Height', s.h, 'The cover height', 30, 600) + num('d', 'Thick', s.d, 'Cover to cover; the spine bends round this', 10, 200);
-  else if (kind === 'slope') z = num('w', 'Width', s.w, 'Left to right', 20, 600) + num('h', 'Back', s.h, 'Height at the back', 10, 600) + num('hf', 'Front', s.hf, 'Height at the front, no taller than the back', 5, 600) + num('d', 'Depth', s.d, 'Front to back', 20, 600);
-  else if (kind === 'poly') z = num('w', 'Across', s.w, 'Across the polygon', 20, 600) + num('h', 'Height', s.h, 'Height of the walls', 10, 600) + num('sides', 'Sides', s.sides, 'How many walls', 3, 12, 1, '');
-  else if (kind === 'round') z = num('w', 'Width', s.w, 'Left to right, outside', 30, 600) + num('h', 'Height', s.h, 'Height, outside, including the base and top', 20, 600) + num('d', 'Depth', s.d, 'Front to back, outside', 30, 600) + num('radius', 'Corners', s.radius, 'How round the corners are, outside. Never less than 3 sheets, so the wall can bend round it', 0, 300);
-  else z = num('w', 'Width', s.w, 'Left to right', 20, 600) + num('h', 'Height', s.h, 'Height', 10, 600) + num('d', 'Depth', s.d, 'Front to back', 20, 600);
+  if (book) z = num('w', 'Width', s.w, 'The cover width, from the outside of the spine to the fore-edge', 30, 2400) + num('h', 'Height', s.h, 'The cover height', 30, 2400) + num('d', 'Thick', s.d, 'Cover to cover; the spine bends round this', 10, 200);
+  else if (kind === 'slope') z = num('w', 'Width', s.w, 'Left to right', 20, 2400) + num('h', 'Back', s.h, 'Height at the back', 10, 2400) + num('hf', 'Front', s.hf, 'Height at the front, no taller than the back', 5, 2400) + num('d', 'Depth', s.d, 'Front to back', 20, 2400);
+  else if (kind === 'poly') z = num('w', 'Across', s.w, 'Across the polygon', 20, 2400) + num('h', 'Height', s.h, 'Height of the walls', 10, 2400) + num('sides', 'Sides', s.sides, 'How many walls', 3, 12, 1, '');
+  else if (kind === 'round') z = num('w', 'Width', s.w, 'Left to right, outside', 30, 2400) + num('h', 'Height', s.h, 'Height, outside, including the base and top', 20, 2400) + num('d', 'Depth', s.d, 'Front to back, outside', 30, 2400) + num('radius', 'Corners', s.radius, 'How round the corners are, outside. Never less than 3 sheets, so the wall can bend round it', 0, 300);
+  else z = num('w', 'Width', s.w, 'Left to right', 20, 2400) + num('h', 'Height', s.h, 'Height', 10, 2400) + num('d', 'Depth', s.d, 'Front to back', 20, 2400);
   if (!book && kind !== 'round') z += seg('inside', s.inside ? '1' : '0', [['0', 'Outside', 'The sizes are the outside of the box'], ['1', 'Inside', 'The sizes are the space inside; the panels are added round it']]);
   h += sec('bx-size', book ? 'Book' : 'Size', z);
   let l = seg('lid', lid, lids);
@@ -2646,7 +2656,7 @@ function dzBoxMount(el) { const s = dzBoxSpec(), host = $('#dz-bxform', el); let
   host.addEventListener('click', onClick); host.addEventListener('input', onInput);
   /* the step-by-step window: on opening from the Apps page, and from its button on the rail */
   el._bxWiz = () => { if (!el._wiz) dzBoxWizard(el, s, onClick, onInput, () => redo(true), bindTop); }; if (fresh) el._bxWiz();
-  $('#dz-bxsend', el).addEventListener('click', () => dzBoxSend(el, s));
+  $('#dz-bxsend', el).addEventListener('click', () => { clearTimeout(t); dzBoxSave(s); dzBoxPreview(el, s, false); dzBoxSend(el, s); });
   $('#dz-bxreset', el).addEventListener('click', async () => { if (!await ask('Put every Box maker setting back to its default?')) return; localStorage.removeItem(DZ_BOX_KEY); Object.keys(s).forEach(k => delete s[k]); Object.assign(s, dzBoxSpec()); redo(true); }); }
 /* The step-by-step window: the same controls as the panel, one part of it at a time, with a small 3D view of the box
    as it is so far. Every change goes straight into the box, so Finish, Skip, Escape or a click outside all leave it
@@ -2666,7 +2676,7 @@ function dzBoxWizard(el, s, onClick, onInput, apply, bindTop) {
 /* A new design on the machine's bed, the parts as cut paths in the middle of it, then open it. */
 async function dzBoxSend(el, s) { const P = el._box; if (!P || P.error) return;
   const m = await dzMachine(), W = Math.max(+m?.bed_w || 400, P.W + 10), H = Math.max(+m?.bed_h || 400, P.H + 10), ox = (W - P.W) / 2, oy = (H - P.H) / 2, g = P.items.length > 1 ? dzId() : null;
-  const kind = s.kind === 'box' && s.lid === 'book' ? 'Book box' : { box: 'Box', slope: 'Slope box', poly: 'Poly box' }[s.kind || 'box'];
+  const kind = s.kind === 'box' && s.lid === 'book' ? 'Book box' : { box: 'Box', slope: 'Slope box', poly: 'Poly box', round: 'Rounded box' }[s.kind || 'box'];
   const objs = P.items.map(it => { const o = { id: dzId(), t: 'path', c: '#000000', name: it.name }; if (g) o.g = g;
     dzSetSubs(o, it.rings.map(r => ({ z: true, p: r.map(q => N(r2(q.x + it.dx + ox), r2(q.y + it.dy + oy))) }))); return o; });
   const name = `${kind} ${r2(s.w)}×${r2(s.h)}${s.kind === 'poly' ? '' : '×' + r2(s.d)}`;

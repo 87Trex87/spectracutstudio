@@ -125,13 +125,13 @@ function dzCabForm(el, s) {
   const kind = s.kind || 'cupboard', cab = s.cab, sec = dzAf.sec, seg = (k, v, o) => dzAf.seg('cb', k, v, o), hd = dzAf.hd, D0 = Object.assign(DZ_BOX.defaults(), { w: 300, h: 120, d: 250, dCols: 1, plinthH: 60, topOver: 0, glassW: 40, pegD: 5, railH: 60, screwHead: 10 }), C0 = DZ_BOX.cabDefault();
   const num = (k, l, v, t, a, b, st = 1, u = 'mm') => dzAf.stp('cbn', k, l, v, t, a, b, st, u, k.startsWith('cab.') ? C0[k.slice(4)] : D0[k]);
   let h = seg('kind', kind, [['drawer', 'Drawer', 'Drawers that slide into a carcass sized from them, one above another'], ['cupboard', 'Cupboard', 'Openings in a grid, each with its own hinged door'], ['cabinet', 'Cabinet', 'Columns of sections, each open, a door or a drawer']]);
-  if (kind === 'drawer') h += sec('cab-drw', 'Drawers', num('w', 'Width', s.w, 'Each drawer, outside, left to right', 20, 800) + num('h', 'Height', s.h, 'Each drawer, outside', 10, 400) + num('d', 'Depth', s.d, 'Front to back', 20, 800) + num('drawers', 'Rows', s.drawers || 1, 'Drawers one above another', 1, 8, 1, '') + num('dCols', 'Columns', s.dCols || 1, 'Drawers side by side', 1, 6, 1, '')
+  if (kind === 'drawer') h += sec('cab-drw', 'Drawers', num('w', 'Width', s.w, 'Each drawer, outside, left to right', 20, 2400) + num('h', 'Height', s.h, 'Each drawer, outside', 10, 1000) + num('d', 'Depth', s.d, 'Front to back', 20, 1000) + num('drawers', 'Rows', s.drawers || 1, 'Drawers one above another', 1, 8, 1, '') + num('dCols', 'Columns', s.dCols || 1, 'Drawers side by side', 1, 6, 1, '')
       + ((s.drawers || 1) > 1 ? `<div class="dz-af dz-aftxt" data-tip="Each row of drawers, top to bottom, in mm, separated by commas. Height sets them all the same again"><span>Heights</span><input class="in" data-cbt="dRowH" value="${esc(dzCabDrwHeights(s).join(', '))}"></div>` : '')
       + ((s.dCols || 1) > 1 ? `<div class="dz-af dz-aftxt" data-tip="Each column of drawers, left to right, in mm, separated by commas. Width sets them all the same again"><span>Widths</span><input class="in" data-cbt="dColW" value="${esc(dzCabDrwWidths(s).join(', '))}"></div>` : ''));
   if (kind === 'cupboard') { const txt = (k, l, v, t) => `<div class="dz-af dz-aftxt" data-tip="${esc(t)}"><span>${l}</span><input class="in" data-cbt="${k}" value="${esc(v)}"></div>`;
     h += sec('cab-cup', 'Openings', txt('dWidths', 'Widths', (s.dWidths || [s.w]).join(', '), 'Each column of openings, left to right, in mm, up to 6, separated by commas. Or drag the lines in the front view')
       + txt('dHeights', 'Heights', (s.dHeights || [s.h]).join(', '), 'Each row of openings, top to bottom, in mm, up to 8. Or drag the lines in the front view')
-      + num('d', 'Depth', s.d, 'Outside, front to back', 20, 800) + num('bayShelves', 'Shelves', s.bayShelves ?? 1, 'Shelves inside each opening', 0, 6, 1, '')
+      + num('d', 'Depth', s.d, 'Outside, front to back', 20, 1000) + num('bayShelves', 'Shelves', s.bayShelves ?? 1, 'Shelves inside each opening', 0, 6, 1, '')
       + seg('hinge', ['left', 'right', 'out'].includes(s.hinge) ? s.hinge : 'out', [['left', 'Left', 'Every door hinged on its left'], ['right', 'Right', 'Every door hinged on its right'], ['out', 'Outward', 'Left-hand columns hinged left, right-hand columns right; two columns make a double door']])); }
   if (kind === 'cabinet') { const sel = dzCabSel(el, s), col = cab.cols[sel.c], cell = col.cells[sel.k], F = dzCabFront(s), r = F.real;
     const auto = (f, l, v, shown, t) => `<div class="dz-af dz-afauto" data-tip="${esc(t)}"><span>${l}</span><span class="dz-afv"><input class="in" inputmode="decimal" data-cbs="${f}" value="${v == null ? '' : r2(v)}" placeholder="${shown == null ? 'auto' : 'auto · ' + Math.round(shown)}"><em>mm</em></span><button type="button" class="dz-tb ${v == null ? 'on' : ''}" data-cbx="auto${f}" data-tip="Auto: let this one share whatever room is left" aria-label="Auto">${dzAsmI('auto')}</button></div>`;
@@ -181,7 +181,9 @@ function dzCabPreview(el, s, fit = true) { const svg = $('#dz-appsvg', el), st =
     svg.innerHTML = P.items.map(it => `<path d="${it.rings.map(r => 'M' + r.map(q => r2(q.x + it.dx) + ' ' + r2(q.y + it.dy)).join('L') + 'Z').join('')}" class="dz-bxpart" fill-rule="evenodd" vector-effect="non-scaling-stroke"/>
       <text x="${r2(it.bb.x0 + it.dx + it.bb.w / 2)}" y="${r2(it.bb.y0 + it.dy + it.bb.h / 2)}" font-size="${r2(Math.max(fs * 0.4, Math.min(fs, it.bb.h * 0.16, it.bb.w * 0.1)))}" class="dz-bxlbl">${esc(it.name)}</text>`).join('');
     el._fit = [-pad, -pad, P.W + 2 * pad, P.H + 2 * pad]; if (fit) el._zoomFit?.(); }
-  st.innerHTML = P.error ? `<p class="dz-bxerr">${esc(P.error)}</p>` : `<p class="muted tiny">${P.items.length} parts · laid out ${r2(P.W)} × ${r2(P.H)} mm · ${r2(P.pl.T)} mm stock</p>`; el._strip?.(); }
+  /* with turn buttons the top board stops level with the front (boxCabExtras), so the buttons can swing up */
+  const tb = !P.error && +s.topOver > 0 && P.items.find(i => i.name === 'Top board'), flush = tb && Math.abs(tb.bb.h - P.pl.Z) < 0.01;
+  st.innerHTML = P.error ? `<p class="dz-bxerr">${esc(P.error)}</p>` : (flush ? '<p class="dz-bxwarn">The top board stops level with the front, so the turn buttons can swing up past it. Pick another door catch to have it stand out at the front.</p>' : '') + `<p class="muted tiny">${P.items.length} parts · laid out ${r2(P.W)} × ${r2(P.H)} mm · ${r2(P.pl.T)} mm stock</p>`; el._strip?.(); }
 function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el), svg = $('#dz-appsvg', el); let hist = null, t = null;
   /* opened from the Apps page: a fresh start from the Default template, and the step-by-step window */
   const fresh = dzAppFresh(); if (fresh) { dzCabPreset(el, s, 'default', false); dzCabSave(s); }
@@ -301,7 +303,7 @@ function dzCabMount(el) { const s = dzCabSpec(), host = $('#dz-bxform', el), svg
   bindFront(svg, false); el._cbBindFront = bindFront;
   /* opened from the Apps page: the step-by-step window, once the front is wired */
   if (fresh) el._cbWiz();
-  $('#dz-bxsend', el).addEventListener('click', () => dzCabSend(el, s));
+  $('#dz-bxsend', el).addEventListener('click', () => { clearTimeout(t); dzCabSave(s); dzCabPreview(el, s, false); dzCabSend(el, s); });
   $('#dz-bxreset', el).addEventListener('click', async () => { if (!await ask('Put every cupboard, drawer and cabinet setting back to its default?')) return; localStorage.removeItem(DZ_CAB_KEY); Object.keys(s).forEach(k => delete s[k]); Object.assign(s, dzCabSpec()); el._sel = null; redo(true); }); }
 async function dzCabSend(el, s) { const P = el._box; if (!P || P.error) return;
   const m = await dzMachine(), W = Math.max(+m?.bed_w || 400, P.W + 10), H = Math.max(+m?.bed_h || 400, P.H + 10), ox = (W - P.W) / 2, oy = (H - P.H) / 2, g = dzId();

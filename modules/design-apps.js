@@ -190,6 +190,14 @@ function dzAppPage(id) { const a = DZ_APPS.find(x => x.id === id); if (!a) retur
    stepper's arrows and its default button set the box, which then acts as if typed in; a slider and its box follow
    each other; a drop-down choice acts as the button it stands for. */
 function dzAfWire(root) {
+  /* a typed value outside what the arrows allow, or not a number, is not used: the box is marked while it is typed, and
+     on leaving it the nearest allowed value (or the last good one) goes in, and a message says so */
+  const lim = (e) => { const row = e.target.closest?.('.dz-apstp'), b = row?.querySelector('[data-afv]'); return b && e.target.matches('input.in') ? { lo: +b.dataset.min, hi: +b.dataset.max, v: matNum(e.target.value), u: row.querySelector('em')?.textContent || '', name: row.querySelector('span')?.textContent || 'This' } : null; };
+  root.addEventListener('input', (e) => { const L = lim(e); if (!L) return; const bad = L.v == null || L.v < L.lo || L.v > L.hi; e.target.classList.toggle('dz-apbad', bad);
+    if (bad) e.stopPropagation(); else e.target.dataset.ok = L.v; }, true);
+  root.addEventListener('change', (e) => { const L = lim(e), inp = e.target; if (!L || !inp.classList.contains('dz-apbad')) return; const u = L.u ? ' ' + L.u : '';
+    inp.value = L.v == null ? inp.dataset.ok ?? inp.defaultValue : Math.max(L.lo, Math.min(L.hi, L.v)); inp.classList.remove('dz-apbad');
+    toast(L.v == null ? `${L.name} needs a number${L.u ? ' in ' + L.u : ''}.` : `${L.name} can be ${L.lo} to ${L.hi}${u}.`); inp.dispatchEvent(new Event('input', { bubbles: true })); }, true);
   root.addEventListener('click', (e) => { const sv = e.target.closest('[data-afv],[data-afdef]'); if (!sv) return; const k = sv.dataset.afv || sv.dataset.afdef, inp = $(`input.in[data-${sv.dataset.afattr}="${k}"]`, root); if (!inp) return;
     const v = sv.dataset.afv ? Math.max(+sv.dataset.min, Math.min(+sv.dataset.max, r2((matNum(inp.value) || 0) + +sv.dataset.d * (e.shiftKey ? 10 : 1)))) : +sv.dataset.v;
     inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); const row = sv.closest('.dz-apstp'), df = row?.querySelector('.dz-apdef'); df?.classList.toggle('off', +v === +df.dataset.v); });

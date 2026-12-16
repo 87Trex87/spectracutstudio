@@ -558,6 +558,7 @@ body[data-view="design-edit"] #topbar { display: none; }
 .dz-asmiso .dz-ib { width:26px; height:26px; } .dz-asmiso .dz-ib.on { border-color:var(--accent); color:var(--accent); }
 /* app panels: steppers and the rail as a tool strip */
 .dz-apstp .dz-ib { width:24px; height:24px; } .dz-apstp .dz-ib svg, .dz-aphd svg, #dz-bxreset svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.dz-apstp input.in.dz-apbad { border-color:#d9534f !important; box-shadow:0 0 0 1px #d9534f !important; outline-color:#d9534f !important; }
 .dz-apppanel .dz-apstp { grid-template-columns:50px 24px 1fr 24px 24px; }
 .dz-appstrip #dz-appview, .dz-appstrip .dz-zoom { display:none !important; }
 .dz-apprail .dz-ib svg { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
