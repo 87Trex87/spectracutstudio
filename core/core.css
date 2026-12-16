@@ -829,19 +829,26 @@ body[data-view="design-app"] #dz-appbox, body[data-view="design-app"] .dz-appx {
 .mc .seg { display: flex; } .mc .seg > button { flex: 1 0 auto; } .mc .photo-pick .li-ph svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .mc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 6px 18px; margin: 8px 0; }
 .mc .dz-apstp { grid-template-columns: 70px 32px minmax(0, 1fr) 32px 26px; gap: 4px; margin: 0; font-size: 13px; } .mc .dz-apstp > span:first-child { white-space: nowrap; }
-.mc .dz-apstp .dz-ib { width: 100%; height: 34px; } .mc .dz-apstp .dz-apdef { border: 0; background: none; } .mc .dz-apv input.in { height: 34px; font-size: 14px; } .mc .dz-apv em { display: block; font-size: 11.5px; color: var(--ink2); white-space: nowrap; }
+.mc .dz-apstp > i { display: none; } .mc .dz-apstp .dz-ib { width: 100%; height: 30px; } .mc .dz-apstp .dz-apdef { border: 0; background: none; } .mc .dz-apv input.in { min-height: 0; height: 30px; font-size: 13.5px; } .mc .dz-apv em { display: block; font-size: 11.5px; color: var(--ink2); white-space: nowrap; }
 .mc-eg:empty { display: none; }
-#mc-layers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; align-items: start; } #mc-layers > p { grid-column: 1 / -1; }
-.mc-ly { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; } .mc-ly.off > :not(.mc-lyh) { opacity: .45; }
-.mc-lyh { display: flex; align-items: center; gap: 8px; } .mc-lyh b { flex: 1; min-width: 0; font-size: 15px; }
-.mc-sw { width: 30px; height: 30px; flex: none; border-radius: 8px; border: 1px solid rgba(255,255,255,.35); cursor: pointer; padding: 0; } .mc-sw:hover { border-color: var(--accent); }
-.mc-tg { min-width: 44px; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg3); color: var(--ink2); font: 600 12.5px var(--font-ui); cursor: pointer; }
+#mc-layers { display: grid; gap: 8px; margin-bottom: 12px; }
+/* one slim row a colour: name, modes and switches on top, its numbers under them in columns that line up from row to row */
+.mc-ly { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 10px; } .mc-ly.off .mc-modes, .mc-ly.off .mc-grid { opacity: .45; }
+.mc-lyh { display: flex; align-items: center; gap: 6px; } .mc-lyh b { flex: 1; min-width: 0; font-size: 13.5px; } .mc-lyh .tb-btn { width: 28px; height: 28px; font-size: 13px; }
+.mc-sw { width: 24px; height: 24px; flex: none; border-radius: 6px; border: 1px solid rgba(255,255,255,.35); cursor: pointer; padding: 0; } .mc-sw:hover { border-color: var(--accent); }
+.mc-tg { min-width: 38px; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg3); color: var(--ink2); font: 600 12px var(--font-ui); cursor: pointer; }
 .mc-tg.on, .mc-modes button.on { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, var(--bg3)); }
-.mc-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 10px 0; }
-.mc-modes button { display: grid; justify-items: center; gap: 3px; padding: 7px 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg3); color: var(--ink2); font: 12px var(--font-ui); cursor: pointer; }
-.mc-modes svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; } .mc-modes button.on svg { color: var(--accent); }
+.mc-modes { display: flex; gap: 4px; margin-right: 10px; }
+.mc-modes button { display: flex; align-items: center; justify-content: center; gap: 5px; height: 28px; padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg3); color: var(--ink2); font: 12px var(--font-ui); cursor: pointer; }
+.mc-modes svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; } .mc-modes button.on svg { color: var(--accent); }
+.mc-ly .mc-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 14px; margin: 8px 0 0; }
+.mc .mc-ly .dz-apstp { position: relative; grid-template-columns: 24px minmax(0, 1fr) 24px; gap: 3px; font-size: 11.5px; } .mc .mc-ly .dz-apstp > span:first-child { grid-column: 1 / -1; }
+.mc .mc-ly .dz-apstp .dz-ib, .mc .mc-ly .dz-apv input.in { height: 28px; } .mc .mc-ly .dz-apv input.in { font-size: 13px; padding: 0 2px; } .mc .mc-ly .dz-apv em { position: absolute; right: 0; top: 0; font-size: 11px; }
+.mc-na { align-content: start; display: grid; grid-template-rows: auto 28px; gap: 3px; font-size: 11.5px; color: var(--ink3); } .mc-na b { display: grid; place-items: center; border: 1px dashed var(--line); border-radius: 7px; font-weight: 400; }
+.mc .form-foot { bottom: -16px; margin-bottom: -16px; padding: 14px 0 16px; background: linear-gradient(transparent, var(--bg) 12px); }
+@media (max-width: 700px) { .mc-lyh { flex-wrap: wrap; } .mc-modes { order: 9; flex: 1 0 100%; margin: 2px 0 0; } .mc-modes button { flex: 1; padding: 0 4px; height: 32px; } .mc-ly .mc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; } .mc .mc-ly .dz-apstp .dz-ib, .mc .mc-ly .dz-apv input.in { height: 32px; } .mc-na { grid-template-rows: auto 32px; } }
 /* the design's time and cost, and a colour's settings */
 .dz-tmtot { display: flex; justify-content: space-between; gap: 8px; font-size: 16px; padding: 2px 0 6px; }
 .dz-tmr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 5px 0; border-top: 1px solid var(--line); font-size: 12px; } .dz-tmr b { font-weight: 600; } .dz-tmr small { display: block; color: var(--ink2); font-size: 10.5px; line-height: 1.35; } .dz-tmt { text-align: right; white-space: nowrap; }
 .dz-lset { margin: 0 0 4px; }
-.mc .dz-apstp:not(:has(.dz-apdef)) { grid-template-columns: 70px 32px minmax(0, 1fr) 32px; }
+.mc-pane > .fsec .dz-apstp:not(:has(.dz-apdef)) { grid-template-columns: 70px 32px minmax(0, 1fr) 32px; }
