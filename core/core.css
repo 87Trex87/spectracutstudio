@@ -249,20 +249,10 @@ details.sub > summary { cursor: pointer; padding: 8px 0; color: var(--ink2); }
 .dlg-cover { overflow-y: auto; overscroll-behavior: contain; }
 .dlg-card { max-height: calc(100dvh - 32px); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 /* Machines: cut settings by colour */
-.row.bed { flex-wrap: nowrap; align-items: center; } .row.bed .unit-in { flex: 1; min-width: 0; }
-.lyr { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; background: var(--bg); }
-.lyr-h { display: flex; align-items: center; gap: 8px; } .lyr-h b { flex: 1; min-width: 0; font-size: 14px; }
-.lyr-h select { width: auto; flex: none; padding: 6px 8px; }
-.lyr-sw { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(255,255,255,.25); flex: none; }
-.lyr-out, .lyr-air { display: flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
-.lyr-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px 8px; margin-top: 8px; align-items: end; }
-.lyr-g label > span { display: block; font-size: 11.5px; color: var(--ink2); margin-bottom: 2px; }
-.lyr-g .in { padding: 6px 8px; }
 .lb-pal { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 8px 0 12px; }
 .lb-pal button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg3); cursor: pointer; color: var(--ink2); }
 .lb-pal button span { width: 100%; aspect-ratio: 1.6; border-radius: 4px; border: 1px solid rgba(255,255,255,.2); }
 .lb-pal button:disabled { opacity: .3; cursor: default; }
-@media (max-width: 480px) { .lyr-h { flex-wrap: wrap; } .lyr-h b { flex-basis: calc(100% - 40px); } }
 /* Design Studio */
 /* Design Studio: InkForge's layout in FormaThing's colours (warm black, amber, small boxed buttons). */
 body[data-view="design-edit"] #view { padding: 0; overflow: hidden; }
@@ -834,3 +824,24 @@ body[data-view="design-app"] #dz-appbox, body[data-view="design-app"] .dz-appx {
 /* the name column wide enough for Drawer fit and Catch grip on one line */
 #dz-wzform .dz-apstp, #dz-wzform .dz-af:not(.dz-aftxt):not(.dz-afauto) { grid-template-columns: 66px 24px minmax(0, 1fr) 24px 24px; } #dz-wzform .dz-af.dz-aftxt { grid-template-columns: 66px minmax(0, 1fr); } #dz-wzform .dz-af.dz-afauto { grid-template-columns: 66px minmax(0, 1fr) auto; }
 #dz-bxform .dz-apstp > span:first-child, #dz-wzform .dz-apstp > span:first-child { white-space: nowrap; }
+/* Machines: the form in tabs, steppers in an even grid, a card for each colour */
+.page.mc { max-width: 900px; --line2: #3a4047; --ink3: #737c84; } .mc-pane[hidden] { display: none; }
+.mc .seg { display: flex; } .mc .seg > button { flex: 1 0 auto; } .mc .photo-pick .li-ph svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.mc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 6px 18px; margin: 8px 0; }
+.mc .dz-apstp { grid-template-columns: 70px 32px minmax(0, 1fr) 32px 26px; gap: 4px; margin: 0; font-size: 13px; } .mc .dz-apstp > span:first-child { white-space: nowrap; }
+.mc .dz-apstp .dz-ib { width: 100%; height: 34px; } .mc .dz-apstp .dz-apdef { border: 0; background: none; } .mc .dz-apv input.in { height: 34px; font-size: 14px; } .mc .dz-apv em { display: block; font-size: 11.5px; color: var(--ink2); white-space: nowrap; }
+.mc-eg:empty { display: none; }
+#mc-layers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; align-items: start; } #mc-layers > p { grid-column: 1 / -1; }
+.mc-ly { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; } .mc-ly.off > :not(.mc-lyh) { opacity: .45; }
+.mc-lyh { display: flex; align-items: center; gap: 8px; } .mc-lyh b { flex: 1; min-width: 0; font-size: 15px; }
+.mc-sw { width: 30px; height: 30px; flex: none; border-radius: 8px; border: 1px solid rgba(255,255,255,.35); cursor: pointer; padding: 0; } .mc-sw:hover { border-color: var(--accent); }
+.mc-tg { min-width: 44px; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg3); color: var(--ink2); font: 600 12.5px var(--font-ui); cursor: pointer; }
+.mc-tg.on, .mc-modes button.on { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, var(--bg3)); }
+.mc-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 10px 0; }
+.mc-modes button { display: grid; justify-items: center; gap: 3px; padding: 7px 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg3); color: var(--ink2); font: 12px var(--font-ui); cursor: pointer; }
+.mc-modes svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; } .mc-modes button.on svg { color: var(--accent); }
+/* the design's time and cost, and a colour's settings */
+.dz-tmtot { display: flex; justify-content: space-between; gap: 8px; font-size: 16px; padding: 2px 0 6px; }
+.dz-tmr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 5px 0; border-top: 1px solid var(--line); font-size: 12px; } .dz-tmr b { font-weight: 600; } .dz-tmr small { display: block; color: var(--ink2); font-size: 10.5px; line-height: 1.35; } .dz-tmt { text-align: right; white-space: nowrap; }
+.dz-lset { margin: 0 0 4px; }
+.mc .dz-apstp:not(:has(.dz-apdef)) { grid-template-columns: 70px 32px minmax(0, 1fr) 32px; }

@@ -16,10 +16,10 @@ const MCH_TYPES = () => WordList.get('mch_types', P.kinds.machine || ['Diode', '
 /* Starting points by laser type, in mm/s: [mode, speed, power %, min %, passes, air, interval mm]. A guide to test from,
    not a promise; every material and machine differs. */
 const MCH_PRESETS = {
-  Diode: { cut: ['line', 5, 100, 0, 2, 1, 0], engrave: ['fill', 150, 40, 0, 1, 1, 0.1], score: ['line', 40, 30, 0, 1, 1, 0] },
-  CO2: { cut: ['line', 15, 60, 15, 1, 1, 0], engrave: ['fill', 300, 20, 10, 1, 1, 0.1], score: ['line', 150, 15, 10, 1, 1, 0] },
-  Fiber: { cut: ['line', 500, 90, 0, 4, 0, 0], engrave: ['fill', 1500, 50, 0, 1, 0, 0.03], score: ['line', 2000, 30, 0, 1, 0, 0] },
-  Galvo: { cut: ['line', 500, 90, 0, 4, 0, 0], engrave: ['fill', 1500, 50, 0, 1, 0, 0.03], score: ['line', 2000, 30, 0, 1, 0, 0] }
+  Diode: { cut: ['line', 5, 100, 0, 2, 1, 0], engrave: ['fill', 150, 40, 0, 1, 1, 0.1], score: ['score', 40, 30, 0, 1, 1, 0] },
+  CO2: { cut: ['line', 15, 60, 15, 1, 1, 0], engrave: ['fill', 300, 20, 10, 1, 1, 0.1], score: ['score', 150, 15, 10, 1, 1, 0] },
+  Fiber: { cut: ['line', 500, 90, 0, 4, 0, 0], engrave: ['fill', 1500, 50, 0, 1, 0, 0.03], score: ['score', 2000, 30, 0, 1, 0, 0] },
+  Galvo: { cut: ['line', 500, 90, 0, 4, 0, 0], engrave: ['fill', 1500, 50, 0, 1, 0, 0.03], score: ['score', 2000, 30, 0, 1, 0, 0] }
 };
 /* LightBurn's usual first three: 00 black cut, 01 blue engrave, 02 red score. */
 const MCH_START = [['#000000', 'cut'], ['#0000FF', 'engrave'], ['#FF0000', 'score']];
@@ -27,7 +27,12 @@ function mchPreset(type, job, unit) {
   const p = (MCH_PRESETS[type] || MCH_PRESETS.Diode)[job], k = unit === 'mm/min' ? 60 : 1;
   return { mode: p[0], speed: p[1] * k, power: p[2], min: p[3], passes: p[4], air: p[5], interval: p[6], out: 1, job };
 }
-const mchLayers = (r) => { try { const a = JSON.parse(r?.layers || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+/* Scores made before the starting settings used the Score mode were saved as Line: read as Score. */
+const mchLayers = (r) => { try { const a = JSON.parse(r?.layers || '[]'); return Array.isArray(a) ? a.map(l => l.mode === 'line' && l.job === 'score' ? { ...l, mode: 'score' } : l) : []; } catch { return []; } };
+/* What a colour does, from its mode: 'cut', 'engrave' or 'score'. */
+const mchJob = (l) => l.mode === 'fill' || l.mode === 'offset' ? 'engrave' : l.mode === 'score' ? 'score' : 'cut';
+/* A colour's settings in one line, to type into LightBurn. */
+const mchLine = (l, unit) => [MCH_MODES.find(m => m[0] === l.mode)?.[1] || 'Line', `${l.speed ?? '?'} ${unit || 'mm/s'}`, `${l.power ?? '?'}%${+l.min ? ` (min ${l.min}%)` : ''}`, `${l.passes || 1} pass${+l.passes > 1 ? 'es' : ''}`, mchJob(l) === 'engrave' ? `${l.interval || 0.1} mm lines` : '', l.air ? 'air' : ''].filter(Boolean).join(' · ');
 const mchName = (c) => { const l = LB_BY.get(String(c).toUpperCase()); return l ? `${l.n} ${l.name}` : String(c).toUpperCase(); };
 const mchSpec = (r) => [r.type, +r.watts ? r.watts + ' W' : '', +r.bed_w && +r.bed_h ? `${r.bed_w} × ${r.bed_h} mm` : ''].filter(Boolean).join(' · ');
 
@@ -93,86 +98,114 @@ Modules.define({
   }
 });
 
-/* ---------- Form ---------- */
+/* ---------- Form ----------
+   In tabs, like Settings: the machine, how it moves, what it charges, and its settings for each colour. Values live in
+   the form's own copy (m, layers) and go in with Save. Number boxes are the makers' steppers (dzAf.stp, dzAfWire). */
+const MCH_TABS = [['mc', 'Machine'], ['move', 'Movement'], ['rates', 'Rates'], ['cols', 'Colours']];
+const MCH_MI = { line: '<path d="M4 18L20 6"/>', fill: '<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>', score: '<path d="M4 18L20 6" stroke-dasharray="3 3"/>', offset: '<rect x="4" y="5" width="16" height="14" rx="1"/><rect x="8" y="9" width="8" height="6" rx="1"/>' };
+const MCH_MT = { line: 'Follows the line at full power: cuts through', fill: 'Sweeps back and forth over the inside: engraves', score: 'Follows the line lightly: marks without cutting through. Kerf is not added to it', offset: 'Fills with rings following the shape, and runs the outline' };
+const MCH_NEW = () => ({ name: '', type: 'Diode', watts: 20, bed_w: 400, bed_h: 400, speed_unit: 'mm/s', accel: 3000, rapid: 200, calibration: 1, cut_rate: 0, engrave_rate: 0, setup_fee: 0, fast_white: 1 });
+const mchStart = (type, unit) => MCH_START.map(([c, j]) => ({ c, ...mchPreset(type, j, unit) }));
+const mchSame = (a, b) => { const k = (L) => JSON.stringify(L.map(l => [l.c, l.mode, +l.speed, +l.power, +l.min || 0, +l.passes || 1, l.air ? 1 : 0, +l.interval || 0, l.out === 0 ? 0 : 1])); return k(a) === k(b); };
 async function mchForm(id) {
-  const r = id === 'new' ? { type: 'Diode', speed_unit: 'mm/s', accel: 3000, rapid: 200, calibration: 1, fast_white: 1, layers: JSON.stringify(MCH_START.map(([c, j]) => ({ c, ...mchPreset('Diode', j, 'mm/s') }))) } : await Rec.get('machines', id);
+  const r = id === 'new' ? MCH_NEW() : await Rec.get('machines', id);
   if (!r) return '<div class="card">Not found. It may have been deleted.</div>';
   if (r.ghost) return `<div class="page narrow"><div class="card"><h2>${esc(r.name)}</h2><p class="muted">${Xchg.badge(r)} Read-only: imported for reference.</p><p>${esc(mchSpec(r))}</p>
     <div class="row end"><button class="btn danger-o" id="m-del">Delete</button><button class="btn primary" id="m-mine">Make editable</button></div></div></div>`;
-  const v = (k) => esc(r[k] ?? ''), types = [...new Set([...MCH_TYPES(), ...(r.type ? [r.type] : [])])], sym = esc(Region.symbol());
-  const num = (name, val, unit, ph = '') => `<div class="unit-in"><input class="in" inputmode="decimal" name="${name}" value="${esc(val ?? '')}" placeholder="${ph}"><span>${unit}</span></div>`;
-  return `<form class="page narrow" id="mc-form" autocomplete="off">
-    ${fsec('Machine', `${field('Name', `<input class="in" name="name" value="${v('name')}" placeholder="e.g. Creality Falcon A1 Pro">`)}
-      <div class="two">${field('Type', `<select class="in" name="type">${types.map(t => `<option ${t === r.type ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`)}${field('Power', num('watts', r.watts, 'W'))}</div>
-      ${field('Bed size', `<div class="row bed">${num('bed_w', r.bed_w, 'mm', 'Width')}<span class="muted">×</span>${num('bed_h', r.bed_h, 'mm', 'Height')}</div>`)}
-      ${toggle('mc-def', 'Default machine', !!r.is_default, 'Picked first for new designs and quotes.')}`)}
-    ${fsec('Movement', `<div class="two">${field('Speed in', `<select class="in" name="speed_unit">${['mm/s', 'mm/min'].map(u => `<option ${u === r.speed_unit ? 'selected' : ''}>${u}</option>`).join('')}</select>`, 'Use what LightBurn shows for this laser. Changing it converts the cut settings below.')}${field('Calibration', num('calibration', r.calibration ?? 1, '×'), 'Time estimates are multiplied by this. Time a real job and set it so estimates match.')}</div>
-      <div class="two">${field('Acceleration', num('accel', r.accel, 'mm/s²'), 'Decides most of an engraving\'s time: short strokes never reach full speed. 3000 suits a typical belt-driven gantry.')}${field('Rapid', num('rapid', r.rapid, 'mm/s'), 'How fast it moves when not burning.')}</div>
-      ${toggle('mc-fw', 'Fast whitespace in fills', r.fast_white !== 0, 'Crosses blank gaps in a fill at rapid speed, like LightBurn\'s fast whitespace scan.')}`, { open: id === 'new' })}
-    ${fsec('Rates', `<div class="two">${field('Cut rate', num('cut_rate', r.cut_rate, sym + '/min'))}${field('Engrave rate', num('engrave_rate', r.engrave_rate, sym + '/min'))}</div>
-      ${field('Set-up per job', num('setup_fee', r.setup_fee, sym), 'Charged once per job. Leave rates at 0 to quote without machine time.')}
-      <p class="muted tiny">Line counts as cut time; Fill, Score and Offset fill count as engrave time.</p>`)}
-    ${fsec('Cut settings by colour', `<p class="muted tiny">Starting settings for each stroke colour, using LightBurn's layer colours (00 Black, 01 Blue, 02 Red…). A design layer with a matching colour picks these up. Test on scrap: every material differs.</p>
-      <div id="mc-layers"></div>
-      <div class="row wrap"><button type="button" class="btn" id="mc-add">${ICON.plus}<span>Add colour</span></button><button type="button" class="btn" id="mc-preset" data-tip="Replace these with the starting settings for this laser type">Starting settings</button></div>`)}
-    ${fsec('Notes', `<textarea class="in" rows="2" name="notes">${v('notes')}</textarea>`)}
+  const types = [...new Set([...MCH_TYPES(), ...(r.type ? [r.type] : [])])], sym = Region.symbol(), icon = Modules.get('machines').icon;
+  const n = (k, l, tip, lo, hi, st, u, def) => dzAf.stp('mc', k, l, r[k] ?? def ?? 0, tip, lo, hi, st, u, def);
+  const pane = (k, body) => `<div class="mc-pane" data-pane="${k}" ${k === 'mc' ? '' : 'hidden'}>${body}</div>`;
+  return `<form class="page mc" id="mc-form" autocomplete="off">
+    <div class="set-tabs">${MCH_TABS.map(([k, t], i) => `<button type="button" data-mtab="${k}" class="${i ? '' : 'on'}">${t}</button>`).join('')}</div>
+    ${pane('mc', `${fsec('Machine', `<div class="photo-pick" data-drop>${r.photo_ref ? `<img data-ref="${esc(r.photo_ref)}" alt="">` : `<span class="li-ph">${icon}</span>`}<button type="button" class="btn small" id="mc-photo">Photo</button><button type="button" class="btn small" id="mc-photo-x" ${r.photo_ref ? '' : 'hidden'}>Remove</button></div>
+        ${field('Name', `<input class="in" name="name" value="${esc(r.name || '')}" placeholder="e.g. Creality Falcon A1 Pro">`)}
+        <div class="field"><span>Type ${help('Decides the starting settings on the Colours tab.')}</span>${seg('mc-type', types.map(t => [t, t]), r.type)}</div>
+        <div class="mc-grid">${n('watts', 'Power', 'The laser\'s rated output, for your own reference', 0, 20000, 1, 'W')}${n('bed_w', 'Bed width', 'New designs, boxes and cabinets start with a sheet this wide', 0, 10000, 10, 'mm')}${n('bed_h', 'Bed depth', 'New designs, boxes and cabinets start with a sheet this deep', 0, 10000, 10, 'mm')}</div>
+        ${toggle('mc-def', 'Default machine', !!r.is_default, 'Picked first for new designs, and used by designs that have not picked one.')}`)}
+      ${fsec('Notes', `<textarea class="in" rows="3" name="notes" placeholder="Lens, focus height, serial number, service dates">${esc(r.notes || '')}</textarea>`)}`)}
+    ${pane('move', fsec('Movement', `<p class="muted tiny">How long a design takes is worked out from these. It shows in the Design Studio under Time and cost, with nothing selected.</p>
+        <div class="field"><span>Speeds in ${help('Use what LightBurn shows for this laser. Changing it converts the speeds on the Colours tab.')}</span>${seg('mc-unit', [['mm/s', 'mm/s'], ['mm/min', 'mm/min']], r.speed_unit)}</div>
+        <div class="mc-grid">${n('accel', 'Accelerate', 'How hard it speeds up and slows down. Decides most of an engraving\'s time, as short strokes never reach full speed. 3000 suits a typical belt-driven gantry', 1, 100000, 100, 'mm/s²', 3000)}${n('rapid', 'Rapid', 'How fast it moves when not burning', 1, 20000, 10, 'mm/s', 200)}${n('calibration', 'Calibrate', 'Every time estimate is multiplied by this', 0.05, 20, 0.05, '×', 1)}</div>
+        <button type="button" class="btn small" id="mc-cal" data-tip="Type what the app estimated and what a real job took">Calibrate from a real job</button>
+        ${toggle('mc-fw', 'Fast whitespace in fills', r.fast_white !== 0, 'Crosses blank gaps in a fill at rapid speed, like LightBurn\'s fast whitespace scan. Match what your machine is set to.')}`))}
+    ${pane('rates', fsec('Rates', `<p class="muted tiny">What machine time costs. Leave them at 0 to see times without a cost.</p>
+        <div class="mc-grid">${n('cut_rate', 'Cutting', 'For each minute of colours set to Line', 0, 100000, 0.5, sym + '/min', 0)}${n('engrave_rate', 'Engraving', 'For each minute of colours set to Fill, Score or Offset fill', 0, 100000, 0.5, sym + '/min', 0)}${n('setup_fee', 'Set-up', 'Added once to each job', 0, 100000, 5, sym, 0)}</div><p class="mc-eg muted" id="mc-eg"></p>`))}
+    ${pane('cols', `<div class="fsec"><h3>Settings by colour ${help('The laser colours are LightBurn\'s layers (00 Black, 01 Blue, 02 Red). In a design, shapes take the settings of their colour, and an exported SVG lands on the same layers in LightBurn.')}</h3>
+        <p class="muted tiny" id="mc-hint"></p><div class="row wrap"><button type="button" class="btn small" id="mc-add">${ICON.plus}<span>Add colour</span></button><button type="button" class="btn small" id="mc-preset" data-tip="Replace these with the starting settings for this laser type">Starting settings</button></div></div><div id="mc-layers"></div>`)}
     <div class="form-foot">${id === 'new' ? '' : '<button type="button" class="btn danger-o" id="m-del">Delete</button>'}<button type="button" class="btn" id="mc-cancel">Cancel</button><button class="btn primary" type="submit">Save</button></div></form>`;
 }
 async function mchFormMount(id, el) {
-  const old = id === 'new' ? null : await Rec.get('machines', id);
+  fillThumbs(el); const old = id === 'new' ? null : await Rec.get('machines', id);
   $('#m-del', el)?.addEventListener('click', () => mchRemove(old, () => Router.go('machines')));
   $('#m-mine', el)?.addEventListener('click', async () => { if (await Xchg.makeMine(Xchg.kinds.machines, old)) Router.render(); });
   const form = $('#mc-form', el); if (!form) return;
-  let layers = id === 'new' ? MCH_START.map(([c, j]) => ({ c, ...mchPreset(form.type.value, j, 'mm/s') })) : mchLayers(old), unit = form.speed_unit.value;
+  const m = old ? { ...old } : MCH_NEW(); let layers = old ? mchLayers(old) : mchStart(m.type, m.speed_unit), photo;
   const box = $('#mc-layers', form);
+  const tab = (k) => { $$('[data-mtab]', form).forEach(b => b.classList.toggle('on', b.dataset.mtab === k)); $$('.mc-pane', form).forEach(p => { p.hidden = p.dataset.pane !== k; }); $('#view')?.scrollTo(0, 0); };
+  const say = () => { const known = !!MCH_PRESETS[m.type]; $('#mc-hint', form).textContent = !mchSame(layers, mchStart(m.type, m.speed_unit)) ? 'Your own settings. Shapes in a design take the ones for their colour.' : `Starting points for a ${known ? m.type : 'Diode'} laser${known ? '' : ` (there are none for ${m.type || 'this type'})`}. Test on scrap: every material differs.`;
+    const cost = 10 * (+m.cut_rate || 0) + 5 * (+m.engrave_rate || 0) + (+m.setup_fee || 0); $('#mc-eg', form).textContent = cost ? `10 minutes of cutting and 5 of engraving: ${money(cost)}` : ''; };
   const draw = () => {
-    box.innerHTML = layers.length ? layers.map((l, i) => `<div class="lyr" data-i="${i}">
-      <div class="lyr-h"><span class="lyr-sw" style="background:${esc(l.c)}"></span><b>${esc(mchName(l.c))}</b>
-        <select class="in" data-k="mode" aria-label="Mode">${MCH_MODES.map(([k, t]) => `<option value="${k}" ${k === l.mode ? 'selected' : ''}>${t}</option>`).join('')}</select>
-        <label class="lyr-out" data-tip="Output: off skips this colour when cutting"><input type="checkbox" data-k="out" ${l.out !== 0 ? 'checked' : ''}> On</label>
-        <button type="button" class="tb-btn" data-rm aria-label="Remove">✕</button></div>
-      <div class="lyr-g">
-        <label><span>Speed</span><input class="in" inputmode="decimal" data-k="speed" value="${esc(l.speed ?? '')}" placeholder="${unit}"></label>
-        <label><span>Power %</span><input class="in" inputmode="decimal" data-k="power" value="${esc(l.power ?? '')}"></label>
-        <label><span>Min %</span><input class="in" inputmode="decimal" data-k="min" value="${esc(l.min ?? '')}"></label>
-        <label><span>Passes</span><input class="in" inputmode="numeric" data-k="passes" value="${esc(l.passes ?? 1)}"></label>
-        <label ${l.mode === 'fill' || l.mode === 'offset' ? '' : 'hidden'}><span>Interval mm</span><input class="in" inputmode="decimal" data-k="interval" value="${esc(l.interval ?? '')}"></label>
-        <label class="lyr-air"><input type="checkbox" data-k="air" ${l.air ? 'checked' : ''}> Air</label></div></div>`).join('')
-      : '<p class="muted">No colours yet.</p>';
+    box.innerHTML = layers.length ? layers.map((l, i) => { const n = (k, lb, v, tip, lo, hi, st, u) => dzAf.stp('mly', i + '.' + k, lb, v, tip, lo, hi, st, u);
+      const tg = (k, lb, on, tip) => `<button type="button" class="mc-tg ${on ? 'on' : ''}" data-tg="${k}" aria-pressed="${!!on}" data-tip="${esc(tip)}">${lb}</button>`;
+      return `<div class="mc-ly ${l.out === 0 ? 'off' : ''}" data-i="${i}"><div class="mc-lyh"><button type="button" class="mc-sw" data-recol style="background:${esc(l.c)}" data-tip="Use another colour for these settings" aria-label="Change the colour"></button><b>${esc(mchName(l.c))}</b>
+        ${tg('air', 'Air', l.air, 'Air assist for this colour')}${tg('out', l.out === 0 ? 'Off' : 'On', l.out !== 0, 'Off: this colour is not timed, and Export can leave it out')}<button type="button" class="tb-btn" data-rm data-tip="Remove this colour" aria-label="Remove">✕</button></div>
+        <div class="mc-modes">${MCH_MODES.map(([k, t]) => `<button type="button" class="${k === l.mode ? 'on' : ''}" data-mode="${k}" data-tip="${esc(t + ': ' + MCH_MT[k])}"><svg viewBox="0 0 24 24">${MCH_MI[k]}</svg><span>${t.replace(' fill', '')}</span></button>`).join('')}</div>
+        <div class="mc-grid">${n('speed', 'Speed', l.speed ?? 0, 'How fast the head moves while burning', 0.1, 1000000, m.speed_unit === 'mm/min' ? 60 : 1, m.speed_unit)}${n('power', 'Power', l.power ?? 0, 'The most power it uses', 0, 100, 5, '%')}${n('min', 'Min power', l.min ?? 0, 'The power it drops to when it slows for a corner. Diodes usually use 0', 0, 100, 5, '%')}${n('passes', 'Passes', l.passes ?? 1, 'How many times it goes over', 1, 50, 1, '')}${mchJob(l) === 'engrave' ? n('interval', 'Interval', l.interval || 0.1, 'From one line of the fill to the next: smaller is darker and slower', 0.005, 5, 0.01, 'mm') : ''}</div></div>`; }).join('')
+      : '<p class="muted center">No colours yet. Add one, or use the starting settings.</p>'; say();
   };
-  draw();
-  const set = (e) => { const row = e.target.closest('.lyr'), k = e.target.dataset.k; if (!row || !k) return; const l = layers[+row.dataset.i];
-    if (e.target.type === 'checkbox') l[k] = e.target.checked ? 1 : 0; else if (k === 'mode') { l.mode = e.target.value; draw(); } else { const n = matNum(e.target.value); l[k] = n == null ? null : n; }
-    Dirty.set(true); };
-  box.addEventListener('input', set); box.addEventListener('change', set);
-  box.addEventListener('click', (e) => { const row = e.target.closest('.lyr'); if (row && e.target.closest('[data-rm]')) { layers.splice(+row.dataset.i, 1); Dirty.set(true); draw(); } });
-  $('#mc-add', form).onclick = async () => {
-    const used = new Set(layers.map(l => String(l.c).toUpperCase()));
-    const d = dialog(`<h2>Add a colour</h2><p class="muted tiny">LightBurn's layer colours.</p><div class="lb-pal">${LB_COLORS.map(([n, c, name]) => `<button type="button" data-c="${c}" ${used.has(c) ? 'disabled' : ''} data-tip="${n} ${name}"><span style="background:${c}"></span><small>${n}</small></button>`).join('')}</div>
-      ${field('Use for', seg('lb-job', [['cut', 'Cut'], ['engrave', 'Engrave'], ['score', 'Score']], 'cut'))}<div class="row end"><button class="btn" data-x>Cancel</button></div>`);
-    let job = 'cut'; d.el.addEventListener('seg', (e) => { job = e.detail; });
+  draw(); dzAfWire(form);
+  form.addEventListener('input', (e) => { const d = e.target.dataset; if (d.mc) m[d.mc] = matNum(e.target.value);
+    if (d.mly) { const [i, k] = d.mly.split('.'), v = matNum(e.target.value); layers[+i][k] = k === 'passes' ? Math.round(v) : v; } Dirty.set(true); say(); });
+  form.addEventListener('change', (e) => { if (e.target.type === 'checkbox') Dirty.set(true); });
+  form.addEventListener('seg', (e) => { const k = e.target.dataset.seg, v = e.detail; Dirty.set(true);
+    /* a new type brings its own starting settings along, unless the colours have been changed by hand */
+    if (k === 'mc-type' && v !== m.type) { const plain = !layers.length || mchSame(layers, mchStart(m.type, m.speed_unit)); m.type = v;
+      if (plain) { layers = mchStart(v, m.speed_unit); if (MCH_PRESETS[v]) toast(`Colours set to the ${v} starting settings.`, 2200); } else toast('Your colour settings were kept. Starting settings on the Colours tab replaces them.', 3500); }
+    if (k === 'mc-unit' && v !== m.speed_unit) { const f = v === 'mm/min' ? 60 : 1 / 60; for (const l of layers) if (l.speed != null) l.speed = +(l.speed * f).toFixed(2); m.speed_unit = v; }
+    draw(); });
+  const pick = async (change) => { const used = new Set(layers.map(l => String(l.c).toUpperCase())); let job = 'cut';
+    const d = dialog(`<h2>${change ? 'Change the colour' : 'Add a colour'}</h2>${change ? '' : `<div class="field"><span>Use it for</span>${seg('lb-job', [['cut', 'Cut'], ['engrave', 'Engrave'], ['score', 'Score']], 'cut')}</div>`}<p class="muted tiny">Pick one of LightBurn's layer colours. Ones already in use are dimmed.</p>
+      <div class="lb-pal">${LB_COLORS.map(([n, c, name]) => `<button type="button" data-c="${c}" ${used.has(c) ? 'disabled' : ''} data-tip="${n} ${name}"><span style="background:${c}"></span><small>${n}</small></button>`).join('')}</div><div class="row end"><button class="btn" data-x>Cancel</button></div>`);
+    d.el.addEventListener('seg', (e) => { job = e.detail; });
     d.el.addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b && !b.disabled) d.close(b.dataset.c); else if (e.target.closest('[data-x]')) d.close(null); });
-    const c = await d.done; if (!c) return; layers.push({ c, ...mchPreset(form.type.value, job, form.speed_unit.value) }); Dirty.set(true); draw();
-  };
-  $('#mc-preset', form).onclick = async () => {
-    if (!await ask(`Use the starting settings for a ${form.type.value} laser?\n\nThe colours below are replaced with 00 Black cut, 01 Blue engrave and 02 Red score.`)) return;
-    layers = MCH_START.map(([c, j]) => ({ c, ...mchPreset(form.type.value, j, form.speed_unit.value) })); Dirty.set(true); draw();
-  };
-  form.speed_unit.addEventListener('change', () => { const to = form.speed_unit.value, k = to === 'mm/min' ? 60 : 1 / 60; if (to === unit) return;
-    for (const l of layers) if (l.speed != null) l.speed = +(l.speed * k).toFixed(2); unit = to; draw(); });
-  form.addEventListener('input', (e) => { if (!e.target.closest('#mc-layers')) Dirty.set(true); });
+    const c = await d.done; return c && { c, job }; };
+  box.addEventListener('click', async (e) => { const row = e.target.closest('.mc-ly'), b = e.target.closest('[data-rm],[data-mode],[data-tg],[data-recol]'); if (!row || !b) return; const i = +row.dataset.i, l = layers[i];
+    if (b.hasAttribute('data-recol')) { const p = await pick(true); if (!p) return; l.c = p.c; }
+    else if (b.hasAttribute('data-rm')) layers.splice(i, 1);
+    else if (b.dataset.mode) { l.mode = b.dataset.mode; l.job = mchJob(l); if (l.job === 'engrave' && !+l.interval) l.interval = 0.1; }
+    else if (b.dataset.tg === 'air') l.air = l.air ? 0 : 1; else l.out = l.out === 0 ? 1 : 0;
+    Dirty.set(true); draw(); });
+  $('.set-tabs', form).onclick = (e) => { const b = e.target.closest('[data-mtab]'); if (b) tab(b.dataset.mtab); };
+  $('#mc-add', form).onclick = async () => { const p = await pick(); if (!p) return; layers.push({ c: p.c, ...mchPreset(m.type, p.job, m.speed_unit) }); Dirty.set(true); draw(); box.lastElementChild?.scrollIntoView({ block: 'nearest' }); };
+  $('#mc-preset', form).onclick = async () => { if (layers.length && !await ask(`Use the starting settings for a ${MCH_PRESETS[m.type] ? m.type : 'Diode'} laser?\n\nThe colours below are replaced with 00 Black cut, 01 Blue engrave and 02 Red score.`)) return;
+    layers = mchStart(m.type, m.speed_unit); Dirty.set(true); draw(); };
+  $('#mc-cal', form).onclick = async () => { const d = dialog(`<h2>Calibrate from a real job</h2><p class="muted tiny">Run a design and time it. Both in minutes, such as 12.5.</p><div class="two">${field('The app said', '<input class="in" inputmode="decimal" id="cal-e">')}${field('It really took', '<input class="in" inputmode="decimal" id="cal-r">')}</div><div class="row end"><button class="btn" data-x>Cancel</button><button class="btn primary" data-ok>Set it</button></div>`);
+    d.el.addEventListener('click', (e) => { if (e.target.closest('[data-x]')) return d.close(null); if (!e.target.closest('[data-ok]')) return;
+      const a = matNum($('#cal-e', d.el).value), b = matNum($('#cal-r', d.el).value); if (!(a > 0 && b > 0)) return toast('Type both times, in minutes.'); d.close(b / a); });
+    const k = await d.done; if (!k) return; const inp = $('[data-mc="calibration"]', form); inp.value = Math.max(0.05, Math.min(20, r2((+m.calibration || 1) * k))); inp.dispatchEvent(new Event('input', { bubbles: true })); toast(`Calibration is now ${inp.value}.`, 2000); };
+  const face = (n) => { $('.photo-pick img, .photo-pick .li-ph', form).replaceWith(n); Dirty.set(true); };
+  const setPhoto = async (file) => { if (!file) return; photo = await savePhoto(file, 800); const im = document.createElement('img'); im.src = await Media.url(photo); face(im); $('#mc-photo-x', form).hidden = false; };
+  $('#mc-photo', form).onclick = async () => setPhoto(await pickFile('image/*'));
+  $('#mc-photo-x', form).onclick = (e) => { photo = ''; const ph = document.createElement('span'); ph.className = 'li-ph'; ph.innerHTML = Modules.get('machines').icon; face(ph); e.currentTarget.hidden = true; };
+  $('.photo-pick', form).addEventListener('drop', (e) => { e.preventDefault(); setPhoto(e.dataTransfer.files[0]); });
   $('#mc-cancel', form).onclick = () => history.back();
-  const save = async () => {
-    const f = form, o = { name: f.name.value.trim(), type: f.type.value || null, speed_unit: f.speed_unit.value, notes: f.notes.value.trim() || null,
-      fast_white: $('#mc-fw', f).checked ? 1 : 0, is_default: $('#mc-def', f).checked ? 1 : 0, layers: JSON.stringify(layers) };
-    if (!o.name) { toast('Give it a name.'); return f.name.focus(); }
-    for (const k of ['watts', 'bed_w', 'bed_h', 'accel', 'rapid', 'calibration', 'cut_rate', 'engrave_rate', 'setup_fee']) {
-      const raw = f[k].value.trim(), n = raw === '' ? null : matNum(raw); if (raw !== '' && n == null) { toast('Check that number.'); return f[k].focus(); } o[k] = n; }
+  let busy = false;
+  const save = async () => { if (busy) return;
+    const bad = $('.dz-apbad', form); if (bad) { tab(bad.closest('.mc-pane').dataset.pane); bad.focus(); return toast('Check that number.'); }
+    const o = { name: form.name.value.trim(), notes: form.notes.value.trim() || null, type: m.type || null, speed_unit: m.speed_unit, fast_white: $('#mc-fw', form).checked ? 1 : 0, is_default: $('#mc-def', form).checked ? 1 : 0 };
+    if (!o.name) { tab('mc'); toast('Give it a name.'); return form.name.focus(); }
+    const low = layers.find(l => +l.min > +l.power); if (low) { tab('cols'); return toast(`${mchName(low.c)}: Min power is higher than Power.`, 3000); }
+    for (const k of ['watts', 'bed_w', 'bed_h', 'accel', 'rapid', 'calibration', 'cut_rate', 'engrave_rate', 'setup_fee']) o[k] = m[k] ?? null;
     if (!o.calibration) o.calibration = 1;
-    let nid = id;
-    if (o.is_default) await DB.run('UPDATE machines SET is_default = 0');
-    if (old) await Rec.update('machines', id, o); else nid = await Rec.insert('machines', o);
-    Dirty.set(false); toast('Saved.', 1200); location.replace('#machines'); return nid;
+    o.layers = JSON.stringify(layers); if (photo !== undefined) o.photo_ref = photo || null;
+    busy = true; try {
+      /* the only machine is always the default */
+      if (!o.is_default && !await DB.one('SELECT id FROM machines WHERE ghost = 0 AND id <> ?', [old?.id || 0])) o.is_default = 1;
+      if (o.is_default) await DB.run('UPDATE machines SET is_default = 0');
+      if (old) await Rec.update('machines', id, o); else await Rec.insert('machines', o);
+    } finally { busy = false; }
+    if (old && photo !== undefined && old.photo_ref && old.photo_ref !== photo) Media.release(old.photo_ref);
+    Dirty.set(false); toast('Saved.', 1200); location.replace('#machines');
   };
   form.addEventListener('submit', (e) => { e.preventDefault(); save(); });
   form.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } });

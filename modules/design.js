@@ -96,7 +96,7 @@ const dzIsFill = (S, c) => { const l = dzLayers(S).get(String(c).toUpperCase());
 /* Colour chips: the machine's colours first (with what they do), then the rest of LightBurn's palette. */
 function dzColours(S) {
   const L = dzLayers(S), mine = [...L.keys()], rest = LB_COLORS.map(x => x[1]).filter(c => !L.has(c));
-  const job = (l) => l.mode === 'fill' || l.mode === 'offset' ? 'Engrave' : l.power != null && l.power <= 40 && l.passes <= 1 ? 'Score' : 'Cut';
+  const job = (l) => ({ cut: 'Cut', engrave: 'Engrave', score: 'Score' })[mchJob(l)];
   $('#dz-cols', S.el).innerHTML = mine.map(c => { const l = L.get(c); return `<button class="dz-col ${c === S.colour.toUpperCase() ? 'on' : ''}" data-c="${c}" data-tip="${esc(mchName(c))}: ${job(l)}${l.out === 0 ? ' (off)' : ''}"><span style="background:${c}"></span><small>${job(l)}</small></button>`; }).join('')
     + `<button class="dz-col more" data-a="morecol" data-tip="More LightBurn colours"><span class="dz-rb"></span><small>More</small></button>`
     + (S.mach ? `<span class="muted tiny dz-mach">${esc(S.mach.name)}</span>` : '<span class="muted tiny dz-mach">Add a machine for cut settings by colour</span>');
@@ -176,20 +176,22 @@ async function dzRaster(S, maxPx, bg = '#ffffff') {
 }
 async function dzExport(S) {
   const K = dzKerfOpt(S), n = S.doc.objs.filter(o => dzKerfable(S, o)).length, baked = S.doc.objs.filter(o => o.kerf).length, sel = dzObjs(S).filter(o => dzKerfable(S, o)).length;
+  const off = dzOffCols(S);
   const d = dialog(`<h2>Export</h2><p class="muted tiny">SVG keeps true millimetre sizes and the LightBurn colours, ready to open in LightBurn. Cuts use a ${DZ_HAIR} mm hairline. Text goes out as outlines, so the laser computer needs no fonts.</p>
     <div class="dz-kerfbox"><label class="chk"><input type="checkbox" id="ex-kon" ${K.on ? 'checked' : ''}> Apply kerf to the SVG</label>
       <div class="unit-in"><input class="in" inputmode="decimal" id="ex-kmm" value="${K.mm}"><span>mm</span></div>
-      <p class="muted tiny">Your design stays as drawn. The exported copy grows ${n} cut outline${n === 1 ? '' : 's'} by half the kerf and shrinks holes by half, so parts come out the size you drew. Engraves, text and pictures are left alone.${baked ? ` ${baked} shape${baked === 1 ? ' has' : 's have'} kerf baked in already and ${baked === 1 ? 'is' : 'are'} skipped.` : ''}</p>
+      <p class="muted tiny">Your design stays as drawn. The exported copy grows ${n} cut outline${n === 1 ? '' : 's'} by half the kerf and shrinks holes by half, so parts come out the size you drew. Engraves, scores, text and pictures are left alone.${baked ? ` ${baked} shape${baked === 1 ? ' has' : 's have'} kerf baked in already and ${baked === 1 ? 'is' : 'are'} skipped.` : ''}</p>
       ${sel ? `<button class="btn small" data-a="bake" data-tip="Put the kerf into the drawing itself, tagged so it is never applied twice">Bake into the ${sel} selected shape${sel === 1 ? '' : 's'} instead</button>` : ''}</div>
+    ${off.length ? `<label class="chk"><input type="checkbox" id="ex-off" checked> Leave out ${esc(off.map(mchName).join(', '))}, switched off on the machine (SVG)</label>` : ''}
     <div class="col"><button class="btn primary" data-a="svg">SVG for the laser</button><button class="btn" data-a="png">PNG picture (300 dpi, no kerf)</button><button class="btn" data-a="x">Cancel</button></div>`);
   d.el.addEventListener('click', (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) d.close(a === 'x' ? null : a); });
-  const kon = $('#ex-kon', d.el), kmm = $('#ex-kmm', d.el);
+  const xoff = $('#ex-off', d.el), kon = $('#ex-kon', d.el), kmm = $('#ex-kmm', d.el);
   const k = await d.done; if (!k) return; const fn = (S.rec.name || 'design').replace(/[^\w -]+/g, '').trim() || 'design';
   const mm = Math.max(0, matNum(kmm.value) ?? K.mm), on = kon.checked; localStorage.setItem('scs_dz_kerf', mm);
   if (on !== K.on || mm !== K.mm) { S.doc.board = { ...(S.doc.board || {}), kerf: { on, mm } }; dzSave(S); }
   if (k === 'bake') return mm ? dzKerfBake(S, mm) : toast('Type a kerf first.');
   if (k === 'svg') { if (on && mm && typeof ClipperLib === 'undefined') return toast('The shape tools didn\'t load. Reload the app.');
-    download(new Blob([await dzSvgOut(S, on ? dzKerfObjs(S, mm) : S.doc.objs)], { type: 'image/svg+xml' }), fn + '.svg');
+    download(new Blob([await dzSvgOut(S, dzWithoutOff(S, xoff?.checked ? off : [], () => on ? dzKerfObjs(S, mm) : S.doc.objs))], { type: 'image/svg+xml' }), fn + '.svg');
     if (on && mm && n) toast(`Exported with ${r2(mm)} mm kerf on ${n} outline${n === 1 ? '' : 's'}.`, 2600); }
   else { toast('Making the picture…', 1500); const b = await dzRaster(S, 8000, null); if (b) download(b, fn + '.png'); else toast('Could not make the picture.'); }
 }

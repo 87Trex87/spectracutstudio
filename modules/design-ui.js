@@ -122,12 +122,14 @@ function dzSide(S) {
   if (!L.length) {
     p.innerHTML = head('Sheet', `<span class="dz-apinfo" data-tip="${esc(`${S.doc.objs.length} object${S.doc.objs.length === 1 ? '' : 's'}. Drag on empty space with a mouse to select several: left to right takes what is wholly inside, right to left anything the box touches. Shift adds to the selection. Two fingers pan and pinch`)}">${I('info')}</span>`)
       + sec('sheet', 'Size and machine', stp('sheet_w', S.rec.sheet_w, 'Width', 'mm', 'data-s', 10, null, 'The sheet width') + stp('sheet_h', S.rec.sheet_h, 'Height', 'mm', 'data-s', 10, null, 'The sheet height')
-        + (Modules.on('machines') ? `<div class="dz-pg"><label class="wide"><span>Machine</span><select class="in" data-s="machine_id" id="dz-mach"><option value="">None</option></select></label></div>` : ''))
+        + (Modules.on('machines') ? `<div class="dz-pg"><label class="wide"><span>Machine</span><select class="in" data-s="machine_id" id="dz-mach"><option value="">The default machine</option></select></label></div>` : ''))
+      + (Modules.on('machines') ? sec('time', 'Time and cost', '<div id="dz-time"></div>', true, 'How long this takes on the machine and what that costs, from its speeds, acceleration, rates and the settings for each colour') : '')
       + sec('make', 'Make', `<div class="dz-acts dz-icacts">${ib('kerftest', 'kerf', 'Kerf test: a comb of slots to find your kerf')}${ib('waffle', 'waffle', 'Waffle grid: slotted strips for a lattice')}${ib('board', 'grid', 'Grid, snapping and symmetry')}${S.doc.objs.some(x => x.lock) ? ib('unlock', 'unlock', 'Unlock everything') : ''}</div>`);
+    dzTimeFill(S);
     if ($('#dz-mach', p)) DB.all('SELECT id, name, bed_w, bed_h FROM machines WHERE ghost = 0 ORDER BY is_default DESC, name').then(ms => { const s = $('#dz-mach', p); if (!s) return;
       s.innerHTML += ms.map(m => `<option value="${m.id}" ${m.id === S.rec.machine_id ? 'selected' : ''}>${esc(m.name)} (${r2(m.bed_w || 0)} × ${r2(m.bed_h || 0)})</option>`).join(''); });
     return; }
-  const layer = (c) => `<div class="dz-layer"><span class="dz-sw" style="background:${esc(c)}"></span><span>${esc(mchName(c))}</span><small>${dzIsFill(S, c) ? 'engraves' : 'cuts'}</small></div>`;
+  const layer = (c) => { const l = dzLayers(S).get(String(c).toUpperCase()); return `<div class="dz-layer"><span class="dz-sw" style="background:${esc(c)}"></span><span>${esc(mchName(c))}</span><small>${{ cut: 'cuts', engrave: 'engraves', score: 'scores' }[l ? mchJob(l) : 'cut']}</small></div>${l ? `<p class="muted tiny dz-lset">${esc(mchLine(l, S.mach.speed_unit))}</p>` : ''}`; };
   if (!o) { const b = dzBoxOf(L), cols = [...new Set(L.map(x => String(x.c).toUpperCase()))];
     p.innerHTML = head(`${L.length} selected`, `<small class="muted">${r2(b.w)} × ${r2(b.h)} mm</small>`) + sec('layers', 'Colours', cols.map(layer).join(''), true, 'Pick a colour along the bottom to move them all to it'); return; }
   if (!p._onm) { p._onm = 1; p.addEventListener('change', (e) => { if (e.target.id !== 'dz-oname') return; const ob = dzOne(S); if (!ob) return;

@@ -6,10 +6,10 @@
 const dzKerfOpt = (S) => Object.assign({ on: true, mm: +(localStorage.getItem('scs_dz_kerf') || 0.15) }, S.doc.board?.kerf || {});
 /* Which shapes the kerf goes on: closed outlines on a cut or score colour, not engraves, text or pictures.
    An imported SVG takes it on the cut outlines inside it (modules/design-outline.js). */
-const dzKerfable = (S, o) => o.t === 'svg' ? dzSvgCuts(S, o).length > 0 : !o.kerf && !['text', 'image', 'svg', 'line'].includes(o.t) && !dzIsFill(S, o.c) && dzClosed(o).length > 0;
+const dzKerfable = (S, o) => o.t === 'svg' ? dzSvgCuts(S, o).length > 0 : !o.kerf && !['text', 'image', 'svg', 'line'].includes(o.t) && !dzIsFill(S, o.c) && !dzIsScore(S, o.c) && dzClosed(o).length > 0;
 /* Holes are often shapes of their own, so whether an outline grows or shrinks is judged against every cut outline on the
    sheet: inside an odd number of others it is a hole. Engraves and scores round a part don't make it one. */
-const dzIsScore = (S, c) => { const l = dzLayers(S).get(String(c).toUpperCase()); return !!l && !dzIsFill(S, c) && l.power != null && l.power <= 40 && l.passes <= 1; };
+const dzIsScore = (S, c) => { const l = dzLayers(S).get(String(c).toUpperCase()); return !!l && mchJob(l) === 'score'; };
 const dzRing = (id, pts) => { let a = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; pts.forEach(([x, y], i) => { const q = pts[(i + 1) % pts.length]; a += x * q[1] - q[0] * y; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
   return { id, pts, a: Math.abs(a) / 2, x0, y0, x1, y1 }; };
 function dzKerfRings(S) { const out = [];

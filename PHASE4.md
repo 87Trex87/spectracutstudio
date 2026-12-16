@@ -45,7 +45,7 @@ not this one.
 - [ ] Gear designer: build a train, watch it run, carrier plate, tooth-count labels, lay it out to cut
 
 ## 4e - Machine time, cost and output
-- [ ] Time per layer from the machine's speed, acceleration, rapid and calibration (fast whitespace for fills)
+- [x] Time per layer from the machine's speed, acceleration, rapid and calibration (fast whitespace for fills)
 - [ ] Report: cut length, time, material and cost per job and quantity; set-up charge once
 - [ ] Quote from cut length and time (feeds the Quotes module later)
 - [ ] LightBurn .lbrn2 export with every layer's settings

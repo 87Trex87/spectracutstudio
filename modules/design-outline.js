@@ -110,7 +110,7 @@ function dzSvgEls(S, o) {
 /* Kerf on an imported SVG: each closed ring on a cut colour grows, or shrinks when it is a hole, judged against all the
    others in the file, as a hole is often an element of its own. The rest of the file (engraves, text, pictures, open
    lines) stays in the SVG as it came. Gives the objects that take its place, or null when nothing takes kerf. */
-const dzSvgCuts = (S, o) => dzSvgEls(S, o).filter(e => e.c && !dzIsFill(S, e.c) && e.subs.some(s => s.z));
+const dzSvgCuts = (S, o) => dzSvgEls(S, o).filter(e => e.c && !dzIsFill(S, e.c) && !dzIsScore(S, e.c) && e.subs.some(s => s.z));
 function dzKerfSvg(S, o, mm, round = []) {   /* round: the cut rings of everything else on the sheet */
   const E = dzSvgCuts(S, o), C = ClipperLib; if (!E.length) return null;
   const R = E.flatMap((e, k) => e.subs.filter(s => s.z).flatMap(s => { const pts = dzFlatten([s], 0.01)[0]?.pts; return !pts || pts.length < 3 ? [] : [Object.assign(dzRing(o.id, pts), { k, s, score: dzIsScore(S, e.c) })]; })), all0 = [...R.filter(q => !q.score), ...round], got = E.map(() => []);
